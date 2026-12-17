@@ -1,9 +1,14 @@
 # ECC
 
-A small C library and command-line tool for a 4-bit SECDED code.
+A small C library and command-line tool with two SECDED codes.
 
-The code takes 4 data bits and adds 4 check bits. It corrects any single-bit
-error and detects any double-bit error. It is an extended Hamming [8,4] code.
+- **4-bit mode**: 4 data bits and 4 check bits in one byte. It is an extended
+  Hamming [8,4] code. Each input byte becomes two bytes (2x size).
+- **64-bit mode**: 64 data bits and 8 check bits in 9 bytes. It is a reduced
+  size cost: 1 extra byte for each 8 input bytes (12.5%), plus a 9-byte length
+  word per buffer.
+
+Both codes correct any single-bit error and detect any double-bit error.
 The exact bit order and test vectors are in [SPEC.md](SPEC.md).
 
 ## Layout
@@ -41,21 +46,31 @@ make sanitize
 ```
 
 `make test` checks known vectors, all single-bit errors, all double-bit
-errors, buffers, statistics, invalid arguments, and the command-line tool.
-`make sanitize` runs the unit test and the fuzz test with AddressSanitizer
-and UndefinedBehaviorSanitizer.
+errors, buffers, statistics, invalid arguments, and the command-line tool for
+both modes. `make sanitize` runs the unit test and the fuzz test with
+AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ## Use
+
+4-bit mode:
 
 ```sh
 ./ecc encode input.bin output.ecc
 ./ecc decode output.ecc restored.bin
 ```
 
+64-bit mode:
+
+```sh
+./ecc encode64 input.bin output.e64
+./ecc decode64 output.e64 restored.bin
+```
+
 `-` means stdin or stdout:
 
 ```sh
 printf 'hello' | ./ecc encode - - | ./ecc decode - -
+printf 'hello' | ./ecc encode64 - - | ./ecc decode64 - -
 ```
 
 Inject one bit error:
@@ -64,23 +79,27 @@ Inject one bit error:
 ./ecc flip output.ecc broken.ecc 3 5
 ```
 
-The arguments are input, output, byte index, and bit index (0..7).
+The arguments are input, output, byte index, and bit index (0..7). `flip` works
+on the encoded bytes of either mode.
 
-`decode` prints a summary to stderr:
+`decode` and `decode64` print a summary to stderr:
 
 ```
 decode: 6 bytes, 1 corrected bit
+decode64: 6 bytes, 1 corrected bit
 ```
 
-An uncorrectable word makes `decode` exit with status 1. It prints the output
-byte index and does not write an output file. For a regular output file, the
-commands write a temporary file and rename it only on success. Output to
-stdout can be partial after an error.
+An uncorrectable word makes `decode` or `decode64` exit with status 1. It prints
+the output byte index and does not write an output file. For a regular output
+file, the commands write a temporary file and rename it only on success.
+Output to stdout can be partial after an error.
 
-The `encode` and `decode` commands stream in 64 KiB chunks. The `flip`
-command reads the whole file because it needs random access.
+The `encode`, `decode`, `encode64`, and `decode64` commands stream in 64 KiB
+chunks. The `flip` command reads the whole file because it needs random access.
 
 ## API
+
+4-bit mode:
 
 ```c
 uint8_t ecc_encode(uint8_t data);
@@ -94,13 +113,30 @@ int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
                             ecc_decode_stats *stats);
 ```
 
+64-bit mode:
+
+```c
+void ecc64_encode(uint64_t data, uint8_t codeword[ECC64_CODE_BYTES]);
+int ecc64_decode(const uint8_t codeword[ECC64_CODE_BYTES], uint64_t *data,
+                 int *corrected, int *error_pos);
+size_t ecc64_encoded_size(size_t input_size);
+size_t ecc64_decoded_capacity(size_t encoded_size);
+int ecc64_encode_buffer(const uint8_t *input, size_t input_size,
+                        uint8_t *output);
+int ecc64_decode_buffer(const uint8_t *input, size_t input_size,
+                        uint8_t *output, size_t *written, size_t *bad_index);
+int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
+                              uint8_t *output, size_t *written,
+                              size_t *bad_index, ecc_decode_stats *stats);
+```
+
 ## Install
 
 The CMake build installs the library, the header, a CMake package, and a
 pkg-config file. A test consumer can use it with:
 
 ```cmake
-find_package(ecc 1.0 REQUIRED)
+find_package(ecc 1.1 REQUIRED)
 target_link_libraries(app PRIVATE ecc::ecc)
 ```
 
@@ -117,14 +153,20 @@ make shared
 python3 bindings/python/test_ecc.py
 ```
 
+The binding has helpers for both modes: `encode`/`decode`,
+`encode_bytes`/`decode_bytes`, `encode64`/`decode64`, and
+`encode_bytes64`/`decode_bytes64`.
+
 ## Limits
 
-- Each input byte becomes two output bytes. The 4-to-8 code must double the
-  size. A code with more data bits, such as a 64-bit SECDED, is needed to
-  reduce the size cost.
+- The 4-bit code doubles the size. Use the 64-bit mode for large data. It
+  adds one byte per 8 data bytes and one 9-byte length word.
 - A 3-bit error can be miscorrected. SECDED only promises single-bit
   correction and double-bit detection.
-- The `flip` command reads the whole file. `encode` and `decode` stream.
+- The `flip` command reads the whole file. The other commands stream.
+- The 64-bit length word and the data share the same code, so a bad length
+  word is detected or corrected. A 3-bit error in the length word is still
+  subject to the SECDED limit.
 - This is not a replacement for ECC memory or a strong storage code.
 
 ## Continuous integration
