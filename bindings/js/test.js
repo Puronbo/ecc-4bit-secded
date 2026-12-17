@@ -52,3 +52,19 @@ for (let d = 0; d < 16; d++) {
 console.log('PASS: js exhaustive single-bit');
 
 console.log('PASS: js binding');
+
+// property-based: round trip random bytes for all modes
+function rnd(n) { const a = new Uint8Array(n); for (let i=0;i<n;i++) a[i]=Math.floor(Math.random()*256); return a; }
+for (let t=0; t<200; t++) {
+  const n = Math.floor(Math.random()*64);
+  const data = rnd(n);
+  if (!eq(decode(encode(data)), data)) { console.log('PROP FAIL 4-bit', n); process.exit(1); }
+  if (!eq(decode64(encode64(data)), data)) { console.log('PROP FAIL 64-bit', n); process.exit(1); }
+  if (n>0) {
+    const raw = encode64Raw(data);
+    const rawDec = decode64Raw(raw);
+    if (rawDec.length !== Math.ceil(n/8)*8) { console.log('PROP FAIL raw len', n); process.exit(1); }
+    for (let i=0;i<n;i++) if (rawDec[i]!==data[i]) { console.log('PROP FAIL raw data', n, i); process.exit(1); }
+  }
+}
+console.log('PASS: js property round trips');

@@ -1,6 +1,7 @@
 import { encode, decode, encode64, decode64, encode64Raw, decode64Raw } from './ecc.js';
 
 const $ = (id) => document.getElementById(id);
+(async () => { try { const { mode } = await chrome.storage.sync.get('mode'); if (mode) $('mode').value = mode; } catch (e) {} })();
 function toBytes(s) { return new TextEncoder().encode(s); }
 function fromBytes(b) { return new TextDecoder().decode(b); }
 function toHex(b) { return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join(' '); }

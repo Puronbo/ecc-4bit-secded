@@ -77,6 +77,21 @@ function download(bytes, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+$('benchBtn').addEventListener('click', () => {
+  const size = 1024 * 1024;
+  const data = new Uint8Array(size);
+  for (let i = 0; i < size; i++) data[i] = i & 0xff;
+  const t0 = performance.now();
+  const enc = encode64(data);
+  const t1 = performance.now();
+  const dec = decode64(enc);
+  const t2 = performance.now();
+  $('benchStatus').textContent = `encode ${(size/1024/1024).toFixed(2)} MB in ${(t1-t0).toFixed(1)} ms; decode in ${(t2-t1).toFixed(1)} ms; ok=${eq(dec,data)}`;
+  $('benchStatus').className = 'ok';
+});
+
+function eq(a,b){ if(a.length!==b.length) return false; for(let i=0;i<a.length;i++) if(a[i]!==b[i]) return false; return true; }
+
 $('flipBtn').addEventListener('click', () => {
   const d = Number($('nibble').value) & 0x0f;
   const bit = Number($('flipBit').value);

@@ -19,3 +19,6 @@ export declare function decode64(input: Uint8Array): Uint8Array;
 
 export declare function encode64Raw(input: Uint8Array): Uint8Array;
 export declare function decode64Raw(input: Uint8Array): Uint8Array;
+
+export declare function encodeStream(): TransformStream<Uint8Array, Uint8Array>;
+export declare function decodeStream(): TransformStream<Uint8Array, Uint8Array>;

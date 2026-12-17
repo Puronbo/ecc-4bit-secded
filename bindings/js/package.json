@@ -3,19 +3,27 @@
   "version": "1.4.0",
   "description": "SECDED error-correcting codes (4-bit extended Hamming and 64-bit) in pure JavaScript. Corrects one bit, detects two bits.",
   "type": "module",
-  "main": "./ecc.js",
+  "main": "./ecc.cjs",
   "module": "./ecc.js",
+  "types": "./ecc.d.ts",
   "exports": {
-    ".": "./ecc.js",
-    "./ecc.js": "./ecc.js"
+    ".": {
+      "types": "./ecc.d.ts",
+      "import": "./ecc.js",
+      "require": "./ecc.cjs"
+    },
+    "./ecc.js": "./ecc.js",
+    "./ecc.cjs": "./ecc.cjs"
   },
   "files": [
     "ecc.js",
+    "ecc.cjs",
     "ecc.d.ts",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
+    "build": "node build.js",
     "test": "node test.js"
   },
   "keywords": [

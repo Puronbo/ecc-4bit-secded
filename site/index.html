@@ -6,6 +6,7 @@
 <title>ECC Web Demo — SECDED encode / decode</title>
 <meta name="description" content="Encode and decode text or files with SECDED error-correcting codes, in the browser.">
 <link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 <main class="wrap">
@@ -59,7 +60,14 @@
     <button id="flipBtn">Flip and decode</button>
     <p class="status" id="flipStatus"></p>
   </section>
+
+  <section class="card">
+    <h2>Benchmark (64-bit)</h2>
+    <button id="benchBtn">Run on 1 MB</button>
+    <p class="status" id="benchStatus"></p>
+  </section>
 </main>
 <script type="module" src="app.js"></script>
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
 </body>
 </html>
