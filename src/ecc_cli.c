@@ -11,7 +11,16 @@ enum {
     STREAM_OK = 0,
     STREAM_UNCORRECTABLE = -1,
     STREAM_ODD_LENGTH = -2,
-    STREAM_IO = -3
+    STREAM_IO = -3,
+    STREAM_BAD_FORMAT = -4,
+    STREAM_UNCORRECTABLE_LENGTH = -5
+};
+
+enum {
+    CODEC_ENCODE = 0,
+    CODEC_DECODE,
+    CODEC_ENCODE64,
+    CODEC_DECODE64
 };
 
 static void usage(const char *program) {
@@ -19,9 +28,11 @@ static void usage(const char *program) {
             "usage:\n"
             "  %s encode <input> <output>\n"
             "  %s decode <input> <output>\n"
+            "  %s encode64 <input> <output>\n"
+            "  %s decode64 <input> <output>\n"
             "  %s flip <input> <output> <byte> <bit>\n"
             "Use - for stdin or stdout. Bit is 0..7.\n",
-            program, program, program);
+            program, program, program, program, program);
 }
 
 static int read_all(FILE *file, uint8_t **data, size_t *size) {
@@ -122,6 +133,14 @@ static int parse_uint(const char *text, unsigned long long *value) {
     }
     *value = parsed;
     return 0;
+}
+
+static uint64_t load_le64(const uint8_t *bytes) {
+    uint64_t value = 0;
+    for (int i = 0; i < 8; i++) {
+        value |= (uint64_t)bytes[i] << (8 * i);
+    }
+    return value;
 }
 
 static int encode_stream(FILE *input, FILE *output) {
@@ -248,6 +267,227 @@ static int decode_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     return status;
 }
 
+static int encode64_stream(FILE *input, FILE *output) {
+    uint8_t *in_buffer = malloc(CHUNK_SIZE);
+    size_t max_blocks = CHUNK_SIZE / 8u;
+    uint8_t *out_buffer = malloc(max_blocks * 9u);
+    if (in_buffer == NULL || out_buffer == NULL) {
+        free(in_buffer);
+        free(out_buffer);
+        return STREAM_IO;
+    }
+
+    uint8_t carry[8];
+    size_t carry_len = 0;
+    uint64_t total_size = 0;
+    int status = STREAM_OK;
+
+    for (;;) {
+        size_t got = fread(in_buffer, 1, CHUNK_SIZE, input);
+        if (got > 0) {
+            if (total_size > UINT64_MAX - (uint64_t)got) {
+                status = STREAM_IO;
+                break;
+            }
+            total_size += (uint64_t)got;
+            size_t offset = 0;
+
+            if (carry_len > 0) {
+                size_t need = 8u - carry_len;
+                size_t take = got < need ? got : need;
+                memcpy(carry + carry_len, in_buffer, take);
+                carry_len += take;
+                offset = take;
+                if (carry_len == 8u) {
+                    uint8_t codeword[ECC64_CODE_BYTES];
+                    ecc64_encode(load_le64(carry), codeword);
+                    if (fwrite(codeword, 1, ECC64_CODE_BYTES, output) !=
+                        ECC64_CODE_BYTES) {
+                        status = STREAM_IO;
+                        break;
+                    }
+                    carry_len = 0;
+                }
+            }
+
+            size_t available = got - offset;
+            size_t blocks = available / 8u;
+            if (blocks > 0) {
+                for (size_t i = 0; i < blocks; i++) {
+                    ecc64_encode(load_le64(in_buffer + offset + i * 8u),
+                                 out_buffer + i * 9u);
+                }
+                if (fwrite(out_buffer, 1, blocks * 9u, output) !=
+                    blocks * 9u) {
+                    status = STREAM_IO;
+                    break;
+                }
+                offset += blocks * 8u;
+            }
+
+            if (offset < got) {
+                carry_len = got - offset;
+                memcpy(carry, in_buffer + offset, carry_len);
+            }
+        }
+
+        if (got < CHUNK_SIZE) {
+            if (ferror(input)) {
+                status = STREAM_IO;
+            }
+            break;
+        }
+    }
+
+    if (status == STREAM_OK) {
+        if (carry_len > 0) {
+            memset(carry + carry_len, 0, 8u - carry_len);
+            uint8_t codeword[ECC64_CODE_BYTES];
+            ecc64_encode(load_le64(carry), codeword);
+            if (fwrite(codeword, 1, ECC64_CODE_BYTES, output) !=
+                ECC64_CODE_BYTES) {
+                status = STREAM_IO;
+            }
+        }
+        if (status == STREAM_OK) {
+            uint8_t codeword[ECC64_CODE_BYTES];
+            ecc64_encode(total_size, codeword);
+            if (fwrite(codeword, 1, ECC64_CODE_BYTES, output) !=
+                ECC64_CODE_BYTES) {
+                status = STREAM_IO;
+            }
+        }
+    }
+
+    free(in_buffer);
+    free(out_buffer);
+    return status;
+}
+
+static int decode64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
+                           size_t *bad_index) {
+    uint8_t *in_buffer = malloc(CHUNK_SIZE + 8u);
+    if (in_buffer == NULL) {
+        return STREAM_IO;
+    }
+
+    stats->bytes = 0;
+    stats->corrected_bits = 0;
+    stats->uncorrectable = 0;
+    *bad_index = 0;
+
+    uint8_t held[ECC64_CODE_BYTES];
+    int have_held = 0;
+    uint8_t pending[8];
+    int have_pending = 0;
+    size_t out_index = 0;
+    size_t payload_blocks = 0;
+    size_t carry_len = 0;
+    int status = STREAM_OK;
+
+    for (;;) {
+        size_t got = fread(in_buffer + carry_len, 1, CHUNK_SIZE, input);
+        size_t total = carry_len + got;
+        size_t offset = 0;
+
+        while (total - offset >= ECC64_CODE_BYTES) {
+            const uint8_t *codeword = in_buffer + offset;
+            offset += ECC64_CODE_BYTES;
+
+            if (!have_held) {
+                memcpy(held, codeword, ECC64_CODE_BYTES);
+                have_held = 1;
+                continue;
+            }
+
+            uint64_t value = 0;
+            int corrected = 0;
+            if (ecc64_decode(held, &value, &corrected, NULL) != 0) {
+                *bad_index = out_index + (have_pending ? 8u : 0u);
+                stats->uncorrectable = 1;
+                status = STREAM_UNCORRECTABLE;
+                break;
+            }
+            if (corrected) {
+                stats->corrected_bits++;
+            }
+            if (have_pending) {
+                if (fwrite(pending, 1, 8u, output) != 8u) {
+                    status = STREAM_IO;
+                    break;
+                }
+                out_index += 8u;
+            }
+            for (int i = 0; i < 8; i++) {
+                pending[i] = (uint8_t)(value >> (8 * i));
+            }
+            have_pending = 1;
+            payload_blocks++;
+            memcpy(held, codeword, ECC64_CODE_BYTES);
+        }
+        if (status != STREAM_OK) {
+            break;
+        }
+
+        size_t remaining = total - offset;
+        if (remaining > 0) {
+            memmove(in_buffer, in_buffer + offset, remaining);
+        }
+        carry_len = remaining;
+
+        if (got < CHUNK_SIZE) {
+            if (ferror(input)) {
+                status = STREAM_IO;
+            }
+            break;
+        }
+    }
+
+    free(in_buffer);
+    if (status != STREAM_OK) {
+        return status;
+    }
+    if (carry_len != 0 || !have_held) {
+        return STREAM_BAD_FORMAT;
+    }
+
+    uint64_t length = 0;
+    int corrected = 0;
+    if (ecc64_decode(held, &length, &corrected, NULL) != 0) {
+        *bad_index = out_index + (have_pending ? 8u : 0u);
+        stats->uncorrectable = 1;
+        return STREAM_UNCORRECTABLE_LENGTH;
+    }
+
+    int bad_length = 0;
+    if (payload_blocks == 0) {
+        if (length != 0) {
+            bad_length = 1;
+        }
+    } else if (payload_blocks > SIZE_MAX / 8u ||
+               length > (uint64_t)payload_blocks * 8u ||
+               length <= (uint64_t)(payload_blocks - 1u) * 8u) {
+        bad_length = 1;
+    }
+    if (bad_length) {
+        return STREAM_BAD_FORMAT;
+    }
+    if (corrected) {
+        stats->corrected_bits++;
+    }
+
+    if (payload_blocks > 0) {
+        size_t tail = (size_t)length - (payload_blocks - 1u) * 8u;
+        if (!have_pending || fwrite(pending, 1, tail, output) != tail) {
+            return STREAM_IO;
+        }
+        out_index += tail;
+    }
+
+    stats->bytes = out_index;
+    return STREAM_OK;
+}
+
 static char *temp_path_for(const char *path) {
     size_t length = strlen(path);
     if (length > SIZE_MAX - 5u) {
@@ -262,7 +502,7 @@ static char *temp_path_for(const char *path) {
     return temp;
 }
 
-static int run_codec(int encode, const char *input_path,
+static int run_codec(int mode, const char *input_path,
                      const char *output_path) {
     FILE *input = open_input(input_path);
     if (input == NULL) {
@@ -297,12 +537,12 @@ static int run_codec(int encode, const char *input_path,
     int status = STREAM_OK;
     size_t bad_index = 0;
     ecc_decode_stats stats;
-    if (encode) {
+    if (mode == CODEC_ENCODE) {
         status = encode_stream(input, output);
         if (status != STREAM_OK) {
             fprintf(stderr, "encode: read or write failed\n");
         }
-    } else {
+    } else if (mode == CODEC_DECODE) {
         status = decode_stream(input, output, &stats, &bad_index);
         if (status == STREAM_UNCORRECTABLE) {
             fprintf(stderr, "decode: uncorrectable error at output byte %zu\n",
@@ -313,6 +553,28 @@ static int run_codec(int encode, const char *input_path,
             fprintf(stderr, "decode: read or write failed\n");
         } else {
             fprintf(stderr, "decode: %zu bytes, %zu corrected bit%s\n",
+                    stats.bytes, stats.corrected_bits,
+                    stats.corrected_bits == 1 ? "" : "s");
+        }
+    } else if (mode == CODEC_ENCODE64) {
+        status = encode64_stream(input, output);
+        if (status != STREAM_OK) {
+            fprintf(stderr, "encode64: read or write failed\n");
+        }
+    } else {
+        status = decode64_stream(input, output, &stats, &bad_index);
+        if (status == STREAM_UNCORRECTABLE) {
+            fprintf(stderr,
+                    "decode64: uncorrectable error at output byte %zu\n",
+                    bad_index);
+        } else if (status == STREAM_UNCORRECTABLE_LENGTH) {
+            fprintf(stderr, "decode64: uncorrectable error in length word\n");
+        } else if (status == STREAM_BAD_FORMAT) {
+            fprintf(stderr, "decode64: invalid 64-bit encoded stream\n");
+        } else if (status != STREAM_OK) {
+            fprintf(stderr, "decode64: read or write failed\n");
+        } else {
+            fprintf(stderr, "decode64: %zu bytes, %zu corrected bit%s\n",
                     stats.bytes, stats.corrected_bits,
                     stats.corrected_bits == 1 ? "" : "s");
         }
@@ -396,12 +658,22 @@ int main(int argc, char **argv) {
         return run_flip(argv[2], argv[3], argv[4], argv[5]);
     }
 
-    if (strcmp(argv[1], "encode") == 0 || strcmp(argv[1], "decode") == 0) {
+    int mode = -1;
+    if (strcmp(argv[1], "encode") == 0) {
+        mode = CODEC_ENCODE;
+    } else if (strcmp(argv[1], "decode") == 0) {
+        mode = CODEC_DECODE;
+    } else if (strcmp(argv[1], "encode64") == 0) {
+        mode = CODEC_ENCODE64;
+    } else if (strcmp(argv[1], "decode64") == 0) {
+        mode = CODEC_DECODE64;
+    }
+    if (mode >= 0) {
         if (argc != 4) {
             usage(argv[0]);
             return 2;
         }
-        return run_codec(strcmp(argv[1], "encode") == 0, argv[2], argv[3]);
+        return run_codec(mode, argv[2], argv[3]);
     }
 
     usage(argv[0]);
