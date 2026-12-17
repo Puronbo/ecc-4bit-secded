@@ -38,6 +38,11 @@ if(ECC_BUILD_TESTS)
     target_link_libraries(test_stream PRIVATE ecc)
     add_test(NAME test_stream COMMAND test_stream)
 
+    add_executable(test_selftest tests/test_selftest.c src/ecc_selftest.c)
+    target_link_libraries(test_selftest PRIVATE ecc)
+    target_include_directories(test_selftest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME test_selftest COMMAND test_selftest)
+
     include(CheckLanguage)
     check_language(CXX)
     if(CMAKE_CXX_COMPILER)
@@ -66,7 +71,7 @@ if(ECC_BUILD_CLI)
     install(TARGETS ecc_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
-install(FILES include/ecc.h include/ecc.hpp
+install(FILES include/ecc.h include/ecc.hpp include/ecc_selftest.h
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(EXPORT eccTargets
     NAMESPACE ecc::
