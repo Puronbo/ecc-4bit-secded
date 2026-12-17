@@ -97,5 +97,5 @@ def decode_bytes(data: bytes) -> bytes:
 
 if __name__ == "__main__":
     codeword = encode(0x05)
-    print(f"0x05 -> 0x{code:02x}")
+    print(f"0x05 -> 0x{codeword:02x}")
     print(decode(codeword))
