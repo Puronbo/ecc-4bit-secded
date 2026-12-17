@@ -7,6 +7,15 @@ VECTORS = [
     (0x0C, 0xE1), (0x0D, 0x66), (0x0E, 0x78), (0x0F, 0xFF),
 ]
 
+VECTORS64 = [
+    (0x0000000000000000, "000000000000000000"),
+    (0x0000000000000001, "070000000000000080"),
+    (0x0000000000000005, "2d0000000000000000"),
+    (0x0123456789ABCDEF, "fcde7935e259d14880"),
+    (0xAAAAAAAAAAAAAAAA, "d22a55d5aaaaaa2ad5"),
+    (0xFFFFFFFFFFFFFFFF, "ffffffffffffffffff"),
+]
+
 
 def main() -> None:
     for data, code in VECTORS:
@@ -37,6 +46,50 @@ def main() -> None:
         pass
     else:
         raise AssertionError("double-bit error was not rejected")
+
+    for data, hex_code in VECTORS64:
+        code = bytes.fromhex(hex_code)
+        assert ecc.encode64(data) == code
+        got, corrected, pos = ecc.decode64(code)
+        assert got == data and not corrected and pos == 0
+
+        for bit in range(72):
+            bad = bytearray(code)
+            bad[bit // 8] ^= 1 << (bit % 8)
+            got, corrected, pos = ecc.decode64(bytes(bad))
+            assert got == data and corrected and pos == bit + 1
+
+    data = bytes([0x00, 0x0F, 0xA5, 0x5A, 0xFF, 0x12, 0x34])
+    code64 = ecc.encode64(0x0123456789ABCDEF)
+    bad = bytearray(code64)
+    bad[0] ^= 0x01
+    bad[1] ^= 0x01
+    try:
+        ecc.decode64(bytes(bad))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("64-bit double-bit error was not rejected")
+
+    for length in range(len(data) + 1):
+        part = data[:length]
+        encoded = ecc.encode_bytes64(part)
+        assert len(encoded) == ((length + 7) // 8 + 1) * 9
+        assert ecc.decode_bytes64(encoded) == part
+
+    encoded = ecc.encode_bytes64(data)
+    broken = bytearray(encoded)
+    broken[3] ^= 0x20
+    assert ecc.decode_bytes64(bytes(broken)) == data
+
+    broken[3] ^= 0x20
+    broken[3] ^= 0x60
+    try:
+        ecc.decode_bytes64(bytes(broken))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("64-bit double-bit error was not rejected")
 
     print("PASS: python binding")
 
