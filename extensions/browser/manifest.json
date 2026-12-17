@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "ECC SECDED",
+  "version": "1.4.0",
+  "description": "Encode and decode text or files with SECDED error-correcting codes.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ECC SECDED"
+  }
+}
