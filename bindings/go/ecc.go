@@ -25,7 +25,10 @@ func Decode(codeword byte) (data byte, corrected bool, pos int, ok bool) {
 // EncodeBuffer encodes input into output. output must have len(input)*2 bytes.
 func EncodeBuffer(input, output []byte) bool {
 	if len(input) == 0 {
-		return C.ecc_encode_buffer(nil, 0, (*C.uchar)(unsafe.Pointer(&output[0]))) == 0 || len(output) == 0
+		if len(output) == 0 {
+			return true
+		}
+		return C.ecc_encode_buffer(nil, 0, (*C.uchar)(unsafe.Pointer(&output[0]))) == 0
 	}
 	if len(output) < len(input)*2 {
 		return false
@@ -36,7 +39,7 @@ func EncodeBuffer(input, output []byte) bool {
 // DecodeBuffer decodes input into output. input length must be even.
 func DecodeBuffer(input, output []byte) (badIndex int, ok bool) {
 	if len(input) == 0 {
-		return 0, C.ecc_decode_buffer(nil, 0, nil, nil) == 0
+		return 0, true
 	}
 	if len(output) < len(input)/2 {
 		return 0, false
