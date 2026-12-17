@@ -85,9 +85,10 @@ int ecc_encode_buffer(const uint8_t *input, size_t input_size, uint8_t *output) 
     return 0;
 }
 
-int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
-                            uint8_t *output, size_t *bad_index,
-                            ecc_decode_stats *stats) {
+int ecc_decode_buffer_cb(const uint8_t *input, size_t input_size,
+                         uint8_t *output, size_t *bad_index,
+                         ecc_decode_stats *stats,
+                         ecc_corrected_fn on_corrected, void *context) {
     if (bad_index != NULL) {
         *bad_index = 0;
     }
@@ -108,8 +109,9 @@ int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
         uint8_t low = 0;
         uint8_t high = 0;
         int corrected = 0;
+        int pos = 0;
 
-        if (ecc_decode(input[2u * i], &low, &corrected, NULL) != 0) {
+        if (ecc_decode(input[2u * i], &low, &corrected, &pos) != 0) {
             if (bad_index != NULL) {
                 *bad_index = i;
             }
@@ -118,11 +120,16 @@ int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
             }
             return -1;
         }
-        if (corrected && stats != NULL) {
-            stats->corrected_bits++;
+        if (corrected) {
+            if (stats != NULL) {
+                stats->corrected_bits++;
+            }
+            if (on_corrected != NULL) {
+                on_corrected(context, 2u * i, pos);
+            }
         }
 
-        if (ecc_decode(input[2u * i + 1u], &high, &corrected, NULL) != 0) {
+        if (ecc_decode(input[2u * i + 1u], &high, &corrected, &pos) != 0) {
             if (bad_index != NULL) {
                 *bad_index = i;
             }
@@ -131,8 +138,13 @@ int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
             }
             return -1;
         }
-        if (corrected && stats != NULL) {
-            stats->corrected_bits++;
+        if (corrected) {
+            if (stats != NULL) {
+                stats->corrected_bits++;
+            }
+            if (on_corrected != NULL) {
+                on_corrected(context, 2u * i + 1u, pos);
+            }
         }
 
         output[i] = (uint8_t)(low | (high << 4));
@@ -142,6 +154,13 @@ int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
         stats->bytes = output_size;
     }
     return 0;
+}
+
+int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
+                            uint8_t *output, size_t *bad_index,
+                            ecc_decode_stats *stats) {
+    return ecc_decode_buffer_cb(input, input_size, output, bad_index, stats,
+                                NULL, NULL);
 }
 
 int ecc_decode_buffer(const uint8_t *input, size_t input_size, uint8_t *output,
@@ -305,9 +324,10 @@ int ecc64_encode_buffer(const uint8_t *input, size_t input_size,
     return 0;
 }
 
-int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
-                              uint8_t *output, size_t *written,
-                              size_t *bad_index, ecc_decode_stats *stats) {
+int ecc64_decode_buffer_cb(const uint8_t *input, size_t input_size,
+                           uint8_t *output, size_t *written,
+                           size_t *bad_index, ecc_decode_stats *stats,
+                           ecc_corrected_fn on_corrected, void *context) {
     if (written != NULL) {
         *written = 0;
     }
@@ -335,7 +355,8 @@ int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
     const uint8_t *length_word = input + blocks * 9u;
     uint64_t length = 0;
     int corrected = 0;
-    if (ecc64_decode(length_word, &length, &corrected, NULL) != 0) {
+    int pos = 0;
+    if (ecc64_decode(length_word, &length, &corrected, &pos) != 0) {
         if (bad_index != NULL) {
             *bad_index = blocks * 8u;
         }
@@ -344,8 +365,13 @@ int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
         }
         return -1;
     }
-    if (corrected && stats != NULL) {
-        stats->corrected_bits++;
+    if (corrected) {
+        if (stats != NULL) {
+            stats->corrected_bits++;
+        }
+        if (on_corrected != NULL) {
+            on_corrected(context, blocks, pos);
+        }
     }
 
     int bad_length = 0;
@@ -368,7 +394,8 @@ int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
     for (size_t block = 0; block < blocks; block++) {
         uint64_t value = 0;
         corrected = 0;
-        if (ecc64_decode(input + block * 9u, &value, &corrected, NULL) != 0) {
+        pos = 0;
+        if (ecc64_decode(input + block * 9u, &value, &corrected, &pos) != 0) {
             if (bad_index != NULL) {
                 *bad_index = block * 8u;
             }
@@ -377,8 +404,13 @@ int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
             }
             return -1;
         }
-        if (corrected && stats != NULL) {
-            stats->corrected_bits++;
+        if (corrected) {
+            if (stats != NULL) {
+                stats->corrected_bits++;
+            }
+            if (on_corrected != NULL) {
+                on_corrected(context, block, pos);
+            }
         }
 
         uint8_t bytes[8];
@@ -398,6 +430,13 @@ int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
         stats->bytes = output_size;
     }
     return 0;
+}
+
+int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
+                              uint8_t *output, size_t *written,
+                              size_t *bad_index, ecc_decode_stats *stats) {
+    return ecc64_decode_buffer_cb(input, input_size, output, written,
+                                  bad_index, stats, NULL, NULL);
 }
 
 int ecc64_decode_buffer(const uint8_t *input, size_t input_size,
