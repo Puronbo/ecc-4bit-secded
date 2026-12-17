@@ -3,6 +3,9 @@ CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Wpedantic
 CPPFLAGS ?= -Iinclude
 AR ?= ar
 
+PREFIX ?= /usr/local
+DESTDIR ?=
+
 TARGET = ecc
 LIB = libecc.a
 OBJ = ecc.o
@@ -42,6 +45,13 @@ sanitize:
 		$(CPPFLAGS) -o tests/fuzz_ecc_san tests/fuzz_ecc.c src/ecc.c
 	./tests/fuzz_ecc_san
 
+install: $(TARGET) $(LIB) include/ecc.h
+	install -d $(DESTDIR)$(PREFIX)/lib $(DESTDIR)$(PREFIX)/include \
+		$(DESTDIR)$(PREFIX)/bin
+	install -m 644 $(LIB) $(DESTDIR)$(PREFIX)/lib/libecc.a
+	install -m 644 include/ecc.h $(DESTDIR)$(PREFIX)/include/ecc.h
+	install -m 755 $(TARGET) $(DESTDIR)$(PREFIX)/bin/ecc
+
 shared: libecc.so
 
 libecc.so: src/ecc.c include/ecc.h
@@ -51,4 +61,4 @@ clean:
 	rm -f $(TARGET) $(LIB) $(OBJ) libecc.so \
 		tests/test_ecc tests/fuzz_ecc tests/test_ecc_san tests/fuzz_ecc_san
 
-.PHONY: all test fuzz sanitize shared clean
+.PHONY: all test fuzz sanitize install shared clean

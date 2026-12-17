@@ -66,6 +66,25 @@ int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
                             ecc_decode_stats *stats);
 
 /*
+ * Called once for each corrected bit by the detailed decode functions.
+ * index is the 0-based codeword index. In 4-bit mode, codeword 2*i is the
+ * low codeword of output byte i and codeword 2*i+1 is the high codeword.
+ * In 64-bit buffer mode, payload codewords are 0..blocks-1 and the length
+ * word has index blocks. bit_pos is 1..8 in 4-bit mode and 1..72 in 64-bit
+ * mode.
+ */
+typedef void (*ecc_corrected_fn)(void *context, size_t index, int bit_pos);
+
+/*
+ * Same as ecc_decode_buffer_stats, and calls on_corrected for each corrected
+ * bit when on_corrected is not NULL.
+ */
+int ecc_decode_buffer_cb(const uint8_t *input, size_t input_size,
+                         uint8_t *output, size_t *bad_index,
+                         ecc_decode_stats *stats,
+                         ecc_corrected_fn on_corrected, void *context);
+
+/*
  * 64-bit mode: encode one 64-bit value into a 9-byte codeword.
  * Bit k of the codeword is bit (k % 8) of codeword[k / 8].
  */
@@ -130,5 +149,14 @@ int ecc64_decode_buffer(const uint8_t *input, size_t input_size,
 int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
                               uint8_t *output, size_t *written,
                               size_t *bad_index, ecc_decode_stats *stats);
+
+/*
+ * Same as ecc64_decode_buffer_stats, and calls on_corrected for each
+ * corrected bit when on_corrected is not NULL.
+ */
+int ecc64_decode_buffer_cb(const uint8_t *input, size_t input_size,
+                           uint8_t *output, size_t *written,
+                           size_t *bad_index, ecc_decode_stats *stats,
+                           ecc_corrected_fn on_corrected, void *context);
 
 #endif
