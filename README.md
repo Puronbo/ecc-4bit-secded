@@ -67,6 +67,18 @@ AddressSanitizer and UndefinedBehaviorSanitizer.
 ./ecc decode64 output.e64 restored.bin
 ```
 
+64-bit raw mode (no length word):
+
+```sh
+./ecc encode64raw input.bin output.raw
+./ecc decode64raw output.raw restored.raw
+./ecc check64raw output.raw
+```
+
+The raw mode has no length word, so the last block is padded with zero bytes.
+`decode64raw` writes whole 8-byte blocks and keeps that padding. The output
+size is `ceil(input_size / 8) * 8` bytes.
+
 Verify a file without writing output:
 
 ```sh
@@ -74,11 +86,24 @@ Verify a file without writing output:
 ./ecc check64 output.e64
 ```
 
+Repair single-bit errors in an encoded file (scrub):
+
+```sh
+./ecc repair damaged.ecc fixed.ecc
+./ecc repair64 damaged.e64 fixed.e64
+```
+
+The output is a valid encoded file of the same size. The input and output may
+be the same path. If the file has an uncorrectable error, `repair` and
+`repair64` exit with status 1 and write no output. The input file is not
+changed.
+
 `-` means stdin or stdout:
 
 ```sh
 printf 'hello' | ./ecc encode - - | ./ecc decode - -
 printf 'hello' | ./ecc encode64 - - | ./ecc decode64 - -
+printf 'hello' | ./ecc encode64raw - - | ./ecc decode64raw - -
 ```
 
 Inject one bit error:
@@ -90,26 +115,32 @@ Inject one bit error:
 The arguments are input, output, byte index, and bit index (0..7). `flip` works
 on the encoded bytes of either mode.
 
-`decode`, `check`, `decode64`, and `check64` print a summary to stderr:
+`decode`, `check`, `decode64`, `check64`, `decode64raw`, `check64raw`,
+`repair`, and `repair64` print a summary to stderr:
 
 ```
 decode: 6 bytes, 1 corrected bit (byte 2 low position 4)
 decode64: 6 bytes, 1 corrected bit (block 0 position 12)
+repair: 12 bytes, 1 corrected bit (byte 2 low position 4)
 ```
 
 For the 4-bit mode, the position is 1..8 in the low or high codeword. For the
 64-bit mode, the position is 1..72 in a block codeword, or in the length word.
-The command lists up to 16 positions, then says how many more.
+The command lists up to 16 positions, then says how many more. `repair` and
+`repair64` report the size of the repaired encoded file. The other commands
+report the decoded size.
 
-An uncorrectable word makes `decode`, `check`, `decode64`, or `check64` exit
-with status 1. It prints the output byte index. `decode` and `decode64` do not
-write an output file. For a regular output file, the commands write a
-temporary file and rename it only on success. Output to stdout can be partial
-after an error.
+An uncorrectable word makes `decode`, `check`, `decode64`, `check64`,
+`decode64raw`, `check64raw`, `repair`, or `repair64` exit with status 1. It
+prints the output byte index (for `repair` and `repair64`, the encoded byte
+index). No output file is written. For a regular output file, the commands
+write a temporary file and rename it only on success. Output to stdout can be
+partial after an error.
 
-The `encode`, `decode`, `encode64`, `decode64`, `check`, and `check64` commands
-stream in 64 KiB chunks. The `flip` command reads the whole file because it
-needs random access.
+The `encode`, `decode`, `encode64`, `decode64`, `encode64raw`, `decode64raw`,
+`check`, `check64`, `check64raw`, `repair`, and `repair64` commands stream in
+64 KiB chunks. The `flip` command reads the whole file because it needs random
+access.
 
 ## API
 
@@ -153,12 +184,30 @@ int ecc64_decode_buffer_cb(const uint8_t *input, size_t input_size,
                            uint8_t *output, size_t *written,
                            size_t *bad_index, ecc_decode_stats *stats,
                            ecc_corrected_fn on_corrected, void *context);
+
+/* 64-bit raw format: no length word, last block zero-padded. */
+size_t ecc64_raw_encoded_size(size_t input_size);
+size_t ecc64_raw_decoded_capacity(size_t encoded_size);
+int ecc64_encode_buffer_raw(const uint8_t *input, size_t input_size,
+                            uint8_t *output);
+int ecc64_decode_buffer_raw(const uint8_t *input, size_t input_size,
+                            uint8_t *output, size_t *written,
+                            size_t *bad_index);
+int ecc64_decode_buffer_raw_stats(const uint8_t *input, size_t input_size,
+                                  uint8_t *output, size_t *written,
+                                  size_t *bad_index,
+                                  ecc_decode_stats *stats);
+int ecc64_decode_buffer_raw_cb(const uint8_t *input, size_t input_size,
+                               uint8_t *output, size_t *written,
+                               size_t *bad_index, ecc_decode_stats *stats,
+                               ecc_corrected_fn on_corrected, void *context);
 ```
 
 The callback receives a 0-based codeword index and a bit position. In 4-bit
 mode, codeword `2*i` is the low codeword of output byte `i` and codeword
 `2*i+1` is the high codeword. In 64-bit buffer mode, payload codewords are
-`0..blocks-1` and the length word has index `blocks`.
+`0..blocks-1` and the length word has index `blocks`. In raw mode, the index
+is the block number and there is no length word.
 
 ## Install
 
@@ -174,7 +223,7 @@ With CMake, the build installs the library, the header, a CMake package, and a
 pkg-config file. A test consumer can use it with:
 
 ```cmake
-find_package(ecc 1.1 REQUIRED)
+find_package(ecc 1.2 REQUIRED)
 target_link_libraries(app PRIVATE ecc::ecc)
 ```
 
@@ -192,8 +241,9 @@ python3 bindings/python/test_ecc.py
 ```
 
 The binding has helpers for both modes: `encode`/`decode`,
-`encode_bytes`/`decode_bytes`, `encode64`/`decode64`, and
-`encode_bytes64`/`decode_bytes64`.
+`encode_bytes`/`decode_bytes`, `encode64`/`decode64`,
+`encode_bytes64`/`decode_bytes64`, and
+`encode_bytes64_raw`/`decode_bytes64_raw`.
 
 ## Limits
 
@@ -205,6 +255,8 @@ The binding has helpers for both modes: `encode`/`decode`,
 - The 64-bit length word and the data share the same code, so a bad length
   word is detected or corrected. A 3-bit error in the length word is still
   subject to the SECDED limit.
+- The 64-bit raw format has no length word. Decode returns the zero padding
+  of the last block. The caller must know the original size.
 - This is not a replacement for ECC memory or a strong storage code.
 
 ## Continuous integration

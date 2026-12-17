@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 - 2026-12-17
+
+- Add `repair` and `repair64` commands. They correct single-bit errors in
+  encoded files and write a valid encoded copy. The input and output may be
+  the same path.
+- Add the 64-bit raw format with no length word: `ecc64_raw_encoded_size`,
+  `ecc64_raw_decoded_capacity`, `ecc64_encode_buffer_raw`,
+  `ecc64_decode_buffer_raw`, `ecc64_decode_buffer_raw_stats`, and
+  `ecc64_decode_buffer_raw_cb`.
+- Add `encode64raw`, `decode64raw`, and `check64raw` commands.
+- Add `encode_bytes64_raw` and `decode_bytes64_raw` to the Python binding.
+
 ## 1.1.0 - 2026-12-17
 
 - Add the 64-bit SECDED mode (9-byte codewords) to the library, CLI, and

@@ -1,6 +1,6 @@
 # ECC specification
 
-Version 1.1.0.
+Version 1.2.0.
 
 ## 4-bit code
 
@@ -180,3 +180,20 @@ not change the result.
 
 The command-line `encode64` and `decode64` commands use this exact buffer
 format as the file format.
+
+### Raw buffer format
+
+The raw format is the same sequence of 9-byte block codewords with no
+length word:
+
+```
+block(b0..b7), block(b8..b15), ..., block(last padded)
+```
+
+The last block is padded with zero bytes. The output size is
+`ceil(n / 8) * 9` bytes. Decode returns `blocks * 8` bytes, including the
+zero padding, so it cannot tell the original size. An empty input gives an
+empty output. Decode requires the input size to be a multiple of 9 bytes.
+
+The command-line `encode64raw`, `decode64raw`, and `check64raw` commands use
+this format as the file format.
