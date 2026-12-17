@@ -114,7 +114,7 @@ export function decode64Value(bytes) {
 }
 
 export function encode64(input) {
-    const blocks = Math.ceil(input.length / 8) || 1;
+    const blocks = Math.ceil(input.length / 8);
     const out = new Uint8Array((blocks + 1) * 9);
     let total = 0;
     for (let b = 0; b < blocks; b++) {
@@ -197,4 +197,29 @@ export function decode64Raw(input) {
         for (let j = 0; j < 8; j++) out.push(Number((val >> BigInt(j * 8)) & 0xffn));
     }
     return new Uint8Array(out);
+}
+
+// Streaming helpers (4-bit mode). Each input byte becomes two output bytes.
+export function encodeStream() {
+    return new TransformStream({
+        transform(chunk, controller) {
+            controller.enqueue(encode(chunk));
+        }
+    });
+}
+
+export function decodeStream() {
+    let buf = new Uint8Array(0);
+    return new TransformStream({
+        transform(chunk, controller) {
+            const merged = new Uint8Array(buf.length + chunk.length);
+            merged.set(buf); merged.set(chunk, buf.length);
+            const usable = merged.length - (merged.length % 2);
+            if (usable > 0) controller.enqueue(decode(merged.slice(0, usable)));
+            buf = merged.slice(usable);
+        },
+        flush(controller) {
+            if (buf.length) throw new Error('bad length');
+        }
+    });
 }
