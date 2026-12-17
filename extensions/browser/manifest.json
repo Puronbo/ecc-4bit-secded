@@ -3,6 +3,15 @@
   "name": "ECC SECDED",
   "version": "1.4.0",
   "description": "Encode and decode text or files with SECDED error-correcting codes.",
+  "permissions": [
+    "contextMenus",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options.html",
   "action": {
     "default_popup": "popup.html",
     "default_title": "ECC SECDED"
