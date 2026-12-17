@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ECC SECDED</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>ECC SECDED</h1>
+  <label>Mode
+    <select id="mode">
+      <option value="4">4-bit</option>
+      <option value="64">64-bit</option>
+      <option value="64raw">64-bit raw</option>
+    </select>
+  </label>
+  <label>Input
+    <textarea id="in" rows="5"></textarea>
+  </label>
+  <div class="row">
+    <button id="enc">Encode</button>
+    <button id="dec">Decode</button>
+    <button id="copy">Copy</button>
+  </div>
+  <label>Output
+    <textarea id="out" rows="5" readonly></textarea>
+  </label>
+  <p id="status"></p>
+  <label>File
+    <input type="file" id="file">
+  </label>
+  <div class="row">
+    <button id="encFile">Encode file</button>
+    <button id="decFile">Decode file</button>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

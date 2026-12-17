@@ -1,0 +1,9 @@
+{
+  "entrypoint": "worker.js",
+  "compatibilityDate": "2026-12-17",
+  "modules": [
+    { "name": "worker.js", "type": "esm", "path": "/workspace/chats/83e05ca501d0a919e1012fbc/ecc/site/worker.js" }
+  ],
+  "assetsDirectory": "/workspace/chats/83e05ca501d0a919e1012fbc/ecc/site",
+  "spa": false
+}

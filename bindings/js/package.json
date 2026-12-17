@@ -1,9 +1,41 @@
 {
   "name": "ecc-secded",
   "version": "1.4.0",
+  "description": "SECDED error-correcting codes (4-bit extended Hamming and 64-bit) in pure JavaScript. Corrects one bit, detects two bits.",
   "type": "module",
-  "main": "ecc.js",
+  "main": "./ecc.js",
+  "module": "./ecc.js",
+  "exports": {
+    ".": "./ecc.js",
+    "./ecc.js": "./ecc.js"
+  },
+  "files": [
+    "ecc.js",
+    "ecc.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node test.js"
+  },
+  "keywords": [
+    "ecc",
+    "secded",
+    "hamming",
+    "error-correction",
+    "error-detection",
+    "coding-theory"
+  ],
+  "author": "Puronbo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Puronbo/ecc-4bit-secded.git",
+    "directory": "bindings/js"
+  },
+  "homepage": "https://github.com/Puronbo/ecc-4bit-secded#readme",
+  "bugs": "https://github.com/Puronbo/ecc-4bit-secded/issues",
+  "engines": {
+    "node": ">=18"
   }
 }
