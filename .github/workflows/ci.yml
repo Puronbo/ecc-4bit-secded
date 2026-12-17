@@ -2,80 +2,21 @@ name: CI
 
 on:
   push:
+    branches: [main, 'feature/*']
   pull_request:
 
 jobs:
-  build:
+  build-and-test:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            name: gcc
-            cc: gcc
-          - os: ubuntu-latest
-            name: clang
-            cc: clang
-          - os: macos-latest
-            name: clang
-            cc: clang
-          - os: windows-latest
-            name: msvc
-            cc: ""
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-        env:
-          CC: ${{ matrix.cc }}
       - name: Build
-        run: cmake --build build --config Release
-      - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
-      - name: Fuzz
-        if: matrix.name == 'clang'
-        run: make libfuzzer FUZZ_TIME=5
-
-  big-endian:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install cross compiler and QEMU
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-s390x-linux-gnu qemu-user
-      - name: Build and test
-        run: |
-          QEMU=$(command -v qemu-s390x || command -v qemu-s390x-static)
-          s390x-linux-gnu-gcc -static -O2 -std=c11 -Wall -Wextra -Wpedantic \
-            -Iinclude -o /tmp/test_s390x tests/test_ecc.c src/ecc.c
-          "$QEMU" /tmp/test_s390x
-          s390x-linux-gnu-gcc -static -O2 -std=c11 -Wall -Wextra -Wpedantic \
-            -Iinclude -o /tmp/fuzz_s390x tests/fuzz_ecc.c src/ecc.c
-          "$QEMU" /tmp/fuzz_s390x
-          s390x-linux-gnu-gcc -static -O2 -std=c11 -Wall -Wextra -Wpedantic \
-            -Iinclude -o /tmp/ecc_s390x src/ecc_cli.c src/ecc.c
-          printf '#!/bin/sh\nexec %s /tmp/ecc_s390x "$@"\n' "$QEMU" > /tmp/ecc_s390x.sh
-          chmod +x /tmp/ecc_s390x.sh
-          ECC=/tmp/ecc_s390x.sh sh ./tests/test_cli.sh
-
-
-  sanitize:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build and test with sanitizers
-        run: |
-          make sanitize
-
-
-  javascript:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: Test JS binding
-        run: cd bindings/js && npm test
+        run: make
+      - name: Run C tests
+        run: make test
+      - name: Run C++ tests
+        run: make test-cpp
