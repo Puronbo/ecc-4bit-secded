@@ -91,6 +91,38 @@ def main() -> None:
     else:
         raise AssertionError("64-bit double-bit error was not rejected")
 
+    assert ecc.encode_bytes64_raw(b"") == b""
+    assert ecc.decode_bytes64_raw(b"") == b""
+
+    for length in range(len(data) + 1):
+        part = data[:length]
+        raw = ecc.encode_bytes64_raw(part)
+        blocks = (length + 7) // 8
+        assert len(raw) == blocks * 9
+        decoded_raw = ecc.decode_bytes64_raw(raw)
+        assert decoded_raw == part + b"\x00" * (blocks * 8 - length)
+
+    raw = ecc.encode_bytes64_raw(data)
+    broken_raw = bytearray(raw)
+    broken_raw[3] ^= 0x04
+    assert ecc.decode_bytes64_raw(bytes(broken_raw)) == data + b"\x00"
+
+    broken_raw[3] ^= 0x04
+    broken_raw[3] ^= 0x0C
+    try:
+        ecc.decode_bytes64_raw(bytes(broken_raw))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("64-bit raw double-bit error was not rejected")
+
+    try:
+        ecc.decode_bytes64_raw(b"12345678")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("64-bit raw bad length was not rejected")
+
     print("PASS: python binding")
 
 

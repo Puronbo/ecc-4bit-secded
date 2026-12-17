@@ -75,6 +75,24 @@ _lib.ecc64_decode_buffer.argtypes = [
     ctypes.POINTER(ctypes.c_size_t),
 ]
 _lib.ecc64_decode_buffer.restype = ctypes.c_int
+_lib.ecc64_raw_encoded_size.argtypes = [ctypes.c_size_t]
+_lib.ecc64_raw_encoded_size.restype = ctypes.c_size_t
+_lib.ecc64_raw_decoded_capacity.argtypes = [ctypes.c_size_t]
+_lib.ecc64_raw_decoded_capacity.restype = ctypes.c_size_t
+_lib.ecc64_encode_buffer_raw.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+]
+_lib.ecc64_encode_buffer_raw.restype = ctypes.c_int
+_lib.ecc64_decode_buffer_raw.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.POINTER(ctypes.c_size_t),
+    ctypes.POINTER(ctypes.c_size_t),
+]
+_lib.ecc64_decode_buffer_raw.restype = ctypes.c_int
 
 
 def encode(data: int) -> int:
@@ -169,6 +187,41 @@ def decode_bytes64(data: bytes) -> bytes:
     bad = ctypes.c_size_t()
     if (
         _lib.ecc64_decode_buffer(
+            source,
+            len(data),
+            output,
+            ctypes.byref(written),
+            ctypes.byref(bad),
+        )
+        != 0
+    ):
+        raise ValueError(f"uncorrectable at output byte {bad.value}")
+    return bytes(output[: written.value])
+
+
+def encode_bytes64_raw(data: bytes) -> bytes:
+    """Encode bytes with the 64-bit code and no length word."""
+    size = int(_lib.ecc64_raw_encoded_size(len(data)))
+    if size == 0 and data:
+        raise OverflowError("input is too large")
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data) if data else None
+    output = (ctypes.c_uint8 * max(size, 1))()
+    if _lib.ecc64_encode_buffer_raw(source, len(data), output) != 0:
+        raise ValueError("encode failed")
+    return bytes(output[:size])
+
+
+def decode_bytes64_raw(data: bytes) -> bytes:
+    """Decode raw bytes. The result keeps the zero padding of the last block."""
+    if len(data) % 9:
+        raise ValueError("encoded length must be a multiple of 9")
+    capacity = int(_lib.ecc64_raw_decoded_capacity(len(data)))
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data) if data else None
+    output = (ctypes.c_uint8 * max(capacity, 1))()
+    written = ctypes.c_size_t()
+    bad = ctypes.c_size_t()
+    if (
+        _lib.ecc64_decode_buffer_raw(
             source,
             len(data),
             output,
