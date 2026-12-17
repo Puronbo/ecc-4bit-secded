@@ -1,0 +1,45 @@
+import ecc
+
+VECTORS = [
+    (0x00, 0x00), (0x01, 0x87), (0x02, 0x99), (0x03, 0x1E),
+    (0x04, 0xAA), (0x05, 0x2D), (0x06, 0x33), (0x07, 0xB4),
+    (0x08, 0x4B), (0x09, 0xCC), (0x0A, 0xD2), (0x0B, 0x55),
+    (0x0C, 0xE1), (0x0D, 0x66), (0x0E, 0x78), (0x0F, 0xFF),
+]
+
+
+def main() -> None:
+    for data, code in VECTORS:
+        assert ecc.encode(data) == code
+        got, corrected, pos = ecc.decode(code)
+        assert got == data and not corrected and pos == 0
+
+        for bit in range(8):
+            got, corrected, pos = ecc.decode(code ^ (1 << bit))
+            assert got == data and corrected and pos == bit + 1
+
+    assert ecc.encode_bytes(b"") == b""
+    assert ecc.decode_bytes(b"") == b""
+
+    payload = bytes([0x00, 0x0F, 0xA5, 0x5A, 0xFF])
+    encoded = ecc.encode_bytes(payload)
+    assert ecc.decode_bytes(encoded) == payload
+
+    broken = bytearray(encoded)
+    broken[2] ^= 0x04
+    assert ecc.decode_bytes(bytes(broken)) == payload
+
+    broken[2] ^= 0x04
+    broken[2] ^= 0x0C
+    try:
+        ecc.decode_bytes(bytes(broken))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("double-bit error was not rejected")
+
+    print("PASS: python binding")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,101 @@
+"""Python binding for libecc."""
+
+from __future__ import annotations
+
+import ctypes
+import os
+import pathlib
+from typing import Tuple
+
+
+def _load() -> ctypes.CDLL:
+    override = os.environ.get("ECC_LIB")
+    if override:
+        return ctypes.CDLL(override)
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    for name in ("libecc.so", "libecc.dylib", "ecc.dll"):
+        path = root / name
+        if path.exists():
+            return ctypes.CDLL(str(path))
+    raise OSError("libecc not found; run `make shared` or set ECC_LIB")
+
+
+_lib = _load()
+
+_lib.ecc_encode.argtypes = [ctypes.c_uint8]
+_lib.ecc_encode.restype = ctypes.c_uint8
+_lib.ecc_decode.argtypes = [
+    ctypes.c_uint8,
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.POINTER(ctypes.c_int),
+    ctypes.POINTER(ctypes.c_int),
+]
+_lib.ecc_decode.restype = ctypes.c_int
+_lib.ecc_encoded_size.argtypes = [ctypes.c_size_t]
+_lib.ecc_encoded_size.restype = ctypes.c_size_t
+_lib.ecc_encode_buffer.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+]
+_lib.ecc_encode_buffer.restype = ctypes.c_int
+_lib.ecc_decode_buffer.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.POINTER(ctypes.c_size_t),
+]
+_lib.ecc_decode_buffer.restype = ctypes.c_int
+
+
+def encode(data: int) -> int:
+    """Encode a 4-bit value and return the 8-bit codeword."""
+    return int(_lib.ecc_encode(data & 0x0F))
+
+
+def decode(codeword: int) -> Tuple[int, bool, int]:
+    """Decode a codeword. Return (data, corrected, error_pos)."""
+    data = ctypes.c_uint8()
+    corrected = ctypes.c_int()
+    pos = ctypes.c_int()
+    result = _lib.ecc_decode(
+        codeword & 0xFF,
+        ctypes.byref(data),
+        ctypes.byref(corrected),
+        ctypes.byref(pos),
+    )
+    if result != 0:
+        raise ValueError("uncorrectable codeword")
+    return int(data.value), bool(corrected.value), int(pos.value)
+
+
+def encode_bytes(data: bytes) -> bytes:
+    """Encode each byte as two codewords."""
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data) if data else None
+    size = int(_lib.ecc_encoded_size(len(data)))
+    if size == 0 and data:
+        raise OverflowError("input is too large")
+    output = (ctypes.c_uint8 * max(size, 1))()
+    if _lib.ecc_encode_buffer(source, len(data), output) != 0:
+        raise ValueError("encode failed")
+    return bytes(output[:size])
+
+
+def decode_bytes(data: bytes) -> bytes:
+    """Decode bytes produced by encode_bytes."""
+    if len(data) % 2:
+        raise ValueError("encoded length must be even")
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data) if data else None
+    size = len(data) // 2
+    output = (ctypes.c_uint8 * max(size, 1))()
+    bad = ctypes.c_size_t()
+    if _lib.ecc_decode_buffer(source, len(data), output, ctypes.byref(bad)) != 0:
+        raise ValueError(f"uncorrectable at output byte {bad.value}")
+    return bytes(output[:size])
+
+
+if __name__ == "__main__":
+    codeword = encode(0x05)
+    print(f"0x05 -> 0x{code:02x}")
+    print(decode(codeword))
