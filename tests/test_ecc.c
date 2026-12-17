@@ -113,11 +113,232 @@ int main(void) {
         check(ecc_encoded_size(0) == 0, "zero size");
     }
 
+    /* ---- 64-bit mode ---- */
+    static const struct {
+        uint64_t data;
+        uint8_t code[ECC64_CODE_BYTES];
+    } vectors64[] = {
+        {0x0000000000000000ULL, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                  0x00, 0x00}},
+        {0x0000000000000001ULL, {0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                  0x00, 0x80}},
+        {0x0000000000000005ULL, {0x2d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                  0x00, 0x00}},
+        {0x0123456789abcdefULL, {0xfc, 0xde, 0x79, 0x35, 0xe2, 0x59, 0xd1,
+                                  0x48, 0x80}},
+        {0xaaaaaaaaaaaaaaaaULL, {0xd2, 0x2a, 0x55, 0xd5, 0xaa, 0xaa, 0xaa,
+                                  0x2a, 0xd5}},
+        {0xffffffffffffffffULL, {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                                  0xff, 0xff}},
+    };
+
+    for (size_t i = 0; i < sizeof(vectors64) / sizeof(vectors64[0]); i++) {
+        uint64_t value = vectors64[i].data;
+        uint8_t code[ECC64_CODE_BYTES];
+        ecc64_encode(value, code);
+        check(memcmp(code, vectors64[i].code, ECC64_CODE_BYTES) == 0,
+              "known 64-bit codeword");
+
+        uint64_t data = 0;
+        int corrected = -1;
+        int pos = -1;
+        check(ecc64_decode(code, &data, &corrected, &pos) == 0,
+              "64-bit clean decode");
+        check(data == value, "64-bit clean data");
+        check(corrected == 0, "64-bit clean corrected");
+        check(pos == 0, "64-bit clean position");
+
+        for (int bit = 0; bit < ECC64_CODE_BITS; bit++) {
+            uint8_t bad[ECC64_CODE_BYTES];
+            memcpy(bad, code, ECC64_CODE_BYTES);
+            bad[bit / 8] ^= (uint8_t)(1u << (bit % 8));
+            data = 0;
+            corrected = -1;
+            pos = -1;
+            check(ecc64_decode(bad, &data, &corrected, &pos) == 0,
+                  "64-bit single decode");
+            check(data == value, "64-bit single data");
+            check(corrected == 1, "64-bit single corrected");
+            check(pos == bit + 1, "64-bit single position");
+        }
+
+        for (int first = 0; first < ECC64_CODE_BITS; first++) {
+            for (int second = first + 1; second < ECC64_CODE_BITS; second++) {
+                uint8_t bad[ECC64_CODE_BYTES];
+                memcpy(bad, code, ECC64_CODE_BYTES);
+                bad[first / 8] ^= (uint8_t)(1u << (first % 8));
+                bad[second / 8] ^= (uint8_t)(1u << (second % 8));
+                check(ecc64_decode(bad, NULL, NULL, NULL) == -1,
+                      "64-bit double rejected");
+            }
+        }
+    }
+
+    {
+        uint8_t payload[37];
+        for (size_t i = 0; i < sizeof(payload); i++) {
+            payload[i] = (uint8_t)(0x31u * i + 7u);
+        }
+
+        for (size_t length = 0; length <= sizeof(payload); length++) {
+            uint8_t encoded[(sizeof(payload) + 7u) / 8u * 9u + 9u];
+            uint8_t decoded[sizeof(payload)];
+            size_t written = 999;
+            size_t bad_index = 999;
+            size_t expected = ((length + 7u) / 8u + 1u) * 9u;
+            size_t encoded_size = ecc64_encoded_size(length);
+
+            check(encoded_size == expected, "64-bit encoded size");
+            check(ecc64_decoded_capacity(encoded_size) ==
+                      (length + 7u) / 8u * 8u,
+                  "64-bit capacity");
+            check(ecc64_encode_buffer(length == 0 ? NULL : payload, length,
+                                      encoded) == 0,
+                  "64-bit buffer encode");
+
+            ecc_decode_stats stats;
+            check(ecc64_decode_buffer_stats(encoded, encoded_size, decoded,
+                                            &written, &bad_index,
+                                            &stats) == 0,
+                  "64-bit buffer decode");
+            check(written == length, "64-bit written");
+            check(stats.bytes == length, "64-bit stats bytes");
+            check(stats.corrected_bits == 0, "64-bit stats corrected");
+            check(stats.uncorrectable == 0, "64-bit stats clean");
+            check(bad_index == 0, "64-bit bad index reset");
+            check(length == 0 ||
+                      memcmp(payload, decoded, length) == 0,
+                  "64-bit buffer round trip");
+        }
+    }
+
+    {
+        const uint8_t payload[37] = {0};
+        uint8_t encoded[(sizeof(payload) + 7u) / 8u * 9u + 9u];
+        uint8_t decoded[sizeof(payload)];
+        size_t written = 0;
+        size_t bad_index = 0;
+        size_t encoded_size = ecc64_encoded_size(sizeof(payload));
+        ecc_decode_stats stats;
+
+        check(ecc64_encode_buffer(payload, sizeof(payload), encoded) == 0,
+              "64-bit corrupt encode");
+        check(ecc64_decode_buffer(encoded, encoded_size, decoded, &written,
+                                  &bad_index) == 0,
+              "64-bit corrupt clean decode");
+
+        encoded[2u * 9u + 3u] ^= 0x08;
+        check(ecc64_decode_buffer_stats(encoded, encoded_size, decoded,
+                                        &written, &bad_index, &stats) == 0,
+              "64-bit payload single decode");
+        check(written == sizeof(payload), "64-bit payload single written");
+        check(memcmp(payload, decoded, sizeof(payload)) == 0,
+              "64-bit payload single data");
+        check(stats.corrected_bits == 1, "64-bit payload single corrected");
+        encoded[2u * 9u + 3u] ^= 0x08;
+
+        encoded[2u * 9u + 3u] ^= 0x18;
+        bad_index = 999;
+        check(ecc64_decode_buffer_stats(encoded, encoded_size, decoded,
+                                        &written, &bad_index, &stats) == -1,
+              "64-bit payload double rejected");
+        check(bad_index == 16, "64-bit payload double index");
+        check(stats.uncorrectable == 1, "64-bit payload double stats");
+        encoded[2u * 9u + 3u] ^= 0x18;
+
+        size_t trailer = encoded_size - ECC64_CODE_BYTES;
+        encoded[trailer] ^= 0x01;
+        check(ecc64_decode_buffer_stats(encoded, encoded_size, decoded,
+                                        &written, &bad_index, &stats) == 0,
+              "64-bit trailer single decode");
+        check(written == sizeof(payload), "64-bit trailer single written");
+        check(memcmp(payload, decoded, sizeof(payload)) == 0,
+              "64-bit trailer single data");
+        check(stats.corrected_bits == 1, "64-bit trailer single corrected");
+        encoded[trailer] ^= 0x01;
+
+        encoded[trailer] ^= 0x03;
+        bad_index = 999;
+        check(ecc64_decode_buffer_stats(encoded, encoded_size, decoded,
+                                        &written, &bad_index, &stats) == -1,
+              "64-bit trailer double rejected");
+        check(bad_index == 40, "64-bit trailer double index");
+        check(stats.uncorrectable == 1, "64-bit trailer double stats");
+        encoded[trailer] ^= 0x03;
+    }
+
+    {
+        uint8_t block[9] = {0};
+        uint8_t supported[9];
+        uint8_t decoded[8];
+        size_t written = 0;
+        size_t bad_index = 0;
+        uint8_t length_word[ECC64_CODE_BYTES];
+
+        ecc64_encode(0, supported);
+        check(ecc64_encode_buffer(NULL, 0, block) == 0,
+              "64-bit empty encode");
+        check(memcmp(block, supported, ECC64_CODE_BYTES) == 0,
+              "64-bit empty codeword");
+        check(ecc64_encoded_size(0) == ECC64_CODE_BYTES,
+              "64-bit empty size");
+        check(ecc64_encode_buffer(NULL, 1, block) == -1,
+              "64-bit null input rejected");
+        check(ecc64_encode_buffer(block, 1, NULL) == -1,
+              "64-bit null output rejected");
+        check(ecc64_decode_buffer(NULL, 9, decoded, &written, NULL) == -1,
+              "64-bit null decode input rejected");
+        check(ecc64_decode_buffer(block, 9, NULL, &written, NULL) == -1,
+              "64-bit null decode output rejected");
+        check(ecc64_decode_buffer(block, 0, decoded, &written, NULL) == -1,
+              "64-bit zero input rejected");
+        check(ecc64_decode_buffer(block, 8, decoded, &written, NULL) == -1,
+              "64-bit bad input length rejected");
+        check(ecc64_decode_buffer(block, 10, decoded, &written, NULL) == -1,
+              "64-bit non-multiple rejected");
+        check(ecc64_encoded_size(SIZE_MAX) == 0, "64-bit size overflow");
+        check(ecc64_encoded_size(SIZE_MAX - 6u) == 0,
+              "64-bit size overflow near max");
+        check(ecc64_decoded_capacity(0) == 0, "64-bit capacity zero");
+        check(ecc64_decoded_capacity(10) == 0, "64-bit capacity bad");
+        check(ecc64_decoded_capacity(9) == 0, "64-bit capacity empty");
+        check(ecc64_decoded_capacity(18) == 8, "64-bit capacity one block");
+
+        uint8_t payload8[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+        uint8_t encoded18[18];
+        check(ecc64_encode_buffer(payload8, 8, encoded18) == 0,
+              "64-bit one block encode");
+
+        ecc64_encode(9, length_word);
+        memcpy(encoded18 + 9, length_word, ECC64_CODE_BYTES);
+        check(ecc64_decode_buffer(encoded18, 18, decoded, &written, NULL) == -1,
+              "64-bit length too large rejected");
+
+        ecc64_encode(0, length_word);
+        memcpy(encoded18 + 9, length_word, ECC64_CODE_BYTES);
+        check(ecc64_decode_buffer(encoded18, 18, decoded, &written, NULL) == -1,
+              "64-bit length zero with block rejected");
+
+        memset(encoded18, 0, sizeof(encoded18));
+        ecc64_encode(5, length_word);
+        memcpy(encoded18, length_word, ECC64_CODE_BYTES);
+        check(ecc64_decode_buffer(encoded18, 9, decoded, &written, NULL) == -1,
+              "64-bit length without blocks rejected");
+
+        bad_index = 999;
+        ecc64_encode(0, encoded18);
+        check(ecc64_decode_buffer(encoded18, 9, decoded, &written,
+                                  &bad_index) == 0,
+              "64-bit length-only buffer decode");
+        check(written == 0, "64-bit length-only written");
+        check(bad_index == 0, "64-bit length-only bad index");
+    }
+
     if (failures != 0) {
         printf("FAIL: %d checks\n", failures);
         return 1;
     }
     printf("PASS: known vectors, all single-bit errors, all double-bit errors, "
-           "buffers, stats, invalid arguments\n");
+           "64-bit mode, buffers, stats, invalid arguments\n");
     return 0;
 }
