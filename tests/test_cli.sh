@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 ECC="${ECC:-./ecc}"
+test "$("$ECC" --version)" = "ecc 1.4.0"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -40,6 +41,18 @@ grep -q "check: uncorrectable error at output byte 8" "$tmp/checkfail.log"
 printf 'pipe test' | "$ECC" encode - - | "$ECC" decode - - > "$tmp/pipe.bin" 2>/dev/null
 printf 'pipe test' > "$tmp/pipe.want"
 cmp "$tmp/pipe.want" "$tmp/pipe.bin"
+
+# A size that crosses the 64 KiB chunk boundary.
+dd if=/dev/urandom of="$tmp/chunk.bin" bs=1000 count=70 2>/dev/null
+"$ECC" encode "$tmp/chunk.bin" "$tmp/chunk.ecc"
+"$ECC" decode "$tmp/chunk.ecc" "$tmp/chunk.out" 2>/dev/null
+cmp "$tmp/chunk.bin" "$tmp/chunk.out"
+"$ECC" encode64 "$tmp/chunk.bin" "$tmp/chunk.e64"
+"$ECC" decode64 "$tmp/chunk.e64" "$tmp/chunk.out64" 2>/dev/null
+cmp "$tmp/chunk.bin" "$tmp/chunk.out64"
+"$ECC" encode64raw "$tmp/chunk.bin" "$tmp/chunk.raw"
+"$ECC" decode64raw "$tmp/chunk.raw" "$tmp/chunk.outraw" 2>/dev/null
+cmp "$tmp/chunk.bin" "$tmp/chunk.outraw"
 
 # 64-bit mode
 "$ECC" encode64 "$tmp/input.bin" "$tmp/encoded64.bin"
@@ -276,5 +289,62 @@ printf 'raw pipe' | "$ECC" encode64raw - - | "$ECC" decode64raw - - \
     > "$tmp/rawpipe.bin" 2>/dev/null
 printf 'raw pipe' > "$tmp/rawpipe.want"
 cmp "$tmp/rawpipe.want" "$tmp/rawpipe.bin"
+
+# repair64raw
+"$ECC" repair64raw "$tmp/rawbad64.bin" "$tmp/rawrepaired64.bin" \
+    2>"$tmp/rawrepair64.log"
+cmp "$tmp/raw64.bin" "$tmp/rawrepaired64.bin"
+grep -q "repair64raw: $want_raw bytes, 1 corrected bit (block 0 position 1)" \
+    "$tmp/rawrepair64.log"
+"$ECC" decode64raw "$tmp/rawrepaired64.bin" "$tmp/rawrepaired64.out" \
+    2>/dev/null
+cmp "$tmp/input.bin" "$tmp/rawrepaired64.out"
+
+cp "$tmp/rawbad64.bin" "$tmp/rawinplace64.bin"
+"$ECC" repair64raw "$tmp/rawinplace64.bin" "$tmp/rawinplace64.bin" 2>/dev/null
+cmp "$tmp/raw64.bin" "$tmp/rawinplace64.bin"
+
+"$ECC" repair64raw "$tmp/raw64.bin" "$tmp/rawclean64.bin" \
+    2>"$tmp/rawrepairclean64.log"
+cmp "$tmp/raw64.bin" "$tmp/rawclean64.bin"
+grep -q "repair64raw: $want_raw bytes, 0 corrected bits" \
+    "$tmp/rawrepairclean64.log"
+
+if "$ECC" repair64raw "$tmp/rawtwo64.bin" "$tmp/rawrepairfail64.bin" \
+    2>"$tmp/rawrepairfail64.log"; then
+    echo "raw double-bit repair should fail" >&2
+    exit 1
+fi
+test ! -e "$tmp/rawrepairfail64.bin"
+grep -q "repair64raw: uncorrectable error at encoded byte 0" \
+    "$tmp/rawrepairfail64.log"
+
+cp "$tmp/rawtwo64.bin" "$tmp/rawinplacefail64.bin"
+if "$ECC" repair64raw "$tmp/rawinplacefail64.bin" \
+    "$tmp/rawinplacefail64.bin" 2>/dev/null; then
+    echo "raw in-place repair with double-bit error should fail" >&2
+    exit 1
+fi
+cmp "$tmp/rawtwo64.bin" "$tmp/rawinplacefail64.bin"
+
+if "$ECC" repair64raw "$tmp/rawshort64.bin" "$tmp/rawrepairfmt64.bin" \
+    2>"$tmp/rawrepairfmt64.log"; then
+    echo "truncated raw repair should fail" >&2
+    exit 1
+fi
+test ! -e "$tmp/rawrepairfmt64.bin"
+grep -q "repair64raw: invalid 64-bit encoded stream" \
+    "$tmp/rawrepairfmt64.log"
+
+"$ECC" repair64raw "$tmp/empty.raw" "$tmp/empty.repaired.raw" \
+    2>"$tmp/emptyrepair.log"
+test "$(wc -c < "$tmp/empty.repaired.raw" | tr -d ' ')" -eq 0
+grep -q "repair64raw: 0 bytes, 0 corrected bits" \
+    "$tmp/emptyrepair.log"
+
+printf 'raw pipe' | "$ECC" encode64raw - - | \
+    "$ECC" repair64raw - - 2>/dev/null | "$ECC" decode64raw - - \
+    > "$tmp/rawrepairpipe.bin" 2>/dev/null
+cmp "$tmp/rawpipe.want" "$tmp/rawrepairpipe.bin"
 
 echo "PASS: command-line tool"
