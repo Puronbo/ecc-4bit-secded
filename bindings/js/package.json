@@ -1,0 +1,9 @@
+{
+  "name": "ecc-secded",
+  "version": "1.4.0",
+  "type": "module",
+  "main": "ecc.js",
+  "scripts": {
+    "test": "node test.js"
+  }
+}
