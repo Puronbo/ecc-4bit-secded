@@ -12,6 +12,31 @@ static void check(int condition, const char *name) {
     }
 }
 
+typedef struct {
+    size_t indices[8];
+    int positions[8];
+    size_t count;
+} event_log;
+
+static void log_event(void *context, size_t index, int pos) {
+    event_log *log = context;
+    if (log->count < 8) {
+        log->indices[log->count] = index;
+        log->positions[log->count] = pos;
+    }
+    log->count++;
+}
+
+static int has_event(const event_log *log, size_t index, int pos) {
+    size_t count = log->count < 8 ? log->count : 8;
+    for (size_t i = 0; i < count; i++) {
+        if (log->indices[i] == index && log->positions[i] == pos) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int main(void) {
     static const struct {
         uint8_t data;
@@ -332,6 +357,51 @@ int main(void) {
               "64-bit length-only buffer decode");
         check(written == 0, "64-bit length-only written");
         check(bad_index == 0, "64-bit length-only bad index");
+    }
+
+    {
+        const uint8_t payload[] = {0x00, 0x0f, 0xa5, 0x5a, 0xff, 0x12};
+        uint8_t encoded[sizeof(payload) * 2u];
+        uint8_t decoded[sizeof(payload)];
+        ecc_decode_stats stats;
+        event_log log = {.count = 0};
+
+        check(ecc_encode_buffer(payload, sizeof(payload), encoded) == 0,
+              "callback encode");
+        encoded[2] ^= 0x08;
+        check(ecc_decode_buffer_cb(encoded, sizeof(encoded), decoded, NULL,
+                                   &stats, log_event, &log) == 0,
+              "4-bit callback decode");
+        check(log.count == 1, "4-bit callback count");
+        check(has_event(&log, 2, 4), "4-bit callback position");
+        check(stats.corrected_bits == 1, "4-bit callback stats");
+        check(memcmp(payload, decoded, sizeof(payload)) == 0,
+              "4-bit callback data");
+    }
+
+    {
+        const uint8_t payload[37] = {0};
+        uint8_t encoded[(sizeof(payload) + 7u) / 8u * 9u + 9u];
+        uint8_t decoded[sizeof(payload)];
+        size_t written = 0;
+        size_t encoded_size = ecc64_encoded_size(sizeof(payload));
+        ecc_decode_stats stats;
+        event_log log = {.count = 0};
+
+        check(ecc64_encode_buffer(payload, sizeof(payload), encoded) == 0,
+              "64-bit callback encode");
+        encoded[2u * 9u + 3u] ^= 0x08;
+        encoded[encoded_size - ECC64_CODE_BYTES] ^= 0x01;
+        check(ecc64_decode_buffer_cb(encoded, encoded_size, decoded, &written,
+                                     NULL, &stats, log_event, &log) == 0,
+              "64-bit callback decode");
+        check(written == sizeof(payload), "64-bit callback written");
+        check(log.count == 2, "64-bit callback count");
+        check(has_event(&log, 2, 28), "64-bit callback block");
+        check(has_event(&log, 5, 1), "64-bit callback length word");
+        check(stats.corrected_bits == 2, "64-bit callback stats");
+        check(memcmp(payload, decoded, sizeof(payload)) == 0,
+              "64-bit callback data");
     }
 
     if (failures != 0) {
