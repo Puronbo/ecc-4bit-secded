@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecc-secded"
+version = "1.4.0"
+description = "4-bit and 64-bit SECDED ECC codec"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+authors = [{name = "Puronbo"}]
+
+[tool.setuptools]
+py-modules = ["ecc"]
+package-dir = {"" = "bindings/python"}
