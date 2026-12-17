@@ -159,4 +159,55 @@ int ecc64_decode_buffer_cb(const uint8_t *input, size_t input_size,
                            size_t *bad_index, ecc_decode_stats *stats,
                            ecc_corrected_fn on_corrected, void *context);
 
+/*
+ * 64-bit raw format: the same 9-byte codewords as the buffer format, but
+ * with no length word. The last block is padded with zero bytes.
+ *
+ * ecc64_raw_encoded_size returns ceil(input_size / 8) * 9, or 0 on overflow.
+ * ecc64_raw_decoded_capacity returns (encoded_size / 9) * 8, or 0 when
+ * encoded_size is not a multiple of 9 or on overflow. encoded_size 0 is
+ * valid and gives 0 bytes.
+ */
+size_t ecc64_raw_encoded_size(size_t input_size);
+size_t ecc64_raw_decoded_capacity(size_t encoded_size);
+
+/*
+ * Encode a byte buffer in the raw format. output must hold
+ * ecc64_raw_encoded_size(input_size) bytes.
+ */
+int ecc64_encode_buffer_raw(const uint8_t *input, size_t input_size,
+                            uint8_t *output);
+
+/*
+ * Decode a raw buffer. input_size must be a multiple of 9.
+ * output must hold ecc64_raw_decoded_capacity(input_size) bytes.
+ *
+ * The output is whole 8-byte blocks, so it includes the zero padding of
+ * the last block. written receives blocks * 8 (may be NULL).
+ * Returns 0 on success. Returns -1 on a bad argument or an uncorrectable
+ * codeword. On an uncorrectable codeword, bad_index receives the output
+ * byte index of the bad block.
+ */
+int ecc64_decode_buffer_raw(const uint8_t *input, size_t input_size,
+                            uint8_t *output, size_t *written,
+                            size_t *bad_index);
+
+/*
+ * Same as ecc64_decode_buffer_raw, and fills stats when stats is not NULL.
+ */
+int ecc64_decode_buffer_raw_stats(const uint8_t *input, size_t input_size,
+                                  uint8_t *output, size_t *written,
+                                  size_t *bad_index,
+                                  ecc_decode_stats *stats);
+
+/*
+ * Same as ecc64_decode_buffer_raw_stats, and calls on_corrected for each
+ * corrected bit when on_corrected is not NULL. index is the 0-based block
+ * index.
+ */
+int ecc64_decode_buffer_raw_cb(const uint8_t *input, size_t input_size,
+                               uint8_t *output, size_t *written,
+                               size_t *bad_index, ecc_decode_stats *stats,
+                               ecc_corrected_fn on_corrected, void *context);
+
 #endif
