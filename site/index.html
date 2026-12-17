@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECC Web Demo — SECDED encode / decode</title>
+<meta name="description" content="Encode and decode text or files with SECDED error-correcting codes, in the browser.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>ECC Web Demo</h1>
+  <p class="lead">SECDED error-correcting codes, running in your browser. Corrects one bit, detects two bits.</p>
+
+  <section class="card">
+    <h2>Mode</h2>
+    <label>Code
+      <select id="mode">
+        <option value="4">4-bit (extended Hamming [8,4], 2x size)</option>
+        <option value="64">64-bit (9 bytes per 8 data bytes)</option>
+        <option value="64raw">64-bit raw (no length word)</option>
+      </select>
+    </label>
+  </section>
+
+  <section class="card">
+    <h2>Text</h2>
+    <label>Input text
+      <textarea id="textIn" rows="4" placeholder="hello"></textarea>
+    </label>
+    <div class="row">
+      <button id="encText">Encode</button>
+      <button id="decText">Decode</button>
+    </div>
+    <label>Output (hex / text)
+      <textarea id="textOut" rows="4" readonly></textarea>
+    </label>
+    <p class="status" id="textStatus"></p>
+  </section>
+
+  <section class="card">
+    <h2>Files</h2>
+    <label>Input file <input type="file" id="fileIn"></label>
+    <div class="row">
+      <button id="encFile">Encode file</button>
+      <button id="decFile">Decode file</button>
+    </div>
+    <p class="status" id="fileStatus"></p>
+  </section>
+
+  <section class="card">
+    <h2>Bit flip tester (4-bit single codeword)</h2>
+    <label>Data nibble (0-15)
+      <input type="number" id="nibble" min="0" max="15" value="5">
+    </label>
+    <label>Flip bit (0-7)
+      <input type="number" id="flipBit" min="0" max="7" value="3">
+    </label>
+    <button id="flipBtn">Flip and decode</button>
+    <p class="status" id="flipStatus"></p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
