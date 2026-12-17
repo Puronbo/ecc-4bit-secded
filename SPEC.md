@@ -1,6 +1,6 @@
 # ECC specification
 
-Version 1.2.0.
+Version 1.3.0.
 
 ## 4-bit code
 
@@ -195,5 +195,50 @@ The last block is padded with zero bytes. The output size is
 zero padding, so it cannot tell the original size. An empty input gives an
 empty output. Decode requires the input size to be a multiple of 9 bytes.
 
-The command-line `encode64raw`, `decode64raw`, and `check64raw` commands use
-this format as the file format.
+The command-line `encode64raw`, `decode64raw`, `check64raw`, and `repair64raw`
+commands use this format as the file format.
+
+## Buffer test vectors
+
+4-bit buffer:
+
+| Input (hex) | Encoded (hex) |
+|---|---|
+| `00 0f a5 5a ff 12` | `00 00 ff 00 2d d2 d2 2d ff ff 99 87` |
+| empty | empty |
+
+Example: flip bit 3 (mask `0x08`) of encoded byte 2. The byte `ff` becomes
+`f7`. Decode returns the input, `corrected_bits = 1`, and corrected position
+`byte 1 low position 4` (codeword index 2, bit position 4).
+
+64-bit buffer, input `68 65 6c 6c 6f` ("hello", 5 bytes):
+
+| Part | Bytes (hex) |
+|---|---|
+| block 0 | `c2 56 8c 0d db 1b 00 00 80` |
+| length word (`5`) | `2d 00 00 00 00 00 00 00 00` |
+| full buffer (18 bytes) | `c2 56 8c 0d db 1b 00 00 80 2d 00 00 00 00 00 00 00 00` |
+
+64-bit raw, same input: `c2 56 8c 0d db 1b 00 00 80` (9 bytes). Decode
+returns 8 bytes: `68 65 6c 6c 6f 00 00 00`.
+
+Empty input gives one length codeword of 9 zero bytes (`00` 9 times) in the
+64-bit buffer format, and an empty output in the raw format.
+
+Error examples for input "hello":
+
+- Buffer format, flip bit 4 (mask `0x10`) of encoded byte 0 (`c2` becomes
+  `d2`). Decode returns "hello", `corrected_bits = 1`, and corrected position
+  `block 0 position 5`.
+- Buffer format, flip bit 4 and bit 0 of encoded byte 0 (`c2` becomes `d3`).
+  Decode fails with an uncorrectable error. The bad block index is 0 (output
+  byte 0).
+- Raw format, flip bit 4 (mask `0x10`) of encoded byte 0 (`c2` becomes `d2`).
+  Decode returns `68 65 6c 6c 6f 00 00 00`, `corrected_bits = 1`, and
+  corrected position `block 0 position 5`.
+- Raw format, flip bit 4 and bit 0 of encoded byte 0 (`c2` becomes `d3`).
+  Decode fails with an uncorrectable error. The bad block index is 0.
+
+## Streaming APIs
+
+Chunk-based streaming is supported for 4-bit and 64-bit modes.
