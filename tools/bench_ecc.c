@@ -1,75 +1,42 @@
 #include "ecc.h"
 
-#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
-#define ITERATIONS 2000000
-#define CODES 256
-
-static volatile uint64_t sink;
-
-static double now_seconds(void) {
-    return (double)clock() / (double)CLOCKS_PER_SEC;
-}
-
-static uint64_t next_value(uint64_t *state) {
-    *state = *state * 6364136223846793005ULL + 1442695040888963407ULL;
-    return *state;
+static double now(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
 }
 
 int main(void) {
-    uint64_t state = 0x0123456789abcdefULL;
-    uint8_t codes[CODES][ECC64_CODE_BYTES];
-    uint64_t acc = 0;
-
-    for (int i = 0; i < CODES; i++) {
-        ecc64_encode(next_value(&state), codes[i]);
+    const size_t size = 1024u * 1024u;
+    uint8_t *input = malloc(size);
+    uint8_t *encoded = malloc(size * 2u);
+    uint8_t *decoded = malloc(size);
+    if (input == NULL || encoded == NULL || decoded == NULL) {
+        fprintf(stderr, "out of memory\n");
+        return 1;
+    }
+    for (size_t i = 0; i < size; i++) {
+        input[i] = (uint8_t)(i * 37u + 13u);
     }
 
-    {
-        double start = now_seconds();
-        for (int i = 0; i < ITERATIONS; i++) {
-            uint8_t code[ECC64_CODE_BYTES];
-            ecc64_encode(next_value(&state), code);
-            for (int j = 0; j < ECC64_CODE_BYTES; j++) {
-                acc ^= code[j];
-            }
-        }
-        double encode_time = now_seconds() - start;
+    double t0 = now();
+    ecc_encode_buffer(input, size, encoded);
+    double t1 = now();
+    size_t bad_index = 0;
+    ecc_decode_buffer(encoded, size * 2u, decoded, &bad_index);
+    double t2 = now();
 
-        start = now_seconds();
-        for (int i = 0; i < ITERATIONS; i++) {
-            uint64_t data = 0;
-            if (ecc64_decode(codes[i & (CODES - 1)], &data, NULL, NULL) != 0) {
-                return 1;
-            }
-            acc ^= data;
-        }
-        double clean_time = now_seconds() - start;
-
-        start = now_seconds();
-        for (int i = 0; i < ITERATIONS; i++) {
-            uint8_t bad[ECC64_CODE_BYTES];
-            for (int j = 0; j < ECC64_CODE_BYTES; j++) {
-                bad[j] = codes[i & (CODES - 1)][j];
-            }
-            bad[i % ECC64_CODE_BYTES] ^= (uint8_t)(1u << (i % 8));
-            uint64_t data = 0;
-            if (ecc64_decode(bad, &data, NULL, NULL) != 0) {
-                return 1;
-            }
-            acc ^= data;
-        }
-        double error_time = now_seconds() - start;
-
-        sink = acc;
-        printf("ecc64 encode:        %.1f ns/op\n",
-               encode_time * 1e9 / ITERATIONS);
-        printf("ecc64 clean decode:  %.1f ns/op\n",
-               clean_time * 1e9 / ITERATIONS);
-        printf("ecc64 error decode:  %.1f ns/op\n",
-               error_time * 1e9 / ITERATIONS);
-    }
+    printf("size: %zu bytes\n", size);
+    printf("encode: %.3f ms (%.2f MB/s)\n", (t1 - t0) * 1e3,
+           (double)size / (t1 - t0) / 1e6);
+    printf("decode: %.3f ms (%.2f MB/s)\n", (t2 - t1) * 1e3,
+           (double)size / (t2 - t1) / 1e6);
+    printf("round trip: %s\n",
+           memcmp(input, decoded, size) == 0 ? "ok" : "MISMATCH");
     return 0;
 }
