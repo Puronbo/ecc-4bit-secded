@@ -138,6 +138,31 @@ int main(void) {
         check(ecc_encoded_size(0) == 0, "zero size");
     }
 
+    {
+        /* Buffer test vector from SPEC.md. */
+        static const uint8_t input[] = {0x00, 0x0f, 0xa5, 0x5a, 0xff, 0x12};
+        static const uint8_t expected[] = {0x00, 0x00, 0xff, 0x00, 0x2d, 0xd2,
+                                           0xd2, 0x2d, 0xff, 0xff, 0x99, 0x87};
+        uint8_t encoded[sizeof(expected)];
+        uint8_t decoded[sizeof(input)];
+        ecc_decode_stats stats;
+        event_log log = {.count = 0};
+
+        check(ecc_encode_buffer(input, sizeof(input), encoded) == 0,
+              "4-bit buffer vector encode");
+        check(memcmp(encoded, expected, sizeof(expected)) == 0,
+              "4-bit buffer vector");
+        encoded[2] ^= 0x08;
+        check(ecc_decode_buffer_cb(encoded, sizeof(encoded), decoded, NULL,
+                                   &stats, log_event, &log) == 0,
+              "4-bit buffer vector decode");
+        check(memcmp(decoded, input, sizeof(input)) == 0,
+              "4-bit buffer vector data");
+        check(stats.corrected_bits == 1 && log.count == 1 &&
+                  has_event(&log, 2, 4),
+              "4-bit buffer vector correction");
+    }
+
     /* ---- 64-bit mode ---- */
     static const struct {
         uint64_t data;
@@ -516,6 +541,61 @@ int main(void) {
         check(stats.corrected_bits == 1, "64-bit raw callback stats");
         check(memcmp(payload, decoded, sizeof(payload)) == 0,
               "64-bit raw callback data");
+    }
+
+    {
+        /* Buffer and raw test vectors from SPEC.md ("hello"). */
+        static const uint8_t input[] = {0x68, 0x65, 0x6c, 0x6c, 0x6f};
+        static const uint8_t expected[] = {
+            0xc2, 0x56, 0x8c, 0x0d, 0xdb, 0x1b, 0x00, 0x00, 0x80,
+            0x2d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+        uint8_t encoded[sizeof(expected)];
+        uint8_t decoded[8];
+        size_t written = 0;
+        ecc_decode_stats stats;
+
+        check(ecc64_encode_buffer(input, sizeof(input), encoded) == 0,
+              "64-bit buffer vector encode");
+        check(memcmp(encoded, expected, sizeof(expected)) == 0,
+              "64-bit buffer vector");
+        encoded[0] ^= 0x10;
+        check(ecc64_decode_buffer_stats(encoded, sizeof(encoded), decoded,
+                                        &written, NULL, &stats) == 0,
+              "64-bit buffer vector decode");
+        check(written == sizeof(input) &&
+                  memcmp(decoded, input, sizeof(input)) == 0,
+              "64-bit buffer vector data");
+        check(stats.corrected_bits == 1 && stats.bytes == sizeof(input),
+              "64-bit buffer vector correction");
+        encoded[0] ^= 0x10;
+        encoded[0] ^= 0x11;
+        check(ecc64_decode_buffer(encoded, sizeof(encoded), decoded, &written,
+                                  NULL) == -1,
+              "64-bit buffer vector double rejected");
+        encoded[0] ^= 0x11;
+
+        check(ecc64_encode_buffer_raw(input, sizeof(input), encoded) == 0,
+              "64-bit raw vector encode");
+        check(memcmp(encoded, expected, ECC64_CODE_BYTES) == 0,
+              "64-bit raw vector");
+        encoded[0] ^= 0x10;
+        check(ecc64_decode_buffer_raw_stats(encoded, ECC64_CODE_BYTES,
+                                            decoded, &written, NULL,
+                                            &stats) == 0,
+              "64-bit raw vector decode");
+        check(written == 8,
+              "64-bit raw vector written");
+        check(memcmp(decoded, input, sizeof(input)) == 0,
+              "64-bit raw vector data");
+        check(decoded[5] == 0 && decoded[6] == 0 && decoded[7] == 0,
+              "64-bit raw vector padding");
+        check(stats.corrected_bits == 1, "64-bit raw vector correction");
+        encoded[0] ^= 0x10;
+        encoded[0] ^= 0x11;
+        check(ecc64_decode_buffer_raw(encoded, ECC64_CODE_BYTES, decoded,
+                                      &written, NULL) == -1,
+              "64-bit raw vector double rejected");
+        encoded[0] ^= 0x11;
     }
 
     if (failures != 0) {
