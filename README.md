@@ -14,14 +14,22 @@ The exact bit order and test vectors are in [SPEC.md](SPEC.md).
 ## Layout
 
 ```
-include/ecc.h          public API
+include/ecc.h          public C API
+include/ecc.hpp        header-only C++ wrapper
 src/ecc.c              codec
+src/ecc64_tables.h     generated tables for the 64-bit codec
 src/ecc_cli.c          command-line tool
-tests/test_ecc.c       unit tests
-tests/fuzz_ecc.c       deterministic fuzz test
+tools/gen_tables.py    table generator for the 64-bit codec
+tools/bench_ecc.c      64-bit codec benchmark
+tests/test_ecc.c       unit tests and test vectors
+tests/fuzz_ecc.c       fuzz and property tests
+tests/test_cpp.cpp     C++ wrapper test
 tests/test_cli.sh      end-to-end command-line test
 bindings/python/       ctypes binding and its test
-SPEC.md                bit-level specification
+packaging/             .deb package builder
+pyproject.toml         Python package metadata
+setup.py               Python build script
+SPEC.md                bit-level specification and test vectors
 CHANGELOG.md           release notes
 ```
 
@@ -47,9 +55,20 @@ make sanitize
 ```
 
 `make test` checks known vectors, all single-bit errors, all double-bit
-errors, buffers, statistics, invalid arguments, and the command-line tool for
-both modes. `make sanitize` runs the unit test and the fuzz test with
-AddressSanitizer and UndefinedBehaviorSanitizer.
+errors, buffers, statistics, invalid arguments, fuzz and property cases, and
+the command-line tool for all modes. `make sanitize` runs the unit test and
+the fuzz test with AddressSanitizer and UndefinedBehaviorSanitizer.
+`make test-cpp` runs the C++ wrapper test. `make bench` prints the 64-bit
+codec speed.
+
+For libFuzzer (Clang only):
+
+```sh
+make libfuzzer
+```
+
+This builds the fuzz target with `-fsanitize=fuzzer,address,undefined` and
+runs it for 10 seconds. Set `FUZZ_TIME` to change the time.
 
 ## Use
 
@@ -91,12 +110,19 @@ Repair single-bit errors in an encoded file (scrub):
 ```sh
 ./ecc repair damaged.ecc fixed.ecc
 ./ecc repair64 damaged.e64 fixed.e64
+./ecc repair64raw damaged.raw fixed.raw
 ```
 
 The output is a valid encoded file of the same size. The input and output may
-be the same path. If the file has an uncorrectable error, `repair` and
-`repair64` exit with status 1 and write no output. The input file is not
-changed.
+be the same path. If the file has an uncorrectable error, `repair`, `repair64`,
+and `repair64raw` exit with status 1 and write no output. The input file is
+not changed.
+
+Print the version:
+
+```sh
+./ecc --version
+```
 
 `-` means stdin or stdout:
 
@@ -116,7 +142,7 @@ The arguments are input, output, byte index, and bit index (0..7). `flip` works
 on the encoded bytes of either mode.
 
 `decode`, `check`, `decode64`, `check64`, `decode64raw`, `check64raw`,
-`repair`, and `repair64` print a summary to stderr:
+`repair`, `repair64`, and `repair64raw` print a summary to stderr:
 
 ```
 decode: 6 bytes, 1 corrected bit (byte 2 low position 4)
@@ -126,21 +152,21 @@ repair: 12 bytes, 1 corrected bit (byte 2 low position 4)
 
 For the 4-bit mode, the position is 1..8 in the low or high codeword. For the
 64-bit mode, the position is 1..72 in a block codeword, or in the length word.
-The command lists up to 16 positions, then says how many more. `repair` and
-`repair64` report the size of the repaired encoded file. The other commands
-report the decoded size.
+The command lists up to 16 positions, then says how many more. `repair`,
+`repair64`, and `repair64raw` report the size of the repaired encoded file.
+The other commands report the decoded size.
 
 An uncorrectable word makes `decode`, `check`, `decode64`, `check64`,
-`decode64raw`, `check64raw`, `repair`, or `repair64` exit with status 1. It
-prints the output byte index (for `repair` and `repair64`, the encoded byte
-index). No output file is written. For a regular output file, the commands
-write a temporary file and rename it only on success. Output to stdout can be
-partial after an error.
+`decode64raw`, `check64raw`, `repair`, `repair64`, or `repair64raw` exit
+with status 1. It prints the output byte index (for `repair`, `repair64`, and
+`repair64raw`, the encoded byte index). No output file is written. For a
+regular output file, the commands write a temporary file and rename it only
+on success. Output to stdout can be partial after an error.
 
 The `encode`, `decode`, `encode64`, `decode64`, `encode64raw`, `decode64raw`,
-`check`, `check64`, `check64raw`, `repair`, and `repair64` commands stream in
-64 KiB chunks. The `flip` command reads the whole file because it needs random
-access.
+`check`, `check64`, `check64raw`, `repair`, `repair64`, and `repair64raw`
+commands stream in 64 KiB chunks. The `flip` command reads the whole file
+because it needs random access.
 
 ## API
 
@@ -219,13 +245,36 @@ make install PREFIX=/usr/local
 
 `DESTDIR` is also supported.
 
-With CMake, the build installs the library, the header, a CMake package, and a
-pkg-config file. A test consumer can use it with:
+With CMake, the build installs the library, both headers, a CMake package, and
+a pkg-config file. A test consumer can use it with:
 
 ```cmake
-find_package(ecc 1.2 REQUIRED)
+find_package(ecc 1.3 REQUIRED)
 target_link_libraries(app PRIVATE ecc::ecc)
 ```
+
+Build a `.deb` package (needs `dpkg-deb`):
+
+```sh
+make deb
+```
+
+The package is written to `dist/ecc_1.3.0_<arch>.deb`.
+
+## C++
+
+`include/ecc.hpp` is a small header-only wrapper around the C API:
+
+```cpp
+#include <ecc.hpp>
+
+std::vector<std::uint8_t> encoded = ecc::encode(data);
+std::vector<std::uint8_t> decoded = ecc::decode(encoded);
+```
+
+The functions are `ecc::encode`, `ecc::decode`, `ecc::encode64`,
+`ecc::decode64`, `ecc::encode64_raw`, and `ecc::decode64_raw`. They throw
+`ecc::error` on failure. `error::bad_index` holds the bad byte index.
 
 ## Portability
 
@@ -235,10 +284,21 @@ with a 32-bit x86 build and a big-endian s390x build under QEMU.
 
 ## Python
 
+Install the package from the repository:
+
+```sh
+pip install .
+```
+
+Or build the shared library and run the test:
+
 ```sh
 make shared
 python3 bindings/python/test_ecc.py
 ```
+
+The package builds the shared library as `_native`. Set `ECC_LIB` to load a
+different shared library.
 
 The binding has helpers for both modes: `encode`/`decode`,
 `encode_bytes`/`decode_bytes`, `encode64`/`decode64`,
@@ -261,8 +321,9 @@ The binding has helpers for both modes: `encode`/`decode`,
 
 ## Continuous integration
 
-`sh ./ci.sh` runs the native build, tests, sanitizers, CMake (if present), and
-the Python binding. It skips compilers and platforms that are not installed.
+`sh ./ci.sh` runs the native build, tests, sanitizers, C++ test, CMake (if
+present), and the Python binding. It skips compilers and platforms that are
+not installed.
 These environment variables add more checks:
 
 - `ECC_TCC`: path to a TinyCC binary.
@@ -276,3 +337,16 @@ Actions.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Streaming APIs
+
+The library provides chunk-based streaming APIs for 4-bit and 64-bit modes.
+Use them for large inputs where a full buffer is not available.
+See `include/ecc.h` for `ecc_decode_stream`, `ecc_repair_stream`,
+`ecc64_encode_stream`, `ecc64_decode_stream`, and `ecc64_repair_stream`.
+
+## Error codes
+
+New machine-readable codes: `ECC_OK`, `ECC_ERROR_UNCORRECTABLE`,
+`ECC_ERROR_BAD_LENGTH`, `ECC_ERROR_BAD_ARGUMENT`, and
+`ECC_ERROR_OUTPUT_TOO_SMALL`.

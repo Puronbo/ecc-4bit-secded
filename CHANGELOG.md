@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.4.0 - 2026-12-17
+
+- Add streaming decode, repair, and 64-bit encode/decode APIs with bounded memory.
+- Add buffer-level repair helpers and machine-readable error codes.
+- Make the 4-bit codec table-driven.
+- Add JavaScript binding and WebAssembly build notes.
+- Add sanitizer and release workflows.
+
+## 1.3.0 - 2026-12-17
+
+- Make the 64-bit codec table-driven. Encoding is about 26 times faster and
+  decoding is about 7 to 10 times faster on the test machine. The bit format
+  is unchanged.
+- Add `repair64raw` for the 64-bit raw format.
+- Add `--version` and the `ECC_VERSION` macro.
+- Extend the fuzz and property tests to cover the raw format, callbacks,
+  and untrusted decoder input. Add a libFuzzer target (`make libfuzzer`).
+- Add a benchmark (`make bench`).
+- Add buffer test vectors to SPEC.md and the test suite.
+- Add a header-only C++ wrapper in `include/ecc.hpp`.
+- Add Python packaging (`pip install .`).
+- Add a `.deb` package builder (`make deb`).
+
 ## 1.2.0 - 2026-12-17
 
 - Add `repair` and `repair64` commands. They correct single-bit errors in

@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define ECC_VERSION "1.3.0"
+#define ECC_VERSION "1.4.0"
 
 #define ECC_DATA_BITS 4
 #define ECC_CODE_BITS 8
@@ -215,6 +215,135 @@ int ecc64_decode_buffer_raw_cb(const uint8_t *input, size_t input_size,
                                uint8_t *output, size_t *written,
                                size_t *bad_index, ecc_decode_stats *stats,
                                ecc_corrected_fn on_corrected, void *context);
+
+/* Streaming decode state for 4-bit mode. */
+typedef struct {
+    int has_carry;
+    uint8_t carry;
+    size_t decoded_bytes;
+} ecc_decode_stream;
+
+void ecc_decode_stream_init(ecc_decode_stream *stream);
+
+/* Process a chunk. consumed and written may be NULL. */
+int ecc_decode_stream_update(ecc_decode_stream *stream,
+                             const uint8_t *input, size_t input_size,
+                             uint8_t *output, size_t output_capacity,
+                             size_t *consumed, size_t *written,
+                             size_t *bad_index, ecc_decode_stats *stats,
+                             ecc_corrected_fn on_corrected, void *context);
+
+/* Returns 0 if no leftover byte, -1 otherwise. */
+int ecc_decode_stream_finish(ecc_decode_stream *stream);
+
+/* Streaming repair state for 4-bit mode. */
+typedef struct {
+    int has_carry;
+    uint8_t carry;
+    size_t processed_bytes;
+} ecc_repair_stream;
+
+void ecc_repair_stream_init(ecc_repair_stream *stream);
+int ecc_repair_stream_update(ecc_repair_stream *stream,
+                             const uint8_t *input, size_t input_size,
+                             uint8_t *output, size_t output_capacity,
+                             size_t *consumed, size_t *written,
+                             size_t *bad_index, ecc_decode_stats *stats,
+                             ecc_corrected_fn on_corrected, void *context);
+int ecc_repair_stream_finish(ecc_repair_stream *stream);
+
+/* Streaming encode state for 64-bit mode. */
+typedef struct {
+    uint8_t pending[8];
+    size_t pending_len;
+    uint64_t total_size;
+    int raw;
+} ecc64_encode_stream;
+
+void ecc64_encode_stream_init(ecc64_encode_stream *stream, int raw);
+int ecc64_encode_stream_update(ecc64_encode_stream *stream,
+                               const uint8_t *input, size_t input_size,
+                               uint8_t *output, size_t output_capacity,
+                               size_t *consumed, size_t *written);
+int ecc64_encode_stream_finish(ecc64_encode_stream *stream,
+                               uint8_t *output, size_t output_capacity,
+                               size_t *written);
+
+/* Streaming decode state for 64-bit mode. */
+typedef struct {
+    uint8_t carry[9];
+    size_t carry_len;
+    int has_held;
+    uint8_t held[9];
+    int has_pending;
+    uint8_t pending[8];
+    size_t payload_blocks;
+    size_t decoded_bytes;
+    int raw;
+} ecc64_decode_stream;
+
+void ecc64_decode_stream_init(ecc64_decode_stream *stream, int raw);
+int ecc64_decode_stream_update(ecc64_decode_stream *stream,
+                               const uint8_t *input, size_t input_size,
+                               uint8_t *output, size_t output_capacity,
+                               size_t *consumed, size_t *written,
+                               size_t *bad_index, ecc_decode_stats *stats,
+                               ecc_corrected_fn on_corrected, void *context);
+int ecc64_decode_stream_finish(ecc64_decode_stream *stream,
+                               uint8_t *output, size_t output_capacity,
+                               size_t *written, size_t *bad_index,
+                               ecc_decode_stats *stats,
+                               ecc_corrected_fn on_corrected, void *context);
+
+/* Streaming repair state for 64-bit mode. */
+typedef struct {
+    uint8_t carry[9];
+    size_t carry_len;
+    int has_held;
+    uint8_t held[9];
+    size_t payload_blocks;
+    size_t processed_bytes;
+    int raw;
+} ecc64_repair_stream;
+
+void ecc64_repair_stream_init(ecc64_repair_stream *stream, int raw);
+int ecc64_repair_stream_update(ecc64_repair_stream *stream,
+                               const uint8_t *input, size_t input_size,
+                               uint8_t *output, size_t output_capacity,
+                               size_t *consumed, size_t *written,
+                               size_t *bad_index, ecc_decode_stats *stats,
+                               ecc_corrected_fn on_corrected, void *context);
+int ecc64_repair_stream_finish(ecc64_repair_stream *stream,
+                               uint8_t *output, size_t output_capacity,
+                               size_t *written, size_t *bad_index,
+                               ecc_decode_stats *stats,
+                               ecc_corrected_fn on_corrected, void *context);
+
+
+/* Machine-readable result codes. */
+typedef enum {
+    ECC_OK = 0,
+    ECC_ERROR_UNCORRECTABLE = -1,
+    ECC_ERROR_BAD_LENGTH = -2,
+    ECC_ERROR_BAD_ARGUMENT = -3,
+    ECC_ERROR_OUTPUT_TOO_SMALL = -4
+} ecc_error_code;
+
+/* Buffer-level repair helpers. */
+ecc_error_code ecc_repair_buffer(const uint8_t *input, size_t input_size,
+                                uint8_t *output, size_t *bad_index,
+                                ecc_decode_stats *stats,
+                                ecc_corrected_fn on_corrected, void *context);
+
+ecc_error_code ecc64_repair_buffer(const uint8_t *input, size_t input_size,
+                                  uint8_t *output, size_t *bad_index,
+                                  ecc_decode_stats *stats,
+                                  ecc_corrected_fn on_corrected, void *context);
+
+ecc_error_code ecc64_repair_buffer_raw(const uint8_t *input, size_t input_size,
+                                      uint8_t *output, size_t *bad_index,
+                                      ecc_decode_stats *stats,
+                                      ecc_corrected_fn on_corrected, void *context);
 
 #ifdef __cplusplus
 }
