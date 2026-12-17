@@ -23,10 +23,14 @@ $(LIB): $(OBJ)
 $(TARGET): src/ecc_cli.c $(LIB) include/ecc.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ src/ecc_cli.c $(LIB)
 
+tests/test_selftest: tests/test_selftest.c src/ecc_selftest.c $(LIB) include/ecc.h include/ecc_selftest.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/test_selftest.c src/ecc_selftest.c $(LIB)
+
 tests/test_ecc: tests/test_ecc.c $(LIB) include/ecc.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/test_ecc.c $(LIB)
 
 tests/fuzz_ecc: tests/fuzz_ecc.c $(LIB) include/ecc.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/fuzz_ecc.c $(LIB)
 
 tests/test_stream: tests/test_stream.c $(LIB) include/ecc.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/test_stream.c $(LIB)
@@ -43,9 +47,10 @@ tests/test_cpp: tests/test_cpp.cpp $(LIB) include/ecc.h include/ecc.hpp
 tools/bench_ecc: tools/bench_ecc.c $(LIB) include/ecc.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tools/bench_ecc.c $(LIB)
 
-test: tests/test_ecc tests/test_stream tests/fuzz_ecc $(TARGET)
+test: tests/test_ecc tests/test_stream tests/test_selftest tests/fuzz_ecc $(TARGET)
 	./tests/test_ecc
 	./tests/test_stream
+	./tests/test_selftest
 	./tests/fuzz_ecc
 	sh ./tests/test_cli.sh
 
@@ -89,7 +94,7 @@ deb: $(TARGET)
 
 clean:
 	rm -f $(TARGET) $(LIB) $(OBJ) libecc.so \
-		tests/test_ecc tests/fuzz_ecc tests/test_ecc_san tests/fuzz_ecc_san \
+		tests/test_ecc tests/test_selftest tests/fuzz_ecc tests/test_ecc_san tests/fuzz_ecc_san \
 		tests/fuzz_libfuzzer tests/test_cpp tools/bench_ecc
 	rm -rf dist
 
