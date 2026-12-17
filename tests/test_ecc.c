@@ -404,11 +404,125 @@ int main(void) {
               "64-bit callback data");
     }
 
+    {
+        const uint8_t payload[] = {0x00, 0x0f, 0xa5, 0x5a, 0xff, 0x12,
+                                   0x34, 0x56, 0x78};
+        uint8_t encoded[64];
+        uint8_t decoded[64];
+        size_t written = 0;
+        size_t bad_index = 0;
+        ecc_decode_stats stats;
+
+        for (size_t length = 0; length <= sizeof(payload); length++) {
+            size_t blocks = (length + 7u) / 8u;
+            size_t expected = blocks * 9u;
+            size_t encoded_size = ecc64_raw_encoded_size(length);
+
+            check(encoded_size == expected, "64-bit raw encoded size");
+            check(ecc64_raw_decoded_capacity(encoded_size) == blocks * 8u,
+                  "64-bit raw capacity");
+            check(ecc64_encode_buffer_raw(length == 0 ? NULL : payload,
+                                          length, encoded) == 0,
+                  "64-bit raw encode");
+            check(ecc64_decode_buffer_raw(encoded, encoded_size, decoded,
+                                          &written, &bad_index) == 0,
+                  "64-bit raw decode");
+            check(written == blocks * 8u, "64-bit raw written");
+            check(bad_index == 0, "64-bit raw bad index reset");
+            if (length > 0) {
+                check(memcmp(payload, decoded, length) == 0,
+                      "64-bit raw round trip");
+            }
+            for (size_t i = length; i < blocks * 8u; i++) {
+                check(decoded[i] == 0, "64-bit raw zero padding");
+            }
+        }
+
+        check(ecc64_raw_encoded_size(0) == 0, "64-bit raw empty size");
+        check(ecc64_raw_encoded_size(8) == 9, "64-bit raw one block size");
+        check(ecc64_raw_encoded_size(9) == 18, "64-bit raw two block size");
+        check(ecc64_raw_decoded_capacity(0) == 0,
+              "64-bit raw capacity empty");
+        check(ecc64_raw_decoded_capacity(10) == 0,
+              "64-bit raw capacity bad");
+        check(ecc64_raw_decoded_capacity(9) == 8,
+              "64-bit raw capacity one");
+        check(ecc64_raw_decoded_capacity(18) == 16,
+              "64-bit raw capacity two");
+        check(ecc64_raw_encoded_size(SIZE_MAX) == 0,
+              "64-bit raw size overflow");
+        check(ecc64_encode_buffer_raw(NULL, 1, encoded) == -1,
+              "64-bit raw null input rejected");
+        check(ecc64_encode_buffer_raw(encoded, 1, NULL) == -1,
+              "64-bit raw null output rejected");
+        check(ecc64_decode_buffer_raw(NULL, 9, decoded, &written, NULL) == -1,
+              "64-bit raw null decode input rejected");
+        check(ecc64_decode_buffer_raw(encoded, 9, NULL, &written, NULL) == -1,
+              "64-bit raw null decode output rejected");
+        check(ecc64_decode_buffer_raw(encoded, 8, decoded, &written, NULL) ==
+                  -1,
+              "64-bit raw bad input length rejected");
+        check(ecc64_decode_buffer_raw(encoded, 10, decoded, &written, NULL) ==
+                  -1,
+              "64-bit raw non-multiple rejected");
+        check(ecc64_decode_buffer_raw(NULL, 0, decoded, &written,
+                                      &bad_index) == 0,
+              "64-bit raw empty decode");
+        check(written == 0, "64-bit raw empty written");
+
+        check(ecc64_encode_buffer_raw(payload, sizeof(payload), encoded) == 0,
+              "64-bit raw corrupt encode");
+        check(ecc64_raw_encoded_size(sizeof(payload)) == 18,
+              "64-bit raw corrupt size");
+        encoded[9 + 4] ^= 0x10;
+        check(ecc64_decode_buffer_raw_stats(encoded, 18, decoded, &written,
+                                            &bad_index, &stats) == 0,
+              "64-bit raw single decode");
+        check(written == 16, "64-bit raw single written");
+        check(memcmp(payload, decoded, sizeof(payload)) == 0,
+              "64-bit raw single data");
+        check(stats.bytes == 16, "64-bit raw single stats bytes");
+        check(stats.corrected_bits == 1, "64-bit raw single corrected");
+        check(stats.uncorrectable == 0, "64-bit raw single clean");
+        encoded[9 + 4] ^= 0x10;
+
+        encoded[9 + 4] ^= 0x30;
+        bad_index = 999;
+        check(ecc64_decode_buffer_raw_stats(encoded, 18, decoded, &written,
+                                            &bad_index, &stats) == -1,
+              "64-bit raw double rejected");
+        check(bad_index == 8, "64-bit raw double index");
+        check(stats.uncorrectable == 1, "64-bit raw double stats");
+        encoded[9 + 4] ^= 0x30;
+    }
+
+    {
+        const uint8_t payload[9] = {0};
+        uint8_t encoded[18];
+        uint8_t decoded[16];
+        size_t written = 0;
+        ecc_decode_stats stats;
+        event_log log = {.count = 0};
+
+        check(ecc64_encode_buffer_raw(payload, sizeof(payload), encoded) == 0,
+              "64-bit raw callback encode");
+        encoded[9] ^= 0x01;
+        check(ecc64_decode_buffer_raw_cb(encoded, 18, decoded, &written, NULL,
+                                         &stats, log_event, &log) == 0,
+              "64-bit raw callback decode");
+        check(written == 16, "64-bit raw callback written");
+        check(log.count == 1, "64-bit raw callback count");
+        check(has_event(&log, 1, 1), "64-bit raw callback position");
+        check(stats.corrected_bits == 1, "64-bit raw callback stats");
+        check(memcmp(payload, decoded, sizeof(payload)) == 0,
+              "64-bit raw callback data");
+    }
+
     if (failures != 0) {
         printf("FAIL: %d checks\n", failures);
         return 1;
     }
     printf("PASS: known vectors, all single-bit errors, all double-bit errors, "
-           "64-bit mode, buffers, stats, invalid arguments\n");
+           "64-bit mode, raw mode, buffers, stats, invalid arguments\n");
     return 0;
 }
