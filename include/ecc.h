@@ -4,6 +4,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ECC_VERSION "1.3.0"
+
 #define ECC_DATA_BITS 4
 #define ECC_CODE_BITS 8
 
@@ -209,5 +215,9 @@ int ecc64_decode_buffer_raw_cb(const uint8_t *input, size_t input_size,
                                uint8_t *output, size_t *written,
                                size_t *bad_index, ecc_decode_stats *stats,
                                ecc_corrected_fn on_corrected, void *context);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

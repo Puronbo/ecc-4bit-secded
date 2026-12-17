@@ -1,4 +1,5 @@
 #include "ecc.h"
+#include "ecc64_tables.h"
 
 #include <string.h>
 
@@ -170,10 +171,6 @@ int ecc_decode_buffer(const uint8_t *input, size_t input_size, uint8_t *output,
 
 /* ---- 64-bit mode ---- */
 
-static int position_is_check(unsigned pos) {
-    return (pos & (pos - 1u)) == 0;
-}
-
 static uint64_t load_le64(const uint8_t *bytes) {
     uint64_t value = 0;
     for (int i = 0; i < 8; i++) {
@@ -188,60 +185,39 @@ static void store_le64(uint8_t *bytes, uint64_t value) {
     }
 }
 
+/*
+ * The code is linear, so the lookup tables hold the codeword part for each
+ * 4-bit data nibble. Encoding XORs 16 table entries.
+ */
 void ecc64_encode(uint64_t data, uint8_t codeword[ECC64_CODE_BYTES]) {
-    uint8_t bits[ECC64_CODE_BITS];
-    memset(bits, 0, sizeof bits);
-
-    unsigned data_bit = 0;
-    for (unsigned pos = 1; pos <= 71u; pos++) {
-        if (!position_is_check(pos)) {
-            bits[pos - 1u] = (uint8_t)((data >> data_bit) & 1u);
-            data_bit++;
-        }
+    uint64_t low = 0;
+    uint8_t high = 0;
+    for (unsigned n = 0; n < 16u; n++) {
+        unsigned value = (unsigned)((data >> (4u * n)) & 0x0fu);
+        low ^= ecc64_enc_lo[n][value];
+        high ^= ecc64_enc_hi[n][value];
     }
-
-    for (unsigned k = 0; k < 7u; k++) {
-        unsigned check_pos = 1u << k;
-        uint8_t parity = 0;
-        for (unsigned pos = 1; pos <= 71u; pos++) {
-            if ((pos & check_pos) != 0 && pos != check_pos) {
-                parity ^= bits[pos - 1u];
-            }
-        }
-        bits[check_pos - 1u] = parity;
-    }
-
-    uint8_t overall = 0;
-    for (unsigned i = 0; i < 71u; i++) {
-        overall ^= bits[i];
-    }
-    bits[71] = overall;
-
-    memset(codeword, 0, ECC64_CODE_BYTES);
-    for (unsigned i = 0; i < ECC64_CODE_BITS; i++) {
-        if (bits[i] != 0) {
-            codeword[i / 8u] |= (uint8_t)(1u << (i % 8u));
-        }
-    }
+    store_le64(codeword, low);
+    codeword[8] = high;
 }
 
 int ecc64_decode(const uint8_t codeword[ECC64_CODE_BYTES], uint64_t *data,
                  int *corrected, int *error_pos) {
-    uint8_t bits[ECC64_CODE_BITS];
-    for (unsigned i = 0; i < ECC64_CODE_BITS; i++) {
-        bits[i] = (uint8_t)((codeword[i / 8u] >> (i % 8u)) & 1u);
-    }
+    uint8_t bytes[ECC64_CODE_BYTES];
+    memcpy(bytes, codeword, ECC64_CODE_BYTES);
 
     unsigned syndrome = 0;
-    unsigned overall_odd = 0;
-    for (unsigned pos = 1; pos <= 71u; pos++) {
-        if (bits[pos - 1u] != 0) {
-            syndrome ^= pos;
-        }
+    for (unsigned n = 0; n < 18u; n++) {
+        unsigned value = (n & 1u) != 0 ? (unsigned)(bytes[n / 2u] >> 4)
+                                       : (unsigned)(bytes[n / 2u] & 0x0fu);
+        syndrome ^= ecc64_syndrome[n][value];
     }
-    for (unsigned i = 0; i < ECC64_CODE_BITS; i++) {
-        overall_odd ^= bits[i];
+
+    uint8_t folded = 0;
+    for (unsigned i = 0; i < ECC64_CODE_BYTES; i++) {
+        folded ^= bytes[i];
     }
+    int overall_odd = parity8(folded);
 
     int pos = 0;
     if (syndrome != 0) {
@@ -249,19 +225,19 @@ int ecc64_decode(const uint8_t codeword[ECC64_CODE_BYTES], uint64_t *data,
             return -1;
         }
         pos = (int)syndrome;
-        bits[syndrome - 1u] ^= 1u;
+        unsigned bit = syndrome - 1u;
+        bytes[bit / 8u] ^= (uint8_t)(1u << (bit % 8u));
     } else if (overall_odd) {
         pos = ECC64_CODE_BITS;
-        bits[71] ^= 1u;
+        bytes[8] ^= 0x80u;
     }
 
     uint64_t value = 0;
-    unsigned data_bit = 0;
-    for (unsigned p = 1; p <= 71u; p++) {
-        if (!position_is_check(p)) {
-            value |= (uint64_t)bits[p - 1u] << data_bit;
-            data_bit++;
-        }
+    for (unsigned n = 0; n < 18u; n++) {
+        unsigned value_nibble = (n & 1u) != 0
+                                    ? (unsigned)(bytes[n / 2u] >> 4)
+                                    : (unsigned)(bytes[n / 2u] & 0x0fu);
+        value ^= ecc64_data[n][value_nibble];
     }
 
     if (data != NULL) {
