@@ -41,17 +41,18 @@ jobs:
       - name: Install cross compiler and QEMU
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-s390x-linux-gnu qemu-user-static
+          sudo apt-get install -y gcc-s390x-linux-gnu qemu-user
       - name: Build and test
         run: |
+          QEMU=$(command -v qemu-s390x || command -v qemu-s390x-static)
           s390x-linux-gnu-gcc -static -O2 -std=c11 -Wall -Wextra -Wpedantic \
             -Iinclude -o /tmp/test_s390x tests/test_ecc.c src/ecc.c
-          qemu-s390x-static /tmp/test_s390x
+          "$QEMU" /tmp/test_s390x
           s390x-linux-gnu-gcc -static -O2 -std=c11 -Wall -Wextra -Wpedantic \
             -Iinclude -o /tmp/fuzz_s390x tests/fuzz_ecc.c src/ecc.c
-          qemu-s390x-static /tmp/fuzz_s390x
+          "$QEMU" /tmp/fuzz_s390x
           s390x-linux-gnu-gcc -static -O2 -std=c11 -Wall -Wextra -Wpedantic \
             -Iinclude -o /tmp/ecc_s390x src/ecc_cli.c src/ecc.c
-          printf '#!/bin/sh\nexec %s /tmp/ecc_s390x "$@"\n' "$(command -v qemu-s390x-static)" > /tmp/ecc_s390x.sh
+          printf '#!/bin/sh\nexec %s /tmp/ecc_s390x "$@"\n' "$QEMU" > /tmp/ecc_s390x.sh
           chmod +x /tmp/ecc_s390x.sh
           ECC=/tmp/ecc_s390x.sh sh ./tests/test_cli.sh
