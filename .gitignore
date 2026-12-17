@@ -1,0 +1,11 @@
+ecc
+libecc.a
+libecc.so
+*.o
+*.tmp
+build/
+tests/test_ecc
+tests/fuzz_ecc
+tests/test_ecc_san
+tests/fuzz_ecc_san
+__pycache__/
