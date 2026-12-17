@@ -17,11 +17,26 @@ else
     echo "skip: sanitizers not available"
 fi
 
+if command -v c++ >/dev/null 2>&1; then
+    echo "== c++ wrapper"
+    make test-cpp
+else
+    echo "skip: c++ not found"
+fi
+
 if command -v clang >/dev/null 2>&1; then
     echo "== clang"
     make clean
     make CC=clang
     make test CC=clang
+    if printf 'int LLVMFuzzerTestOneInput(const unsigned char *d, unsigned long n){return 0;}\n' | \
+        clang -fsanitize=fuzzer -x c - -o /tmp/ecc_fuzz_probe 2>/dev/null; then
+        echo "== libFuzzer"
+        make tests/fuzz_libfuzzer
+        ./tests/fuzz_libfuzzer -max_total_time=5
+    else
+        echo "skip: libFuzzer not available"
+    fi
 elif [ -n "${ECC_ZIG:-}" ]; then
     echo "== zig cc"
     make clean
@@ -30,6 +45,10 @@ elif [ -n "${ECC_ZIG:-}" ]; then
 else
     echo "skip: clang not found"
 fi
+
+echo "== benchmark"
+make bench
+
 
 if [ -n "${ECC_TCC:-}" ]; then
     echo "== tcc"
