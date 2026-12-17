@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.15)
-project(ecc VERSION 1.2.0 LANGUAGES C)
+project(ecc VERSION 1.4.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 
 option(ECC_BUILD_TESTS "Build the test programs" ON)
 option(ECC_BUILD_CLI "Build the command-line tool" ON)
 
-add_library(ecc src/ecc.c)
+add_library(ecc src/ecc.c src/ecc4_tables.h src/ecc64_tables.h)
 add_library(ecc::ecc ALIAS ecc)
 target_include_directories(ecc PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -34,6 +34,22 @@ if(ECC_BUILD_TESTS)
     target_link_libraries(fuzz_ecc PRIVATE ecc)
     add_test(NAME fuzz_ecc COMMAND fuzz_ecc)
 
+    add_executable(test_stream tests/test_stream.c)
+    target_link_libraries(test_stream PRIVATE ecc)
+    add_test(NAME test_stream COMMAND test_stream)
+
+    include(CheckLanguage)
+    check_language(CXX)
+    if(CMAKE_CXX_COMPILER)
+        enable_language(CXX)
+        add_executable(test_cpp tests/test_cpp.cpp)
+        target_link_libraries(test_cpp PRIVATE ecc)
+        set_target_properties(test_cpp PROPERTIES
+            CXX_STANDARD 11
+            CXX_STANDARD_REQUIRED YES)
+        add_test(NAME test_cpp COMMAND test_cpp)
+    endif()
+
     if(ECC_BUILD_CLI AND UNIX)
         add_test(NAME test_cli
             COMMAND ${CMAKE_COMMAND} -E env ECC=$<TARGET_FILE:ecc_cli>
@@ -50,7 +66,8 @@ if(ECC_BUILD_CLI)
     install(TARGETS ecc_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
-install(FILES include/ecc.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(FILES include/ecc.h include/ecc.hpp
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(EXPORT eccTargets
     NAMESPACE ecc::
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ecc)
