@@ -123,6 +123,42 @@ def main() -> None:
     else:
         raise AssertionError("64-bit raw bad length was not rejected")
 
+    # Buffer test vectors from SPEC.md.
+    vector_in = bytes.fromhex("000fa55aff12")
+    vector_out = bytes.fromhex("0000ff002dd2d22dffff9987")
+    assert ecc.encode_bytes(vector_in) == vector_out
+    broken_vector = bytearray(vector_out)
+    broken_vector[2] ^= 0x08
+    assert ecc.decode_bytes(bytes(broken_vector)) == vector_in
+
+    hello = b"hello"
+    hello_buf = bytes.fromhex("c2568c0ddb1b0000802d0000000000000000")
+    hello_raw = bytes.fromhex("c2568c0ddb1b000080")
+    assert ecc.encode_bytes64(hello) == hello_buf
+    assert ecc.decode_bytes64(hello_buf) == hello
+    assert ecc.encode_bytes64_raw(hello) == hello_raw
+    assert ecc.decode_bytes64_raw(hello_raw) == hello + b"\x00" * 3
+    broken = bytearray(hello_buf)
+    broken[0] ^= 0x10
+    assert ecc.decode_bytes64(bytes(broken)) == hello
+    broken[0] ^= 0x01
+    try:
+        ecc.decode_bytes64(bytes(broken))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("64-bit buffer vector double error not rejected")
+    broken_raw = bytearray(hello_raw)
+    broken_raw[0] ^= 0x10
+    assert ecc.decode_bytes64_raw(bytes(broken_raw)) == hello + b"\x00" * 3
+    broken_raw[0] ^= 0x01
+    try:
+        ecc.decode_bytes64_raw(bytes(broken_raw))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("64-bit raw vector double error not rejected")
+
     print("PASS: python binding")
 
 

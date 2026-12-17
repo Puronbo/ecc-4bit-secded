@@ -13,12 +13,30 @@ def _load() -> ctypes.CDLL:
     if override:
         return ctypes.CDLL(override)
 
-    root = pathlib.Path(__file__).resolve().parents[2]
-    for name in ("libecc.so", "libecc.dylib", "ecc.dll"):
-        path = root / name
-        if path.exists():
-            return ctypes.CDLL(str(path))
-    raise OSError("libecc not found; run `make shared` or set ECC_LIB")
+    here = pathlib.Path(__file__).resolve().parent
+    folders = [here]
+    if len(here.parents) > 1:
+        folders.append(here.parents[1])
+    patterns = (
+        "libecc.so",
+        "libecc.dylib",
+        "ecc.dll",
+        "_native*.so",
+        "_native*.pyd",
+        "_native*.dylib",
+    )
+    for folder in folders:
+        if not folder.is_dir():
+            continue
+        for pattern in patterns:
+            for path in sorted(folder.glob(pattern)):
+                try:
+                    return ctypes.CDLL(str(path))
+                except OSError:
+                    continue
+    raise OSError(
+        "libecc not found; run `make shared`, install the package, or set ECC_LIB"
+    )
 
 
 _lib = _load()
