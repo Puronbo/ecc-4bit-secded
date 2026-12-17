@@ -1,5 +1,7 @@
 #include "ecc.h"
 
+#include <string.h>
+
 static int parity8(uint8_t value) {
     value ^= (uint8_t)(value >> 4);
     value ^= (uint8_t)(value >> 2);
@@ -145,4 +147,261 @@ int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
 int ecc_decode_buffer(const uint8_t *input, size_t input_size, uint8_t *output,
                       size_t *bad_index) {
     return ecc_decode_buffer_stats(input, input_size, output, bad_index, NULL);
+}
+
+/* ---- 64-bit mode ---- */
+
+static int position_is_check(unsigned pos) {
+    return (pos & (pos - 1u)) == 0;
+}
+
+static uint64_t load_le64(const uint8_t *bytes) {
+    uint64_t value = 0;
+    for (int i = 0; i < 8; i++) {
+        value |= (uint64_t)bytes[i] << (8 * i);
+    }
+    return value;
+}
+
+static void store_le64(uint8_t *bytes, uint64_t value) {
+    for (int i = 0; i < 8; i++) {
+        bytes[i] = (uint8_t)(value >> (8 * i));
+    }
+}
+
+void ecc64_encode(uint64_t data, uint8_t codeword[ECC64_CODE_BYTES]) {
+    uint8_t bits[ECC64_CODE_BITS];
+    memset(bits, 0, sizeof bits);
+
+    unsigned data_bit = 0;
+    for (unsigned pos = 1; pos <= 71u; pos++) {
+        if (!position_is_check(pos)) {
+            bits[pos - 1u] = (uint8_t)((data >> data_bit) & 1u);
+            data_bit++;
+        }
+    }
+
+    for (unsigned k = 0; k < 7u; k++) {
+        unsigned check_pos = 1u << k;
+        uint8_t parity = 0;
+        for (unsigned pos = 1; pos <= 71u; pos++) {
+            if ((pos & check_pos) != 0 && pos != check_pos) {
+                parity ^= bits[pos - 1u];
+            }
+        }
+        bits[check_pos - 1u] = parity;
+    }
+
+    uint8_t overall = 0;
+    for (unsigned i = 0; i < 71u; i++) {
+        overall ^= bits[i];
+    }
+    bits[71] = overall;
+
+    memset(codeword, 0, ECC64_CODE_BYTES);
+    for (unsigned i = 0; i < ECC64_CODE_BITS; i++) {
+        if (bits[i] != 0) {
+            codeword[i / 8u] |= (uint8_t)(1u << (i % 8u));
+        }
+    }
+}
+
+int ecc64_decode(const uint8_t codeword[ECC64_CODE_BYTES], uint64_t *data,
+                 int *corrected, int *error_pos) {
+    uint8_t bits[ECC64_CODE_BITS];
+    for (unsigned i = 0; i < ECC64_CODE_BITS; i++) {
+        bits[i] = (uint8_t)((codeword[i / 8u] >> (i % 8u)) & 1u);
+    }
+
+    unsigned syndrome = 0;
+    unsigned overall_odd = 0;
+    for (unsigned pos = 1; pos <= 71u; pos++) {
+        if (bits[pos - 1u] != 0) {
+            syndrome ^= pos;
+        }
+    }
+    for (unsigned i = 0; i < ECC64_CODE_BITS; i++) {
+        overall_odd ^= bits[i];
+    }
+
+    int pos = 0;
+    if (syndrome != 0) {
+        if (!overall_odd || syndrome > 71u) {
+            return -1;
+        }
+        pos = (int)syndrome;
+        bits[syndrome - 1u] ^= 1u;
+    } else if (overall_odd) {
+        pos = ECC64_CODE_BITS;
+        bits[71] ^= 1u;
+    }
+
+    uint64_t value = 0;
+    unsigned data_bit = 0;
+    for (unsigned p = 1; p <= 71u; p++) {
+        if (!position_is_check(p)) {
+            value |= (uint64_t)bits[p - 1u] << data_bit;
+            data_bit++;
+        }
+    }
+
+    if (data != NULL) {
+        *data = value;
+    }
+    if (corrected != NULL) {
+        *corrected = (pos != 0);
+    }
+    if (error_pos != NULL) {
+        *error_pos = pos;
+    }
+    return 0;
+}
+
+size_t ecc64_encoded_size(size_t input_size) {
+    if (input_size > SIZE_MAX - 7u) {
+        return 0;
+    }
+    size_t blocks = (input_size + 7u) / 8u;
+    if (blocks > SIZE_MAX / 9u - 1u) {
+        return 0;
+    }
+    return (blocks + 1u) * 9u;
+}
+
+size_t ecc64_decoded_capacity(size_t encoded_size) {
+    if (encoded_size == 0 || encoded_size % 9u != 0) {
+        return 0;
+    }
+    size_t codewords = encoded_size / 9u;
+    size_t blocks = codewords - 1u;
+    if (blocks > SIZE_MAX / 8u) {
+        return 0;
+    }
+    return blocks * 8u;
+}
+
+int ecc64_encode_buffer(const uint8_t *input, size_t input_size,
+                        uint8_t *output) {
+    if ((input == NULL && input_size != 0) || output == NULL) {
+        return -1;
+    }
+    if (input_size > SIZE_MAX - 7u) {
+        return -1;
+    }
+
+    size_t blocks = (input_size + 7u) / 8u;
+    for (size_t block = 0; block < blocks; block++) {
+        uint8_t bytes[8] = {0};
+        size_t offset = block * 8u;
+        size_t count = input_size - offset;
+        if (count > 8u) {
+            count = 8u;
+        }
+        memcpy(bytes, input + offset, count);
+        ecc64_encode(load_le64(bytes), output + block * 9u);
+    }
+
+    ecc64_encode((uint64_t)input_size, output + blocks * 9u);
+    return 0;
+}
+
+int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
+                              uint8_t *output, size_t *written,
+                              size_t *bad_index, ecc_decode_stats *stats) {
+    if (written != NULL) {
+        *written = 0;
+    }
+    if (bad_index != NULL) {
+        *bad_index = 0;
+    }
+    if (stats != NULL) {
+        stats->bytes = 0;
+        stats->corrected_bits = 0;
+        stats->uncorrectable = 0;
+    }
+    if ((input == NULL && input_size != 0) || output == NULL) {
+        return -1;
+    }
+    if (input_size == 0 || input_size % 9u != 0) {
+        return -1;
+    }
+
+    size_t codewords = input_size / 9u;
+    size_t blocks = codewords - 1u;
+    if (blocks > SIZE_MAX / 8u) {
+        return -1;
+    }
+
+    const uint8_t *length_word = input + blocks * 9u;
+    uint64_t length = 0;
+    int corrected = 0;
+    if (ecc64_decode(length_word, &length, &corrected, NULL) != 0) {
+        if (bad_index != NULL) {
+            *bad_index = blocks * 8u;
+        }
+        if (stats != NULL) {
+            stats->uncorrectable = 1;
+        }
+        return -1;
+    }
+    if (corrected && stats != NULL) {
+        stats->corrected_bits++;
+    }
+
+    int bad_length = 0;
+    if (blocks == 0) {
+        if (length != 0) {
+            bad_length = 1;
+        }
+    } else if (length > (uint64_t)blocks * 8u ||
+               length <= (uint64_t)(blocks - 1u) * 8u) {
+        bad_length = 1;
+    }
+    if (bad_length) {
+        if (stats != NULL) {
+            stats->uncorrectable = 1;
+        }
+        return -1;
+    }
+
+    size_t output_size = (size_t)length;
+    for (size_t block = 0; block < blocks; block++) {
+        uint64_t value = 0;
+        corrected = 0;
+        if (ecc64_decode(input + block * 9u, &value, &corrected, NULL) != 0) {
+            if (bad_index != NULL) {
+                *bad_index = block * 8u;
+            }
+            if (stats != NULL) {
+                stats->uncorrectable = 1;
+            }
+            return -1;
+        }
+        if (corrected && stats != NULL) {
+            stats->corrected_bits++;
+        }
+
+        uint8_t bytes[8];
+        store_le64(bytes, value);
+        size_t offset = block * 8u;
+        size_t count = output_size - offset;
+        if (count > 8u) {
+            count = 8u;
+        }
+        memcpy(output + offset, bytes, count);
+    }
+
+    if (written != NULL) {
+        *written = output_size;
+    }
+    if (stats != NULL) {
+        stats->bytes = output_size;
+    }
+    return 0;
+}
+
+int ecc64_decode_buffer(const uint8_t *input, size_t input_size,
+                        uint8_t *output, size_t *written, size_t *bad_index) {
+    return ecc64_decode_buffer_stats(input, input_size, output, written,
+                                     bad_index, NULL);
 }
