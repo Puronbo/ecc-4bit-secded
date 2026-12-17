@@ -27,7 +27,7 @@ tests/fuzz_ecc: tests/fuzz_ecc.c $(LIB) include/ecc.h
 test: tests/test_ecc tests/fuzz_ecc $(TARGET)
 	./tests/test_ecc
 	./tests/fuzz_ecc
-	./tests/test_cli.sh
+	sh ./tests/test_cli.sh
 
 fuzz: tests/fuzz_ecc
 	./tests/fuzz_ecc
