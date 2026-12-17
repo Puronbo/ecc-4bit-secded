@@ -7,6 +7,10 @@
 #define ECC_DATA_BITS 4
 #define ECC_CODE_BITS 8
 
+#define ECC64_DATA_BITS 64
+#define ECC64_CODE_BITS 72
+#define ECC64_CODE_BYTES 9
+
 typedef struct {
     size_t bytes;
     size_t corrected_bits;
@@ -14,13 +18,13 @@ typedef struct {
 } ecc_decode_stats;
 
 /*
- * Encode the low 4 bits of data into one 8-bit codeword.
+ * 4-bit mode: encode the low 4 bits of data into one 8-bit codeword.
  * The high 4 bits of data are ignored.
  */
 uint8_t ecc_encode(uint8_t data);
 
 /*
- * Decode one 8-bit codeword.
+ * 4-bit mode: decode one 8-bit codeword.
  *
  * Returns 0 when the codeword is clean or a single-bit error was corrected.
  * Returns -1 when a double-bit error is detected.
@@ -60,5 +64,71 @@ int ecc_decode_buffer(const uint8_t *input, size_t input_size, uint8_t *output,
 int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
                             uint8_t *output, size_t *bad_index,
                             ecc_decode_stats *stats);
+
+/*
+ * 64-bit mode: encode one 64-bit value into a 9-byte codeword.
+ * Bit k of the codeword is bit (k % 8) of codeword[k / 8].
+ */
+void ecc64_encode(uint64_t data, uint8_t codeword[ECC64_CODE_BYTES]);
+
+/*
+ * 64-bit mode: decode one 9-byte codeword.
+ *
+ * Returns 0 when the codeword is clean or a single-bit error was corrected.
+ * Returns -1 when the error is uncorrectable.
+ *
+ * data       receives the 64 data bits (may be NULL).
+ * corrected  receives 1 if a bit was flipped, else 0 (may be NULL).
+ * error_pos  receives 1..72 for a corrected bit, 0 for a clean word
+ *            (may be NULL).
+ */
+int ecc64_decode(const uint8_t codeword[ECC64_CODE_BYTES], uint64_t *data,
+                 int *corrected, int *error_pos);
+
+/*
+ * 64-bit buffer format: input is split into 8-byte blocks. The last block
+ * is padded with zero bytes. Each block becomes one 9-byte codeword
+ * (little-endian byte order for the 64-bit value). After the blocks is
+ * one 9-byte length codeword that holds the original input size.
+ *
+ * ecc64_encoded_size returns the exact output size, or 0 on overflow.
+ */
+size_t ecc64_encoded_size(size_t input_size);
+
+/*
+ * Maximum output size for an encoded buffer of encoded_size bytes.
+ * Returns 0 when encoded_size is not a valid nonzero multiple of 9
+ * or on overflow.
+ */
+size_t ecc64_decoded_capacity(size_t encoded_size);
+
+/*
+ * Encode a byte buffer. output must hold ecc64_encoded_size(input_size)
+ * bytes, which is (ceil(input_size / 8) + 1) * 9.
+ */
+int ecc64_encode_buffer(const uint8_t *input, size_t input_size,
+                        uint8_t *output);
+
+/*
+ * Decode a buffer produced by ecc64_encode_buffer.
+ * input_size must be a nonzero multiple of 9.
+ * output must hold ecc64_decoded_capacity(input_size) bytes.
+ *
+ * Returns 0 on success. written receives the exact decoded size
+ * (may be NULL). Returns -1 on a bad argument, a bad length word,
+ * or an uncorrectable codeword. On an uncorrectable codeword,
+ * bad_index receives the output byte index of the bad block
+ * (or the end index when the length word is bad).
+ */
+int ecc64_decode_buffer(const uint8_t *input, size_t input_size,
+                        uint8_t *output, size_t *written, size_t *bad_index);
+
+/*
+ * Same as ecc64_decode_buffer, and fills stats when stats is not NULL.
+ * stats->corrected_bits counts corrected codewords.
+ */
+int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
+                              uint8_t *output, size_t *written,
+                              size_t *bad_index, ecc_decode_stats *stats);
 
 #endif
