@@ -22,6 +22,7 @@ tests/fuzz_ecc.c       deterministic fuzz test
 tests/test_cli.sh      end-to-end command-line test
 bindings/python/       ctypes binding and its test
 SPEC.md                bit-level specification
+CHANGELOG.md           release notes
 ```
 
 ## Build
@@ -66,6 +67,13 @@ AddressSanitizer and UndefinedBehaviorSanitizer.
 ./ecc decode64 output.e64 restored.bin
 ```
 
+Verify a file without writing output:
+
+```sh
+./ecc check output.ecc
+./ecc check64 output.e64
+```
+
 `-` means stdin or stdout:
 
 ```sh
@@ -82,20 +90,26 @@ Inject one bit error:
 The arguments are input, output, byte index, and bit index (0..7). `flip` works
 on the encoded bytes of either mode.
 
-`decode` and `decode64` print a summary to stderr:
+`decode`, `check`, `decode64`, and `check64` print a summary to stderr:
 
 ```
-decode: 6 bytes, 1 corrected bit
-decode64: 6 bytes, 1 corrected bit
+decode: 6 bytes, 1 corrected bit (byte 2 low position 4)
+decode64: 6 bytes, 1 corrected bit (block 0 position 12)
 ```
 
-An uncorrectable word makes `decode` or `decode64` exit with status 1. It prints
-the output byte index and does not write an output file. For a regular output
-file, the commands write a temporary file and rename it only on success.
-Output to stdout can be partial after an error.
+For the 4-bit mode, the position is 1..8 in the low or high codeword. For the
+64-bit mode, the position is 1..72 in a block codeword, or in the length word.
+The command lists up to 16 positions, then says how many more.
 
-The `encode`, `decode`, `encode64`, and `decode64` commands stream in 64 KiB
-chunks. The `flip` command reads the whole file because it needs random access.
+An uncorrectable word makes `decode`, `check`, `decode64`, or `check64` exit
+with status 1. It prints the output byte index. `decode` and `decode64` do not
+write an output file. For a regular output file, the commands write a
+temporary file and rename it only on success. Output to stdout can be partial
+after an error.
+
+The `encode`, `decode`, `encode64`, `decode64`, `check`, and `check64` commands
+stream in 64 KiB chunks. The `flip` command reads the whole file because it
+needs random access.
 
 ## API
 
@@ -111,6 +125,13 @@ int ecc_decode_buffer(const uint8_t *input, size_t input_size, uint8_t *output,
 int ecc_decode_buffer_stats(const uint8_t *input, size_t input_size,
                             uint8_t *output, size_t *bad_index,
                             ecc_decode_stats *stats);
+
+/* Detailed decode: call on_corrected for each corrected bit. */
+typedef void (*ecc_corrected_fn)(void *context, size_t index, int bit_pos);
+int ecc_decode_buffer_cb(const uint8_t *input, size_t input_size,
+                         uint8_t *output, size_t *bad_index,
+                         ecc_decode_stats *stats,
+                         ecc_corrected_fn on_corrected, void *context);
 ```
 
 64-bit mode:
@@ -128,11 +149,28 @@ int ecc64_decode_buffer(const uint8_t *input, size_t input_size,
 int ecc64_decode_buffer_stats(const uint8_t *input, size_t input_size,
                               uint8_t *output, size_t *written,
                               size_t *bad_index, ecc_decode_stats *stats);
+int ecc64_decode_buffer_cb(const uint8_t *input, size_t input_size,
+                           uint8_t *output, size_t *written,
+                           size_t *bad_index, ecc_decode_stats *stats,
+                           ecc_corrected_fn on_corrected, void *context);
 ```
+
+The callback receives a 0-based codeword index and a bit position. In 4-bit
+mode, codeword `2*i` is the low codeword of output byte `i` and codeword
+`2*i+1` is the high codeword. In 64-bit buffer mode, payload codewords are
+`0..blocks-1` and the length word has index `blocks`.
 
 ## Install
 
-The CMake build installs the library, the header, a CMake package, and a
+With `make`:
+
+```sh
+make install PREFIX=/usr/local
+```
+
+`DESTDIR` is also supported.
+
+With CMake, the build installs the library, the header, a CMake package, and a
 pkg-config file. A test consumer can use it with:
 
 ```cmake
