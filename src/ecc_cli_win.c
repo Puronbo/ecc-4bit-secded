@@ -10,6 +10,7 @@
 
 #include <fcntl.h>
 #include <io.h>
+#include <stdio.h>
 #include <windows.h>
 
 __attribute__((constructor)) static void ecc_cli_win_init(void) {
