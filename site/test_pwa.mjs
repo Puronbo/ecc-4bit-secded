@@ -202,6 +202,7 @@ assert.ok(app.includes('correctionSummary'));
 assert.ok(app.includes('compareBtn'));
 assert.ok(app.includes("serviceWorker.register('/sw.js')"));
 assert.ok(app.includes('runStreamFile'));
+assert.ok(app.includes('result.parts'));
 assert.ok(app.includes('detectMode'));
 assert.ok(app.includes('beforeinstallprompt'));
 assert.ok(app.includes('SKIP_WAITING'));
@@ -294,7 +295,7 @@ assert.ok(listeners.install && listeners.activate && listeners.fetch);
 let wait;
 listeners.install({ waitUntil(p) { wait = p; } });
 await wait;
-const installed = cacheStore.get('ecc-v5');
+const installed = cacheStore.get('ecc-v6');
 assert.ok(installed, 'cache created on install');
 const SW_ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
   '/codec-jobs.js', '/codec-worker.js', '/wasm-codec.js', '/wasm/loader.js',
@@ -309,7 +310,7 @@ cacheStore.set('ecc-v1', new Map());
 listeners.activate({ waitUntil(p) { wait = p; } });
 await wait;
 assert.ok(!cacheStore.has('ecc-v1'), 'old cache removed');
-assert.ok(cacheStore.has('ecc-v5'));
+assert.ok(cacheStore.has('ecc-v6'));
 
 // The page can ask a waiting worker to take over.
 assert.ok(listeners.message, 'message listener registered');
