@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeMode as webDecode, detectMode as webDetect, encodeMode as webEncode } from '../site/codec-jobs.js';
-import { decodeMode as extDecode, encodeMode as extEncode } from '../extensions/browser/codec-utils.js';
+import { decodeMode as webDecode, detectMode as webDetect, encodeMode as webEncode, addHeader as webAddHeader } from '../site/codec-jobs.js';
+import { decodeMode as extDecode, detectMode as extDetect, encodeMode as extEncode, addHeader as extAddHeader } from '../extensions/browser/codec-utils.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cCli = join(root, 'ecc');
@@ -58,8 +58,8 @@ try {
       assert.ok(same(jsDecoded.stdout, input), `JS CLI decodes C ${m.name}`);
     }
 
-    // JS encode -> C decode.
-    const jsEncoded = runJs([m.jsEncode], input).stdout;
+    // JS encode (raw, legacy format) -> C decode.
+    const jsEncoded = runJs([m.jsEncode, '--raw'], input).stdout;
     const jsEncodedPath = join(dir, `js-${m.name}.ecc`);
     writeFileSync(jsEncodedPath, jsEncoded);
     const cDecodedPath = join(dir, `c-dec-${m.name}.bin`);
@@ -70,6 +70,19 @@ try {
     } else {
       assert.ok(same(cDecoded, input), `C decodes JS CLI ${m.name}`);
     }
+
+    // JS CLI header output decodes in the JS CLI, web, and extension.
+    const jsHeader = runJs([m.jsEncode], input).stdout;
+    const headerDecoded = runJs([m.jsDecode, '--mode', 'auto'], jsHeader).stdout;
+    const headerResult = m.name === '64raw' ? headerDecoded.subarray(0, input.length) : headerDecoded;
+    assert.ok(same(headerResult, input), `JS CLI decodes its header output ${m.name}`);
+    assert.ok(same(webDecode(m.name, new Uint8Array(jsHeader)).data.subarray(0, m.name === '64raw' ? input.length : undefined), input),
+      `web decodes JS CLI header output ${m.name}`);
+    assert.ok(same(extDecode(m.name, new Uint8Array(jsHeader)).data.subarray(0, m.name === '64raw' ? input.length : undefined), input),
+      `extension decodes JS CLI header output ${m.name}`);
+    assert.equal(webDetect(new Uint8Array(jsHeader)).mode, m.name, `web detects header ${m.name}`);
+    assert.equal(extDetect(new Uint8Array(jsHeader)).mode, m.name, `extension detects header ${m.name}`);
+
 
     // Web and extension helpers decode C output.
     const webResult = webDecode(m.name, new Uint8Array(cEncoded));
@@ -85,8 +98,15 @@ try {
     // Web and extension helpers encode data that the C CLI decodes.
     const webEncoded = webEncode(m.name, input);
     const extEncoded = extEncode(m.name, input);
-    assert.ok(same(webEncoded, jsEncoded), `web encode matches JS CLI ${m.name}`);
-    assert.ok(same(extEncoded, jsEncoded), `extension encode matches JS CLI ${m.name}`);
+    assert.ok(same(webEncoded, jsEncoded), `web encode matches JS CLI raw ${m.name}`);
+    assert.ok(same(extEncoded, jsEncoded), `extension encode matches JS CLI raw ${m.name}`);
+
+    // Header helpers from the web, extension, and JS CLI agree byte for byte.
+    const jsHeaderEncoded = runJs([m.jsEncode], input).stdout;
+    assert.ok(same(webAddHeader(m.name, webEncode(m.name, input)), jsHeaderEncoded),
+      `web header matches JS CLI ${m.name}`);
+    assert.ok(same(extAddHeader(m.name, extEncode(m.name, input)), jsHeaderEncoded),
+      `extension header matches JS CLI ${m.name}`);
 
     // Mode detection on C output.
     assert.equal(webDetect(new Uint8Array(cEncoded)).mode, m.name, `web detects ${m.name}`);

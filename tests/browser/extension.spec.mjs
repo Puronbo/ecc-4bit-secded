@@ -23,18 +23,19 @@ test('popup encodes, decodes, checks, repairs, and checks a file', async () => {
 
     await page.fill('#in', 'hello');
     await page.click('#enc');
-    await expect(page.locator('#status')).toContainText('Encoded 10 bytes (4-bit)');
+    await expect(page.locator('#status')).toContainText('Encoded 16 bytes (4-bit)');
     const hex = await page.inputValue('#out');
     const bytes = hex.split(' ').map((b) => parseInt(b, 16));
-    expect(bytes).toHaveLength(10);
+    expect(bytes).toHaveLength(16);
+    expect(Buffer.from(bytes.slice(0, 4)).toString('latin1')).toBe('ECCF');
 
     await page.fill('#in', hex);
     await page.click('#dec');
     await expect(page.locator('#out')).toHaveValue('hello');
     await expect(page.locator('#status')).toContainText('Decoded 5 bytes (4-bit (detected))');
 
-    // Flip one bit in the first codeword.
-    bytes[0] ^= 0x08;
+    // Flip one bit in the first payload codeword (byte 6, after the header).
+    bytes[6] ^= 0x08;
     const broken = bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ');
     await page.fill('#in', broken);
     await page.click('#check');
@@ -43,7 +44,7 @@ test('popup encodes, decodes, checks, repairs, and checks a file', async () => {
 
     await page.click('#repair');
     await expect(page.locator('#out')).toHaveValue(hex);
-    await expect(page.locator('#status')).toContainText('Repaired 10 bytes');
+    await expect(page.locator('#status')).toContainText('Repaired 16 bytes');
 
     await page.setInputFiles('#file', {
       name: 'sample.ecc',

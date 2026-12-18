@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
   encode, decode, encode64, decode64, encode64Raw, decode64Raw,
   decodeWithStats, decode64WithStats, decode64RawWithStats,
+  addHeader, readHeader,
 } from './ecc.js';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -43,13 +44,17 @@ function usage() {
 Options:
   --mode <4|64|64raw|auto>  Override the command mode. auto detects the
                             mode for decode, check, and repair commands.
+  --raw                     Write raw output without the file header.
   --json                    Print a JSON summary to stdout. The output
                             must be a file, not stdout.
 
 Use - for stdin or stdout. If input or output is omitted, - is used.
 check commands verify data and write no output. repair commands write a
 valid encoded copy. 64-bit raw mode has no length word and keeps zero
-padding in the last block.`;
+padding in the last block.
+Encode commands add a 6-byte header (ECCF, version 1, mode). Decode,
+check, and repair commands read the header and use its mode. Use --raw
+on encode to write legacy raw output without a header.`;
 }
 
 async function readInput(path) {
@@ -159,12 +164,15 @@ function payloadBlocksFor(mode, inputLength) {
 async function main() {
   const rawArgs = process.argv.slice(2);
   let json = false;
+  let raw = false;
   let modeOverride = null;
   const args = [];
   for (let i = 0; i < rawArgs.length; i++) {
     const arg = rawArgs[i];
     if (arg === '--json') {
       json = true;
+    } else if (arg === '--raw') {
+      raw = true;
     } else if (arg === '--mode') {
       modeOverride = rawArgs[++i];
       if (!modeOverride) throw new Error('--mode needs a value');
@@ -201,22 +209,39 @@ async function main() {
   }
   const input = await readInput(inputPath);
 
+  if (raw && command.kind !== 'encode') {
+    throw new Error('--raw works only for encode commands');
+  }
+
   let mode = command.mode;
   let detected = false;
-  if (modeOverride === 'auto') {
-    if (command.kind === 'encode') throw new Error('--mode auto works only for decode, check, and repair');
-    mode = detectMode(input).mode;
-    detected = true;
-  } else if (modeOverride !== null) {
-    mode = modeOverride;
+  let hasHeader = false;
+  let payload = input;
+  if (command.kind === 'encode') {
+    if (modeOverride === 'auto') throw new Error('--mode auto works only for decode, check, and repair');
+    if (modeOverride !== null) mode = modeOverride;
+  } else {
+    const header = readHeader(input);
+    if (header !== null) {
+      mode = header.mode;
+      payload = header.data;
+      detected = true;
+      hasHeader = true;
+    } else if (modeOverride === 'auto') {
+      mode = detectMode(input).mode;
+      detected = true;
+    } else if (modeOverride !== null) {
+      mode = modeOverride;
+    }
   }
 
   if (command.kind === 'encode') {
-    const encoded = encodeFor(mode, input);
+    const payloadOut = encodeFor(mode, input);
+    const encoded = raw ? payloadOut : addHeader(mode, payloadOut);
     await writeOutput(outputPath, encoded);
     if (json) {
       process.stdout.write(`${JSON.stringify({
-        command: args[0], mode, bytes: encoded.length, correctedBits: 0,
+        command: args[0], mode, header: !raw, bytes: encoded.length, correctedBits: 0,
         corrections: [], payloadBlocks: 0, output: outputPath,
       })}\n`);
     }
@@ -224,13 +249,14 @@ async function main() {
   }
 
   if (command.kind === 'repair') {
-    const result = statsFor(mode, input);
-    const payloadBlocks = payloadBlocksFor(mode, input.length);
-    const repaired = encodeFor(mode, result.data);
+    const result = statsFor(mode, payload);
+    const payloadBlocks = payloadBlocksFor(mode, payload.length);
+    const repairedPayload = encodeFor(mode, result.data);
+    const repaired = hasHeader ? addHeader(mode, repairedPayload) : repairedPayload;
     await writeOutput(outputPath, repaired);
     if (json) {
       process.stdout.write(`${JSON.stringify({
-        command: args[0], mode, detected, bytes: repaired.length,
+        command: args[0], mode, detected, header: hasHeader, bytes: repaired.length,
         correctedBits: result.stats.correctedBits,
         corrections: result.corrections, payloadBlocks, output: outputPath,
       })}\n`);
@@ -242,15 +268,15 @@ async function main() {
     return;
   }
 
-  const result = statsFor(mode, input);
-  const payloadBlocks = payloadBlocksFor(mode, input.length);
+  const result = statsFor(mode, payload);
+  const payloadBlocks = payloadBlocksFor(mode, payload.length);
   const label = args[0];
   if (command.kind === 'decode') {
     await writeOutput(outputPath, result.data);
   }
   if (json) {
     const summary = {
-      command: label, mode, detected, bytes: result.stats.bytes,
+      command: label, mode, detected, header: hasHeader, bytes: result.stats.bytes,
       correctedBits: result.stats.correctedBits,
       corrections: result.corrections, payloadBlocks,
     };

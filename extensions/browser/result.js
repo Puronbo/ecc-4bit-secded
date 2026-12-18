@@ -1,6 +1,6 @@
 import {
-  correctionSummary, decodeMode, detectMode, encodeMode, fromHex, modeLabel,
-  normalizeMode, repairMode, toHex,
+  correctionSummary, decodeMode, detectMode, encodeWithHeader, fromHex,
+  modeLabel, normalizeMode, readHeader, repairMode, toHex,
 } from './codec-utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,12 +32,16 @@ function setStatus(message, ok) {
     let detected = false;
     if (action === 'encode') {
       const input = new TextEncoder().encode(text);
-      const encoded = encodeMode(mode, input);
+      const encoded = encodeWithHeader(mode, input);
       $('out').value = toHex(encoded);
       setStatus(`Encoded ${input.length} -> ${encoded.length} bytes (${modeLabel(mode)}).`, true);
     } else {
       const input = fromHex(text);
-      if (pending.autoDetect) {
+      const header = readHeader(input);
+      if (header !== null) {
+        mode = header.mode;
+        detected = true;
+      } else if (pending.autoDetect) {
         mode = detectMode(input).mode;
         detected = true;
       }

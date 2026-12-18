@@ -1,4 +1,4 @@
-const CACHE = 'ecc-v6';
+const CACHE = 'ecc-v7';
 const ASSETS = [
   '/',
   '/index.html',

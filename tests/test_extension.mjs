@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
   correctionSummary, decodeMode, detectMode, encodeMode, formatCorrections,
-  fromHex, modeLabel, normalizeMode, repairMode, toHex,
+  encodeWithHeader, fromHex, modeLabel, normalizeMode, readHeader, repairMode, toHex,
 } from '../extensions/browser/codec-utils.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -147,5 +147,20 @@ assert.equal(repaired64.stats.correctedBits, 1);
 assert.equal(formatCorrections('64', repaired64.corrections, repaired64.payloadBlocks),
   ' (block 0 position 5)');
 assert.deepEqual(Array.from(repairMode('64', hello64).data), Array.from(encodeMode('64', data)));
+
+// File header: encoded files carry the mode; decoders use it.
+for (const mode of ['4', '64', '64raw']) {
+  const wrapped = encodeWithHeader(mode, data);
+  const header = readHeader(wrapped);
+  assert.equal(header.mode, mode, `header mode ${mode}`);
+  const decoded = decodeMode('64', wrapped);
+  const expected = mode === '64raw' ? new Uint8Array([...data, 0, 0, 0]) : data;
+  assert.equal(toHex(decoded.data), toHex(expected), `header decode ${mode}`);
+  assert.equal(detectMode(wrapped).mode, mode, `header detect ${mode}`);
+  const repaired = repairMode(mode, wrapped);
+  assert.equal(toHex(repaired.data), toHex(wrapped), `header repair ${mode}`);
+  assert.equal(repaired.header, true);
+}
+assert.throws(() => readHeader(Uint8Array.from([0x45, 0x43, 0x43, 0x46, 0x02, 0x34])), /bad header version/);
 
 console.log('PASS: extension manifest, security, and codec helpers');

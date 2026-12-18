@@ -149,6 +149,33 @@ try {
   const badMode = run(['decode', '--mode', 'bad'], enc4.stdout, true);
   expect(badMode.status === 1 && badMode.stderr.includes('unknown mode'), 'bad mode rejected');
 
+  // Encode adds a header by default; --raw writes the legacy raw format.
+  expect(enc4.stdout.subarray(0, 4).toString() === 'ECCF', 'encode header magic');
+  expect(enc4.stdout.length === text.length * 2 + 6, 'encode header length');
+  const rawEnc4 = run(['encode', '--raw'], text, true);
+  expect(rawEnc4.status === 0 && rawEnc4.stdout.length === text.length * 2, 'raw encode length');
+  expect(rawEnc4.stdout.subarray(0, 4).toString() !== 'ECCF', 'raw encode has no header');
+  expect(run(['decode', '--raw'], enc4.stdout, true).status === 1, 'raw rejected on decode');
+  // A header overrides a wrong selected mode and command mode.
+  const wrongMode = run(['decode64'], enc4.stdout, true);
+  expect(wrongMode.status === 0 && wrongMode.stdout.toString() === text, 'header overrides command mode');
+  expect(wrongMode.stderr.includes('detected mode: 4'), 'header detected message');
+  const headerRepair = run(['repair'], enc4.stdout, true);
+  expect(headerRepair.status === 0 && headerRepair.stdout.equals(enc4.stdout), 'repair keeps header');
+  const brokenHeader = Buffer.from(enc4.stdout);
+  brokenHeader[6] ^= 0x08;
+  const headerDecode = run(['decode'], brokenHeader, true);
+  expect(headerDecode.status === 0 && headerDecode.stdout.toString() === text, 'header decode correction');
+  expect(headerDecode.stderr.includes('1 corrected bit (byte 0 low position 4)'), 'header decode positions exclude header');
+  const badVersion = Buffer.from(enc4.stdout);
+  badVersion[4] = 2;
+  const badHeader = run(['decode'], badVersion, true);
+  expect(badHeader.status === 1 && badHeader.stderr.includes('bad header version'), 'bad header version rejected');
+  const badHeaderMode = Buffer.from(enc4.stdout);
+  badHeaderMode[5] = 0x39;
+  const badModeHeader = run(['decode'], badHeaderMode, true);
+  expect(badModeHeader.status === 1 && badModeHeader.stderr.includes('bad header mode'), 'bad header mode rejected');
+
   console.log('PASS: CLI');
 } finally {
   rmSync(dir, { recursive: true, force: true });

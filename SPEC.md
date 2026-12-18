@@ -242,3 +242,24 @@ Error examples for input "hello":
 ## Streaming APIs
 
 Chunk-based streaming is supported for 4-bit and 64-bit modes.
+
+## File header
+
+Encode tools can put a 6-byte header before the encoded data:
+
+| Offset | Size | Value |
+|---|---|---|
+| 0 | 4 | magic `45 43 43 46` (ASCII `ECCF`) |
+| 4 | 1 | version `01` |
+| 5 | 1 | mode: `34` (`4` = 4-bit), `36` (`6` = 64-bit), `52` (`R` = 64-bit raw) |
+
+The header is not covered by ECC. A wrong version or mode byte is rejected as a
+bad header; a wrong magic means the input has no header. When a header is
+present, decoders use its mode and ignore the selected mode. Correction
+positions, block counts, and data byte counts refer to the encoded payload
+after the header. Repair keeps the header, and check prints the payload size.
+
+Raw data without a header stays valid. The JavaScript CLI, web demo, and
+browser extension add the header when they encode. The JavaScript CLI writes
+raw output with `--raw`; this is the format the C CLI reads. The C CLI writes
+raw files without a header.
