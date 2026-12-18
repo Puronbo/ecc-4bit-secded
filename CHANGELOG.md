@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add an optional 6-byte file header (magic `ECCF`, version 1, mode byte) to
+  the JavaScript CLI, web demo, and browser extension. Encode adds the header
+  by default, decoders use the header mode and keep it on repair, and `--raw`
+  writes the legacy raw format. Add `addHeader`, `readHeader`, `headerFor`, and
+  `HEADER_SIZE` to the JavaScript binding.
+
 - Use the WebAssembly build of the C codec in the web demo when it loads, with
   the pure JavaScript binding as the fallback. The benchmark card now compares
   pure JS and WebAssembly on 1 MB.
