@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+import {
+  correctionSummary, decodeMode, encodeMode, formatCorrections, modeLabel, runJob,
+} from './codec-jobs.js';
+
+const site = dirname(fileURLToPath(import.meta.url));
+const origin = 'https://example.test';
+
+// Shared codec jobs (used by the page and the Web Worker).
+const text = new TextEncoder().encode('hello world');
+for (const mode of ['4', '64', '64raw']) {
+  const encoded = runJob({ mode, action: 'encode', bytes: text });
+  const decoded = runJob({ mode, action: 'decode', bytes: encoded.data });
+  assert.equal(modeLabel(mode), mode === '64' ? '64-bit' : mode === '64raw' ? '64-bit raw' : '4-bit');
+  assert.equal(decoded.stats.correctedBits, 0);
+  if (mode === '64raw') {
+    assert.equal(decoded.data.length, Math.ceil(text.length / 8) * 8);
+    assert.deepEqual(Array.from(decoded.data.subarray(0, text.length)), Array.from(text));
+  } else {
+    assert.deepEqual(Array.from(decoded.data), Array.from(text));
+  }
+}
+assert.throws(() => runJob({ mode: 'bad', action: 'encode', bytes: text }), /unknown mode/);
+assert.throws(() => runJob({ mode: '4', action: 'bad', bytes: text }), /unknown action/);
+
+const broken4 = encodeMode('4', new Uint8Array([5]));
+broken4[0] ^= 0x08;
+const fixed4 = decodeMode('4', broken4);
+assert.equal(fixed4.stats.correctedBits, 1);
+assert.equal(formatCorrections('4', fixed4.corrections, fixed4.payloadBlocks), ' (byte 0 low position 4)');
+assert.equal(correctionSummary('4', fixed4), '1 corrected bit (byte 0 low position 4)');
+
+const broken64 = encodeMode('64', text);
+broken64[0] ^= 0x10;
+const fixed64 = decodeMode('64', broken64);
+assert.equal(fixed64.stats.correctedBits, 1);
+assert.equal(formatCorrections('64', fixed64.corrections, fixed64.payloadBlocks), ' (block 0 position 5)');
+
+// Manifest, icons, and page references.
+const manifest = JSON.parse(readFileSync(join(site, 'manifest.webmanifest'), 'utf8'));
+assert.equal(manifest.start_url, '/');
+assert.equal(manifest.display, 'standalone');
+assert.equal(manifest.icons.length, 2);
+for (const icon of manifest.icons) {
+  const path = join(site, icon.src);
+  assert.ok(existsSync(path), `missing icon: ${icon.src}`);
+  const png = readFileSync(path);
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  const [w, h] = icon.sizes.split('x').map(Number);
+  assert.equal(png.readUInt32BE(16), w);
+  assert.equal(png.readUInt32BE(20), h);
+  assert.match(icon.purpose, /maskable/);
+}
+
+const html = readFileSync(join(site, 'index.html'), 'utf8');
+assert.ok(html.includes('rel="manifest"'));
+assert.ok(html.includes('icon-192.png'));
+assert.ok(html.includes('Content-Security-Policy'));
+assert.ok(!/<script(?![^>]*\bsrc=)/i.test(html), 'inline script in index.html');
+assert.ok(html.includes('id="compareBtn"'));
+assert.ok(html.includes('id="compareBody"'));
+
+const app = readFileSync(join(site, 'app.js'), 'utf8');
+assert.ok(app.includes('new Worker'));
+assert.ok(app.includes('codec-worker.js'));
+assert.ok(app.includes('correctionSummary'));
+assert.ok(app.includes('compareBtn'));
+assert.ok(app.includes("serviceWorker.register('/sw.js')"));
+
+const workerSource = readFileSync(join(site, 'codec-worker.js'), 'utf8');
+assert.ok(workerSource.includes('runJob'));
+assert.ok(workerSource.includes('postMessage'));
+
+// Service worker offline behavior in a small VM harness.
+const swSource = readFileSync(join(site, 'sw.js'), 'utf8');
+const listeners = {};
+const cacheStore = new Map();
+let offline = false;
+
+function pathOf(request) {
+  const raw = typeof request === 'string' ? request : request.url;
+  return new URL(raw, origin).pathname;
+}
+
+function makeResponse(body) {
+  return {
+    ok: true,
+    status: 200,
+    body,
+    clone() { return makeResponse(body); },
+  };
+}
+
+function makeCache(name) {
+  if (!cacheStore.has(name)) cacheStore.set(name, new Map());
+  const store = cacheStore.get(name);
+  return {
+    async addAll(urls) {
+      for (const url of urls) {
+        const res = await fakeFetch(url);
+        if (!res.ok) throw new Error(`cache add failed: ${url}`);
+        store.set(pathOf(url), res);
+      }
+    },
+    async put(request, response) {
+      store.set(pathOf(request), response);
+    },
+    async match(request) {
+      return store.get(pathOf(request));
+    },
+  };
+}
+
+async function fakeFetch(request) {
+  if (offline) throw new Error('offline');
+  const path = pathOf(request);
+  if (path === '/new') return makeResponse('new page');
+  const file = path === '/' ? 'index.html' : path.slice(1);
+  const full = join(site, file);
+  if (!existsSync(full)) return { ok: false, status: 404, body: 'missing', clone() { return this; } };
+  return makeResponse(readFileSync(full, 'utf8'));
+}
+
+const caches = {
+  async open(name) { return makeCache(name); },
+  async keys() { return Array.from(cacheStore.keys()); },
+  async delete(name) { return cacheStore.delete(name); },
+  async match(request) {
+    for (const store of cacheStore.values()) {
+      if (store.has(pathOf(request))) return store.get(pathOf(request));
+    }
+    return undefined;
+  },
+};
+
+const self = {
+  location: new URL(`${origin}/sw.js`),
+  addEventListener(type, fn) { listeners[type] = fn; },
+  skipWaiting: async () => {},
+  clients: { claim: async () => {} },
+};
+
+vm.runInNewContext(swSource, {
+  self, caches, fetch: fakeFetch, URL, console,
+});
+
+assert.ok(listeners.install && listeners.activate && listeners.fetch);
+
+let wait;
+listeners.install({ waitUntil(p) { wait = p; } });
+await wait;
+const installed = cacheStore.get('ecc-v2');
+assert.ok(installed, 'cache created on install');
+for (const asset of ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
+  '/codec-jobs.js', '/codec-worker.js', '/manifest.webmanifest',
+  '/icon-192.png', '/icon-512.png']) {
+  assert.ok(installed.has(asset), `asset not cached: ${asset}`);
+}
+
+// Old caches are removed on activate.
+cacheStore.set('ecc-v1', new Map());
+listeners.activate({ waitUntil(p) { wait = p; } });
+await wait;
+assert.ok(!cacheStore.has('ecc-v1'), 'old cache removed');
+assert.ok(cacheStore.has('ecc-v2'));
+
+async function dispatchFetch(request) {
+  let responsePromise;
+  listeners.fetch({
+    request,
+    respondWith(p) { responsePromise = p; },
+  });
+  return responsePromise;
+}
+
+// Offline navigation falls back to the cached app shell.
+offline = true;
+const offlineNav = await dispatchFetch({ method: 'GET', url: `${origin}/missing`, mode: 'navigate' });
+assert.equal(offlineNav.body, readFileSync(join(site, 'index.html'), 'utf8'));
+
+// Offline asset requests come from the cache.
+const offlineAsset = await dispatchFetch({ method: 'GET', url: `${origin}/app.js`, mode: 'cors' });
+assert.equal(offlineAsset.body, readFileSync(join(site, 'app.js'), 'utf8'));
+
+// Online navigation is cached for later offline use.
+offline = false;
+const onlineNav = await dispatchFetch({ method: 'GET', url: `${origin}/new`, mode: 'navigate' });
+assert.equal(onlineNav.body, 'new page');
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.ok(installed.has('/new'), 'online navigation cached');
+
+// Non-GET requests are left to the browser.
+const post = await dispatchFetch({ method: 'POST', url: `${origin}/api`, mode: 'cors' });
+assert.equal(post, undefined);
+
+console.log('PASS: web codec jobs, PWA manifest/icons, and offline service worker');
