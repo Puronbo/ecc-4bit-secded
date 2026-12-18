@@ -54,6 +54,20 @@ positions, and has keyboard shortcuts (`Alt+Shift+E` for the popup and
 `Alt+Shift+D` for the demo). Its manifest uses a strict extension CSP and
 minimal permissions.
 
+## Browser tests
+
+Playwright tests in [tests/browser](tests/browser) load the web demo and the
+unpacked extension in Chromium. They check text encode and decode, mode
+auto-detect, file download, the PWA manifest and service worker, and the
+extension popup actions. Run them with:
+
+```sh
+cd tests/browser
+npm install
+npx playwright install chromium
+npx playwright test
+```
+
 ## WebAssembly
 
 The WebAssembly build is in [bindings/wasm](bindings/wasm). It includes a
