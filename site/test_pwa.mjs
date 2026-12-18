@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import {
-  correctionSummary, decodeMode, encodeMode, formatCorrections, modeLabel, runJob,
+  correctionSummary, createStreamJob, decodeMode, detectMode, encodeMode,
+  formatCorrections, modeLabel, runJob,
 } from './codec-jobs.js';
 
 const site = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,74 @@ const fixed64 = decodeMode('64', broken64);
 assert.equal(fixed64.stats.correctedBits, 1);
 assert.equal(formatCorrections('64', fixed64.corrections, fixed64.payloadBlocks), ' (block 0 position 5)');
 
+// Streaming jobs must match the one-shot jobs for every chunk split.
+function runStream(mode, action, input, sizes) {
+  const job = createStreamJob(mode, action);
+  const parts = [];
+  const corrections = [];
+  let offset = 0;
+  let index = 0;
+  while (offset < input.length) {
+    const size = sizes[index % sizes.length];
+    index++;
+    const end = Math.min(offset + size, input.length);
+    const out = job.push(input.subarray(offset, end));
+    if (out.data.length) parts.push(out.data);
+    corrections.push(...out.corrections);
+    offset = end;
+  }
+  const done = job.finish();
+  if (done.data.length) parts.push(done.data);
+  corrections.push(...done.corrections);
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const data = new Uint8Array(total);
+  let pos = 0;
+  for (const part of parts) { data.set(part, pos); pos += part.length; }
+  return { data, corrections, summary: job.summary() };
+}
+
+const payload = new Uint8Array(300);
+for (let i = 0; i < payload.length; i++) payload[i] = (i * 37 + 11) & 0xff;
+for (const mode of ['4', '64', '64raw']) {
+  const expected = runJob({ mode, action: 'encode', bytes: payload }).data;
+  const streamed = runStream(mode, 'encode', payload, [1, 7, 13, 64, 257]);
+  assert.deepEqual(Array.from(streamed.data), Array.from(expected), `stream encode ${mode}`);
+  assert.equal(streamed.summary.stats.bytes, expected.length);
+  const decoded = runStream(mode, 'decode', expected, [2, 5, 9, 17, 100]);
+  if (mode === '64raw') {
+    assert.deepEqual(Array.from(decoded.data.subarray(0, payload.length)), Array.from(payload));
+  } else {
+    assert.deepEqual(Array.from(decoded.data), Array.from(payload));
+  }
+  assert.equal(decoded.summary.stats.bytes, decoded.data.length);
+}
+
+// Streamed decode reports the same corrected positions as one-shot decode.
+const streamBroken = encodeMode('64', text);
+streamBroken[0] ^= 0x10;
+const streamFixed = runStream('64', 'decode', streamBroken, [9, 9, 9]);
+assert.equal(streamFixed.summary.stats.correctedBits, 1);
+assert.deepEqual(streamFixed.corrections, [{ codeword: 0, bit: 5 }]);
+assert.equal(formatCorrections('64', streamFixed.corrections, streamFixed.summary.payloadBlocks), ' (block 0 position 5)');
+
+// Bad lengths are rejected by streaming decode.
+assert.throws(() => {
+  const job = createStreamJob('4', 'decode');
+  job.push(new Uint8Array([1]));
+  job.finish();
+}, /bad length/);
+assert.throws(() => {
+  const job = createStreamJob('64', 'decode');
+  job.push(encodeMode('64raw', new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0])));
+  job.finish();
+}, /bad length/);
+
+// Mode detection.
+assert.equal(detectMode(encodeMode('64', text)).mode, '64');
+assert.equal(detectMode(encodeMode('4', text)).mode, '4');
+assert.equal(detectMode(encodeMode('64raw', new Uint8Array([1, 2, 3]))).mode, '64raw');
+assert.throws(() => detectMode(new Uint8Array([1])), /cannot detect mode/);
+
 // Manifest, icons, and page references.
 const manifest = JSON.parse(readFileSync(join(site, 'manifest.webmanifest'), 'utf8'));
 assert.equal(manifest.start_url, '/');
@@ -63,6 +132,11 @@ assert.ok(html.includes('Content-Security-Policy'));
 assert.ok(!/<script(?![^>]*\bsrc=)/i.test(html), 'inline script in index.html');
 assert.ok(html.includes('id="compareBtn"'));
 assert.ok(html.includes('id="compareBody"'));
+for (const id of ['autoDetect', 'dropZone', 'fileProgress', 'cancelFile',
+  'installBtn', 'updateNotice', 'reloadBtn', 'pasteText', 'copyOut', 'clearText']) {
+  assert.ok(html.includes(`id="${id}"`), `missing control: ${id}`);
+}
+assert.ok(html.includes('aria-live="polite"'));
 
 const app = readFileSync(join(site, 'app.js'), 'utf8');
 assert.ok(app.includes('new Worker'));
@@ -70,10 +144,17 @@ assert.ok(app.includes('codec-worker.js'));
 assert.ok(app.includes('correctionSummary'));
 assert.ok(app.includes('compareBtn'));
 assert.ok(app.includes("serviceWorker.register('/sw.js')"));
+assert.ok(app.includes('runStreamFile'));
+assert.ok(app.includes('detectMode'));
+assert.ok(app.includes('beforeinstallprompt'));
+assert.ok(app.includes('SKIP_WAITING'));
 
 const workerSource = readFileSync(join(site, 'codec-worker.js'), 'utf8');
 assert.ok(workerSource.includes('runJob'));
+assert.ok(workerSource.includes('createStreamJob'));
 assert.ok(workerSource.includes('postMessage'));
+assert.ok(workerSource.includes("'chunk'"));
+assert.ok(workerSource.includes("'finish'"));
 
 // Service worker offline behavior in a small VM harness.
 const swSource = readFileSync(join(site, 'sw.js'), 'utf8');
@@ -153,7 +234,7 @@ assert.ok(listeners.install && listeners.activate && listeners.fetch);
 let wait;
 listeners.install({ waitUntil(p) { wait = p; } });
 await wait;
-const installed = cacheStore.get('ecc-v2');
+const installed = cacheStore.get('ecc-v3');
 assert.ok(installed, 'cache created on install');
 for (const asset of ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
   '/codec-jobs.js', '/codec-worker.js', '/manifest.webmanifest',
@@ -166,7 +247,16 @@ cacheStore.set('ecc-v1', new Map());
 listeners.activate({ waitUntil(p) { wait = p; } });
 await wait;
 assert.ok(!cacheStore.has('ecc-v1'), 'old cache removed');
-assert.ok(cacheStore.has('ecc-v2'));
+assert.ok(cacheStore.has('ecc-v3'));
+
+// The page can ask a waiting worker to take over.
+assert.ok(listeners.message, 'message listener registered');
+let skipped = false;
+const originalSkip = self.skipWaiting;
+self.skipWaiting = () => { skipped = true; };
+listeners.message({ data: { type: 'SKIP_WAITING' } });
+assert.ok(skipped, 'SKIP_WAITING calls skipWaiting');
+self.skipWaiting = originalSkip;
 
 async function dispatchFetch(request) {
   let responsePromise;
