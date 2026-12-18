@@ -1,10 +1,11 @@
-import { ECC4_ENCODE, decode4 } from './ecc.js';
+import { ECC4_ENCODE, decode4, decode64RawWithStats } from './ecc.js';
 import {
-  correctionSummary, formatCorrections, modeLabel, runJob,
+  correctionSummary, detectMode, formatCorrections, modeLabel, runJob,
 } from './codec-jobs.js';
 
 const $ = (id) => document.getElementById(id);
 const WORKER_THRESHOLD = 256 * 1024;
+const CHUNK_SIZE = 1024 * 1024;
 
 function toBytes(s) { return new TextEncoder().encode(s); }
 function fromBytes(b) { return new TextDecoder().decode(b); }
@@ -31,6 +32,7 @@ function setStatus(id, msg, ok = true) {
 
 let worker = null;
 let nextJobId = 1;
+let nextStreamId = 1;
 const pending = new Map();
 
 function getWorker() {
@@ -53,17 +55,18 @@ function getWorker() {
   return worker;
 }
 
-function runInWorker(m, action, bytes) {
+function workerCall(message, transfer) {
   return new Promise((resolve, reject) => {
     const w = getWorker();
-    if (!w) {
-      try { resolve(runJob({ mode: m, action, bytes })); } catch (err) { reject(err); }
-      return;
-    }
+    if (!w) { reject(new Error('worker unavailable')); return; }
     const id = nextJobId++;
     pending.set(id, { resolve, reject });
-    w.postMessage({ id, mode: m, action, bytes }, [bytes.buffer]);
+    w.postMessage({ id, ...message }, transfer || []);
   });
+}
+
+function runInWorker(m, action, bytes) {
+  return workerCall({ mode: m, action, bytes }, [bytes.buffer]);
 }
 
 async function run(m, action, bytes) {
@@ -72,6 +75,60 @@ async function run(m, action, bytes) {
   }
   return runJob({ mode: m, action, bytes });
 }
+
+async function runStreamFile(m, action, file, onProgress, isCancelled) {
+  const streamId = nextStreamId++;
+  await workerCall({ type: 'start', streamId, mode: m, action });
+  const parts = [];
+  const corrections = [];
+  let offset = 0;
+  try {
+    while (offset < file.size) {
+      if (isCancelled()) throw new Error('cancelled');
+      const end = Math.min(offset + CHUNK_SIZE, file.size);
+      const chunk = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+      const res = await workerCall({ type: 'chunk', streamId, bytes: chunk }, [chunk.buffer]);
+      if (res.data && res.data.length) parts.push(res.data);
+      if (res.corrections && res.corrections.length) corrections.push(...res.corrections);
+      offset = end;
+      onProgress(offset / file.size);
+    }
+    const done = await workerCall({ type: 'finish', streamId });
+    if (done.data && done.data.length) parts.push(done.data);
+    if (done.corrections && done.corrections.length) corrections.push(...done.corrections);
+    return { ...done.summary, corrections };
+  } catch (err) {
+    try { await workerCall({ type: 'abort', streamId }); } catch (e) { /* ignore */ }
+    throw err;
+  }
+}
+
+async function detectFileMode(file) {
+  const size = file.size;
+  if (size === 0) return '4';
+  if (size % 9 === 0) {
+    const tail = new Uint8Array(await file.slice(size - 9).arrayBuffer());
+    try {
+      const info = decode64RawWithStats(tail);
+      let length = 0n;
+      for (let i = 7; i >= 0; i--) length = (length << 8n) | BigInt(info.data[i]);
+      const blocks = size / 9 - 1;
+      if (blocks === 0
+        ? length === 0n
+        : (length <= BigInt(blocks * 8) && length > BigInt((blocks - 1) * 8))) {
+        return '64';
+      }
+    } catch (err) { /* not 64-bit */ }
+    try {
+      const info = decode64RawWithStats(tail);
+      if (info.data[7] === 0) return '64raw';
+    } catch (err) { /* not raw 64-bit */ }
+  }
+  if (size % 2 === 0) return '4';
+  throw new Error('cannot detect mode');
+}
+
+function autoDetect() { return $('autoDetect').checked; }
 
 $('encText').addEventListener('click', async () => {
   try {
@@ -85,44 +142,123 @@ $('encText').addEventListener('click', async () => {
 
 $('decText').addEventListener('click', async () => {
   try {
-    const m = mode();
+    let m = mode();
     const input = fromHex($('textOut').value || $('textIn').value);
+    let detected = '';
+    if (autoDetect()) {
+      const guess = detectMode(input);
+      m = guess.mode;
+      detected = `Detected ${modeLabel(m)}${guess.candidates.length > 1 ? ` (also valid: ${guess.candidates.slice(1).map(modeLabel).join(', ')})` : ''}. `;
+    }
     const result = await run(m, 'decode', input);
     $('textOut').value = fromBytes(result.data);
     setStatus('textStatus',
-      `Decoded ${input.length} -> ${result.stats.bytes} bytes (${modeLabel(m)}), ${correctionSummary(m, result)}.`);
+      `${detected}Decoded ${input.length} -> ${result.stats.bytes} bytes (${modeLabel(m)}), ${correctionSummary(m, result)}.`);
   } catch (e) { setStatus('textStatus', e.message, false); }
 });
 
-$('encFile').addEventListener('click', async () => {
-  const f = $('fileIn').files[0];
-  if (!f) { setStatus('fileStatus', 'Pick a file first.', false); return; }
+$('pasteText').addEventListener('click', async () => {
   try {
-    const m = mode();
-    const buf = new Uint8Array(await f.arrayBuffer());
-    const inputLength = buf.length;
-    const result = await run(m, 'encode', buf);
-    download(result.data, f.name + '.ecc');
-    setStatus('fileStatus', `Encoded ${inputLength} -> ${result.data.length} bytes (${modeLabel(m)}).`);
-  } catch (e) { setStatus('fileStatus', e.message, false); }
+    $('textIn').value = await navigator.clipboard.readText();
+    setStatus('textStatus', 'Pasted from clipboard.');
+  } catch (e) { setStatus('textStatus', `Paste failed: ${e.message}`, false); }
 });
 
-$('decFile').addEventListener('click', async () => {
-  const f = $('fileIn').files[0];
-  if (!f) { setStatus('fileStatus', 'Pick a file first.', false); return; }
+$('copyOut').addEventListener('click', async () => {
   try {
-    const m = mode();
-    const buf = new Uint8Array(await f.arrayBuffer());
-    const inputLength = buf.length;
-    const result = await run(m, 'decode', buf);
-    download(result.data, f.name.replace(/\.ecc$/, '') || 'decoded.bin');
-    setStatus('fileStatus',
-      `Decoded ${inputLength} -> ${result.stats.bytes} bytes (${modeLabel(m)}), ${correctionSummary(m, result)}.`);
-  } catch (e) { setStatus('fileStatus', e.message, false); }
+    await navigator.clipboard.writeText($('textOut').value);
+    setStatus('textStatus', 'Copied output.');
+  } catch (e) { setStatus('textStatus', `Copy failed: ${e.message}`, false); }
 });
 
-function download(bytes, name) {
-  const url = URL.createObjectURL(new Blob([bytes]));
+$('clearText').addEventListener('click', () => {
+  $('textIn').value = '';
+  $('textOut').value = '';
+  setStatus('textStatus', 'Cleared.');
+});
+
+let droppedFile = null;
+const dropZone = $('dropZone');
+const fileInput = $('fileIn');
+
+function selectedFile() { return droppedFile || fileInput.files[0] || null; }
+
+function showFileName() {
+  const f = selectedFile();
+  dropZone.textContent = f ? `Selected: ${f.name} (${f.size} bytes)` : 'Drop a file here or pick one below';
+}
+
+fileInput.addEventListener('change', () => { droppedFile = null; showFileName(); });
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('over');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) { droppedFile = f; showFileName(); }
+});
+
+let activeJob = null;
+
+function setFileBusy(busy) {
+  $('encFile').disabled = busy;
+  $('decFile').disabled = busy;
+  $('cancelFile').hidden = !busy;
+  if (!busy) {
+    $('fileProgress').value = 0;
+    activeJob = null;
+  }
+}
+
+$('cancelFile').addEventListener('click', () => {
+  if (activeJob) activeJob.cancelled = true;
+});
+
+async function processFile(action) {
+  const f = selectedFile();
+  if (!f) { setStatus('fileStatus', 'Pick a file first.', false); return; }
+  const job = { cancelled: false };
+  activeJob = job;
+  setFileBusy(true);
+  try {
+    let m = mode();
+    let detected = '';
+    if (action === 'decode' && autoDetect()) {
+      m = await detectFileMode(f);
+      detected = `Detected ${modeLabel(m)}. `;
+    }
+    const progress = (ratio) => {
+      $('fileProgress').value = Math.round(ratio * 100);
+      setStatus('fileStatus', `${action === 'encode' ? 'Encoding' : 'Decoding'} ${f.name}: ${Math.round(ratio * 100)}%`);
+    };
+    let result;
+    if (f.size >= WORKER_THRESHOLD && typeof Worker !== 'undefined') {
+      result = await runStreamFile(m, action, f, progress, () => job.cancelled);
+    } else {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      result = await run(m, action, buf);
+    }
+    const parts = result.data && result.data.length ? [result.data] : [];
+    const name = action === 'encode' ? `${f.name}.ecc` : (f.name.replace(/\.ecc$/, '') || 'decoded.bin');
+    downloadParts(parts, name);
+    if (action === 'encode') {
+      setStatus('fileStatus', `Encoded ${f.size} -> ${result.data.length} bytes (${modeLabel(m)}).`);
+    } else {
+      setStatus('fileStatus',
+        `${detected}Decoded ${f.size} -> ${result.stats.bytes} bytes (${modeLabel(m)}), ${correctionSummary(m, result)}.`);
+    }
+  } catch (e) {
+    setStatus('fileStatus', e.message === 'cancelled' ? 'Cancelled.' : e.message, e.message !== 'cancelled');
+  } finally {
+    setFileBusy(false);
+  }
+}
+
+$('encFile').addEventListener('click', () => processFile('encode'));
+$('decFile').addEventListener('click', () => processFile('decode'));
+
+function downloadParts(parts, name) {
+  const url = URL.createObjectURL(new Blob(parts));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -207,8 +343,47 @@ $('flipBtn').addEventListener('click', () => {
   setStatus('flipStatus', `code 0x${code.toString(16)} -> 0x${broken.toString(16)}; decoded ${r.data} (corrected=${r.corrected}, pos=${r.pos}) ${ok ? 'OK' : 'MISMATCH'}`, ok);
 });
 
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $('installBtn').hidden = false;
+});
+$('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  $('installBtn').hidden = true;
+});
+
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      const showUpdate = () => { $('updateNotice').hidden = false; };
+      if (reg.waiting) showUpdate();
+      reg.addEventListener('updatefound', () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+        });
+      });
+      $('reloadBtn').addEventListener('click', () => {
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        } else {
+          window.location.reload();
+        }
+      });
+    } catch (err) { /* offline or blocked */ }
   });
 }
