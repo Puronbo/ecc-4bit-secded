@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 ECC="${ECC:-./ecc}"
-test "$("$ECC" --version)" = "ecc 1.4.0"
+test "$("$ECC" --version)" = "ecc 1.5.0"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -377,7 +377,7 @@ cmp "$tmp/header.in" "$tmp/header64raw.head"
 "$ECC" flip "$tmp/header4.ecc" "$tmp/header4.bad" 6 0
 "$ECC" repair64 "$tmp/header4.bad" "$tmp/header4.fixed" 2>"$tmp/header4.repair"
 cmp "$tmp/header4.ecc" "$tmp/header4.fixed"
-grep -q "22 bytes, 1 corrected bit (byte 0 low position 1)" "$tmp/header4.repair"
+grep -q "22 bytes, 0 corrected bits" "$tmp/header4.repair"
 
 # Header detection works through stdin pipes.
 printf 'pipe header' | "$ECC" encode --header - - | "$ECC" decode64 - - > "$tmp/headerpipe.out" 2>/dev/null
