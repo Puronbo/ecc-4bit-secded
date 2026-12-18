@@ -1,0 +1,1 @@
+https://raw.githubusercontent.com/Puronbo/ecc-4bit-secded/feature/release-1.5.0/tests/test_cli.sh
