@@ -33,6 +33,49 @@ export function decodeMode(mode, bytes) {
   return { ...decodeWithStats(bytes), payloadBlocks: 0 };
 }
 
+export function repairMode(mode, bytes) {
+  const result = decodeMode(mode, bytes);
+  return { data: encodeMode(mode, result.data), stats: result.stats, corrections: result.corrections, payloadBlocks: result.payloadBlocks };
+}
+
+// Guess the mode of an encoded buffer. 64-bit data has a length word.
+// Raw 64-bit data is preferred only when its last block has zero padding.
+export function detectMode(bytes) {
+  const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const candidates = [];
+  if (input.length > 0 && input.length % 9 === 0) {
+    try {
+      decode64WithStats(input);
+      candidates.push('64');
+    } catch (err) { /* not 64-bit */ }
+  }
+  let rawOk = false;
+  let rawPadded = false;
+  if (input.length > 0 && input.length % 9 === 0) {
+    try {
+      const last = decode64RawWithStats(input.slice(input.length - 9));
+      rawOk = true;
+      rawPadded = last.data[7] === 0;
+    } catch (err) {
+      rawOk = false;
+    }
+  }
+  let fourOk = false;
+  if (input.length % 2 === 0) {
+    try {
+      decodeWithStats(input);
+      fourOk = true;
+    } catch (err) {
+      fourOk = false;
+    }
+  }
+  if (rawOk && rawPadded) candidates.push('64raw');
+  if (fourOk) candidates.push('4');
+  if (rawOk && !rawPadded) candidates.push('64raw');
+  if (candidates.length === 0) throw new Error('cannot detect mode');
+  return { mode: candidates[0], candidates };
+}
+
 export function toHex(bytes) {
   return Array.from(bytes).map((x) => x.toString(16).padStart(2, '0')).join(' ');
 }
