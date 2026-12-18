@@ -40,6 +40,12 @@ function usage() {
   ecc-secded --version
   ecc-secded --help
 
+Options:
+  --mode <4|64|64raw|auto>  Override the command mode. auto detects the
+                            mode for decode, check, and repair commands.
+  --json                    Print a JSON summary to stdout. The output
+                            must be a file, not stdout.
+
 Use - for stdin or stdout. If input or output is omitted, - is used.
 check commands verify data and write no output. repair commands write a
 valid encoded copy. 64-bit raw mode has no length word and keeps zero
@@ -85,6 +91,41 @@ function encodeFor(mode, bytes) {
   return encode64Raw(bytes);
 }
 
+function detectMode(bytes) {
+  const candidates = [];
+  if (bytes.length > 0 && bytes.length % 9 === 0) {
+    try {
+      decode64WithStats(bytes);
+      candidates.push('64');
+    } catch (err) { /* not 64-bit */ }
+  }
+  let rawOk = false;
+  let rawPadded = false;
+  if (bytes.length > 0 && bytes.length % 9 === 0) {
+    try {
+      const last = decode64RawWithStats(bytes.slice(bytes.length - 9));
+      rawOk = true;
+      rawPadded = last.data[7] === 0;
+    } catch (err) {
+      rawOk = false;
+    }
+  }
+  let fourOk = false;
+  if (bytes.length % 2 === 0) {
+    try {
+      decodeWithStats(bytes);
+      fourOk = true;
+    } catch (err) {
+      fourOk = false;
+    }
+  }
+  if (rawOk && rawPadded) candidates.push('64raw');
+  if (fourOk) candidates.push('4');
+  if (rawOk && !rawPadded) candidates.push('64raw');
+  if (candidates.length === 0) throw new Error('cannot detect mode');
+  return { mode: candidates[0], candidates };
+}
+
 function formatPositions(mode, corrections, payloadBlocks) {
   const shown = corrections.slice(0, REPORT_LIMIT).map((item) => {
     if (mode === '4') {
@@ -109,8 +150,34 @@ function printSummary(label, stats, corrections, mode, payloadBlocks) {
   process.stderr.write(`${label}: ${stats.bytes} bytes, ${bits}${positions}\n`);
 }
 
+function payloadBlocksFor(mode, inputLength) {
+  if (mode === '64') return inputLength / 9 - 1;
+  if (mode === '64raw') return inputLength / 9;
+  return 0;
+}
+
 async function main() {
-  const args = process.argv.slice(2);
+  const rawArgs = process.argv.slice(2);
+  let json = false;
+  let modeOverride = null;
+  const args = [];
+  for (let i = 0; i < rawArgs.length; i++) {
+    const arg = rawArgs[i];
+    if (arg === '--json') {
+      json = true;
+    } else if (arg === '--mode') {
+      modeOverride = rawArgs[++i];
+      if (!modeOverride) throw new Error('--mode needs a value');
+    } else if (arg.startsWith('--mode=')) {
+      modeOverride = arg.slice('--mode='.length);
+    } else {
+      args.push(arg);
+    }
+  }
+  if (modeOverride !== null && !['4', '64', '64raw', 'auto'].includes(modeOverride)) {
+    throw new Error(`unknown mode: ${modeOverride}`);
+  }
+
   if (args.length === 0 || args[0] === '-h' || args[0] === '--help') {
     process.stdout.write(`${usage()}\n`);
     return;
@@ -129,31 +196,70 @@ async function main() {
   }
   const inputPath = rest[0] || '-';
   const outputPath = rest[1] || '-';
+  if (json && takesOutput && outputPath === '-') {
+    throw new Error('--json needs an output file, not stdout');
+  }
   const input = await readInput(inputPath);
 
+  let mode = command.mode;
+  let detected = false;
+  if (modeOverride === 'auto') {
+    if (command.kind === 'encode') throw new Error('--mode auto works only for decode, check, and repair');
+    mode = detectMode(input).mode;
+    detected = true;
+  } else if (modeOverride !== null) {
+    mode = modeOverride;
+  }
+
   if (command.kind === 'encode') {
-    const encoded = encodeFor(command.mode, input);
+    const encoded = encodeFor(mode, input);
     await writeOutput(outputPath, encoded);
+    if (json) {
+      process.stdout.write(`${JSON.stringify({
+        command: args[0], mode, bytes: encoded.length, correctedBits: 0,
+        corrections: [], payloadBlocks: 0, output: outputPath,
+      })}\n`);
+    }
     return;
   }
 
   if (command.kind === 'repair') {
-    const result = statsFor(command.mode, input);
-    const payloadBlocks = command.mode === '64' ? input.length / 9 - 1 : input.length / 9;
-    const repaired = encodeFor(command.mode, result.data);
+    const result = statsFor(mode, input);
+    const payloadBlocks = payloadBlocksFor(mode, input.length);
+    const repaired = encodeFor(mode, result.data);
     await writeOutput(outputPath, repaired);
-    printSummary('repair', { ...result.stats, bytes: repaired.length },
-      result.corrections, command.mode, payloadBlocks);
+    if (json) {
+      process.stdout.write(`${JSON.stringify({
+        command: args[0], mode, detected, bytes: repaired.length,
+        correctedBits: result.stats.correctedBits,
+        corrections: result.corrections, payloadBlocks, output: outputPath,
+      })}\n`);
+    } else {
+      if (detected) process.stderr.write(`detected mode: ${mode}\n`);
+      printSummary('repair', { ...result.stats, bytes: repaired.length },
+        result.corrections, mode, payloadBlocks);
+    }
     return;
   }
 
-  const result = statsFor(command.mode, input);
-  const payloadBlocks = command.mode === '64' ? input.length / 9 - 1 : input.length / 9;
+  const result = statsFor(mode, input);
+  const payloadBlocks = payloadBlocksFor(mode, input.length);
   const label = args[0];
   if (command.kind === 'decode') {
     await writeOutput(outputPath, result.data);
   }
-  printSummary(label, result.stats, result.corrections, command.mode, payloadBlocks);
+  if (json) {
+    const summary = {
+      command: label, mode, detected, bytes: result.stats.bytes,
+      correctedBits: result.stats.correctedBits,
+      corrections: result.corrections, payloadBlocks,
+    };
+    if (command.kind === 'decode') summary.output = outputPath;
+    process.stdout.write(`${JSON.stringify(summary)}\n`);
+  } else {
+    if (detected) process.stderr.write(`detected mode: ${mode}\n`);
+    printSummary(label, result.stats, result.corrections, mode, payloadBlocks);
+  }
 }
 
 main().catch((err) => {

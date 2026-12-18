@@ -123,6 +123,32 @@ try {
   const bad64 = run(['decode64'], double64);
   expect(bad64.status === 1 && bad64.stderr.includes('uncorrectable'), '64-bit double rejected');
 
+  // JSON output and mode auto-detect.
+  const jsonOut = join(dir, 'json-out.bin');
+  const jsonEnc = run(['encode64', '--json', inputPath, jsonOut]);
+  expect(jsonEnc.status === 0, 'json encode exits 0');
+  const encSummary = JSON.parse(jsonEnc.stdout);
+  expect(encSummary.mode === '64' && encSummary.bytes > 0 && encSummary.output === jsonOut,
+    'json encode summary');
+  const jsonDecPath = join(dir, 'json-dec.bin');
+  const jsonDec = run(['decode', '--json', '--mode', 'auto', jsonOut, jsonDecPath]);
+  expect(jsonDec.status === 0, 'json auto decode exits 0');
+  const decSummary = JSON.parse(jsonDec.stdout);
+  expect(decSummary.mode === '64' && decSummary.detected === true, 'json auto decode mode');
+  expect(decSummary.bytes === 9 && decSummary.correctedBits === 0, 'json auto decode stats');
+  expect(readFileSync(jsonDecPath, 'utf8') === 'file test', 'json auto decode data');
+  const auto4 = run(['decode', '--mode=auto'], enc4.stdout, true);
+  expect(auto4.status === 0 && auto4.stdout.toString() === text, 'auto 4-bit decode');
+  expect(auto4.stderr.includes('detected mode: 4'), 'auto 4-bit message');
+  const autoRaw = run(['decode', '--mode', 'auto'], encRaw.stdout, true);
+  expect(autoRaw.status === 0 && autoRaw.stdout.equals(Buffer.from(`${text}\0\0\0`)),
+    'auto raw decode');
+  const jsonStdout = run(['decode', '--json'], enc4.stdout, true);
+  expect(jsonStdout.status === 1 && jsonStdout.stderr.includes('output file'),
+    'json rejects stdout output');
+  const badMode = run(['decode', '--mode', 'bad'], enc4.stdout, true);
+  expect(badMode.status === 1 && badMode.stderr.includes('unknown mode'), 'bad mode rejected');
+
   console.log('PASS: CLI');
 } finally {
   rmSync(dir, { recursive: true, force: true });
