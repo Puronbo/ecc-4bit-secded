@@ -9,7 +9,7 @@ self.onmessage = async (event) => {
   try {
     await codecReady;
     if (type === 'start') {
-      streams.set(msg.streamId, createStreamJob(msg.mode, msg.action));
+      streams.set(msg.streamId, createStreamJob(msg.mode, msg.action, msg.header));
       self.postMessage({ id, ok: true, type: 'started' });
       return;
     }

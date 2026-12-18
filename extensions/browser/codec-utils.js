@@ -1,7 +1,10 @@
 import {
   encode, decode, encode64, decode64, encode64Raw, decode64Raw,
   decodeWithStats, decode64WithStats, decode64RawWithStats,
+  addHeader, headerFor, readHeader, HEADER_SIZE,
 } from './ecc.js';
+
+export { addHeader, headerFor, readHeader, HEADER_SIZE };
 
 export const MODES = ['4', '64', '64raw'];
 
@@ -22,6 +25,11 @@ export function encodeMode(mode, bytes) {
 }
 
 export function decodeMode(mode, bytes) {
+  const header = readHeader(bytes);
+  if (header !== null) {
+    mode = header.mode;
+    bytes = header.data;
+  }
   if (mode === '64') {
     const result = decode64WithStats(bytes);
     return { ...result, payloadBlocks: bytes.length / 9 - 1 };
@@ -33,15 +41,31 @@ export function decodeMode(mode, bytes) {
   return { ...decodeWithStats(bytes), payloadBlocks: 0 };
 }
 
+export function encodeWithHeader(mode, bytes) {
+  return addHeader(mode, encodeMode(mode, bytes));
+}
+
 export function repairMode(mode, bytes) {
-  const result = decodeMode(mode, bytes);
-  return { data: encodeMode(mode, result.data), stats: result.stats, corrections: result.corrections, payloadBlocks: result.payloadBlocks };
+  const header = readHeader(bytes);
+  const actualMode = header === null ? mode : header.mode;
+  const result = decodeMode(actualMode, bytes);
+  const payload = encodeMode(actualMode, result.data);
+  return {
+    data: header === null ? payload : addHeader(actualMode, payload),
+    mode: actualMode,
+    header: header !== null,
+    stats: result.stats,
+    corrections: result.corrections,
+    payloadBlocks: result.payloadBlocks,
+  };
 }
 
 // Guess the mode of an encoded buffer. 64-bit data has a length word.
 // Raw 64-bit data is preferred only when its last block has zero padding.
 export function detectMode(bytes) {
   const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const header = readHeader(input);
+  if (header !== null) return { mode: header.mode, candidates: [header.mode], header: true };
   const candidates = [];
   if (input.length > 0 && input.length % 9 === 0) {
     try {
