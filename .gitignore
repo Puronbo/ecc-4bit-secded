@@ -3,3 +3,5 @@ node_modules/
 .env
 bindings/wasm/ecc.mjs
 bindings/wasm/ecc.wasm
+tests/browser/test-results/
+tests/browser/playwright-report/
