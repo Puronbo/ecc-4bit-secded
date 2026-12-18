@@ -90,3 +90,6 @@ generated wasm binary into `site/wasm/chunks` for the web demo.
 Pushing a `v*` tag runs `.github/workflows/release.yml`. The workflow builds
 the C library, `.deb` package, and Python wheel. It also publishes the npm
 package with provenance when the `NPM_TOKEN` repository secret is set.
+Extension packages are attached to the GitHub release. If the Chrome and
+Firefox store secrets are set, the workflow also uploads them to the Chrome
+Web Store and Firefox Add-ons.
