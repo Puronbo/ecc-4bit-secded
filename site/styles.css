@@ -16,3 +16,8 @@ button:focus, select:focus, input:focus, textarea:focus { outline: 2px solid var
 .status { font-family: ui-monospace, monospace; font-size: .85rem; min-height: 1.2rem; }
 .status.ok { color: var(--ok); }
 .status.err { color: var(--err); }
+.hint { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }
+.table-wrap { overflow-x: auto; }
+table.compare { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: .5rem; }
+table.compare th, table.compare td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #2a2f3a; white-space: nowrap; }
+table.compare th { color: var(--muted); font-weight: 600; }

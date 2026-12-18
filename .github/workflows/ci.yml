@@ -36,6 +36,8 @@ jobs:
         run: node tests/test_vectors.mjs
       - name: Run extension checks
         run: node tests/test_extension.mjs
+      - name: Run web PWA checks
+        run: node site/test_pwa.mjs
       - name: Check binding copies are in sync
         run: sh tools/sync_js_binding.sh --check
 

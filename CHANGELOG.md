@@ -10,9 +10,14 @@
 - Add malformed-input tests for the JavaScript binding.
 - Add npm publish automation with provenance to the release workflow.
 - Fix the browser extension to use the saved default mode for context-menu
-  actions and to handle all three code modes in the result page.
+  actions and handle all three code modes in the result page.
 - Add extension icons, keyboard shortcuts, a demo link, strict extension CSP,
   input validation, and selection/file size limits.
+- Add correction results to the web demo and process files of 256 KiB or more
+  in a Web Worker.
+- Add a size and speed comparison card to the web demo.
+- Add PWA icons, offline fallback, cache cleanup, and a VM-based offline test
+  for the web demo.
 
 ## 1.4.0 - 2026-12-17
 

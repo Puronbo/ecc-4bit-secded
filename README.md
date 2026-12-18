@@ -31,8 +31,10 @@ make shared && python3 tests/test_vectors.py
 
 ## Web demo and extension
 
-The browser demo is in [site](site). It includes a service worker, installable
-app manifest, and a Web Worker for large files. The browser extension is in
+The browser demo is in [site](site). It includes a service worker with offline
+fallback, installable app manifest with icons, correction results in the UI,
+a size/speed comparison, and a Web Worker for files of 256 KiB or more. The
+browser extension is in
 [extensions/browser](extensions/browser). It uses the saved default mode for
 context-menu actions, supports all three code modes, shows corrected bit
 positions, and has keyboard shortcuts (`Alt+Shift+E` for the popup and
