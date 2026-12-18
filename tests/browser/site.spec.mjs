@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 const BASE = 'http://127.0.0.1:4173/index.html';
@@ -54,6 +55,38 @@ test('file encode downloads an .ecc file', async ({ page }) => {
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('sample.bin.ecc');
   await expect(page.locator('#fileStatus')).toContainText('Encoded 5 -> 10 bytes (4-bit)');
+});
+
+test('large file encode and decode use the worker stream', async ({ page }) => {
+  await page.goto(BASE);
+  const size = 300 * 1024;
+  const data = Buffer.alloc(size);
+  for (let i = 0; i < size; i++) data[i] = i & 0xff;
+  await page.setInputFiles('#fileIn', {
+    name: 'big.bin',
+    mimeType: 'application/octet-stream',
+    buffer: data,
+  });
+  const encDownload = page.waitForEvent('download');
+  await page.click('#encFile');
+  const enc = await encDownload;
+  expect(enc.suggestedFilename()).toBe('big.bin.ecc');
+  const encoded = readFileSync(await enc.path());
+  expect(encoded.length).toBe(size * 2);
+  await expect(page.locator('#fileStatus')).toContainText(`Encoded ${size} -> ${size * 2} bytes (4-bit)`);
+
+  await page.setInputFiles('#fileIn', {
+    name: 'big.bin.ecc',
+    mimeType: 'application/octet-stream',
+    buffer: encoded,
+  });
+  const decDownload = page.waitForEvent('download');
+  await page.click('#decFile');
+  const dec = await decDownload;
+  expect(dec.suggestedFilename()).toBe('big.bin');
+  const decoded = readFileSync(await dec.path());
+  expect(decoded.equals(data)).toBe(true);
+  await expect(page.locator('#fileStatus')).toContainText(`Decoded ${size * 2} -> ${size} bytes (4-bit)`);
 });
 
 test('WebAssembly fast path runs the benchmark', async ({ page }) => {

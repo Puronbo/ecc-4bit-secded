@@ -7,6 +7,8 @@
   pure JS and WebAssembly on 1 MB.
 - Fix 4-bit streaming decode to report correct codeword positions across chunk
   boundaries, and batch 64-bit streaming decode for the WebAssembly path.
+- Fix large file downloads in the web demo: the worker stream now returns its
+  output parts to the page.
 
 - Add `decodeWithStats`, `decode64WithStats`, and `decode64RawWithStats` to
   the JavaScript binding. They return corrected bit positions and counts.
