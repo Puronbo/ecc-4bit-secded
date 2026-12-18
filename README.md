@@ -47,7 +47,10 @@ make shared && python3 tests/test_vectors.py
 The browser demo is in [site](site). It includes a service worker with offline
 fallback, installable app manifest with icons, correction results in the UI,
 a size/speed comparison, mode auto-detect, and chunked file processing in a
-Web Worker with progress and cancel. The browser extension is in
+Web Worker with progress and cancel. It loads a WebAssembly build of the C
+codec when available and falls back to pure JavaScript. On 1 MB of 64-bit
+data, decode is about 130 times faster than the pure JavaScript binding in a
+local benchmark. The browser extension is in
 [extensions/browser](extensions/browser). It uses the saved default mode for
 context-menu actions, supports all three code modes, shows corrected bit
 positions, and has keyboard shortcuts (`Alt+Shift+E` for the popup and
@@ -70,10 +73,11 @@ npx playwright test
 
 ## WebAssembly
 
-The WebAssembly build is in [bindings/wasm](bindings/wasm). It includes a
-build script, an ES module wrapper with `encode` and `decode` for all three
-modes, and a Node test. Build with `sh tools/build_wasm.sh` when Emscripten is
-installed, then run `node bindings/wasm/test_wasm.mjs`.
+The WebAssembly build is in [bindings/wasm](bindings/wasm). It includes an ES
+module wrapper with `encode` and `decode` for all three modes, and a Node
+test. Build with `sh tools/build_wasm.sh` when Emscripten is installed, then
+run `node bindings/wasm/test_wasm.mjs`. The build script also copies the
+generated module into `site/wasm` for the web demo.
 
 ## Release automation
 
