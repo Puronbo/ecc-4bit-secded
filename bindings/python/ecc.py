@@ -5,7 +5,18 @@ from __future__ import annotations
 import ctypes
 import os
 import pathlib
-from typing import Tuple
+from typing import Dict, Optional, Tuple
+
+HEADER_SIZE = 6
+MODES = ("4", "64", "64raw")
+
+
+class EccDecodeStats(ctypes.Structure):
+    _fields_ = [
+        ("bytes", ctypes.c_size_t),
+        ("corrected_bits", ctypes.c_size_t),
+        ("uncorrectable", ctypes.c_size_t),
+    ]
 
 
 def _load() -> ctypes.CDLL:
@@ -111,6 +122,53 @@ _lib.ecc64_decode_buffer_raw.argtypes = [
     ctypes.POINTER(ctypes.c_size_t),
 ]
 _lib.ecc64_decode_buffer_raw.restype = ctypes.c_int
+_lib.ecc_decode_buffer_stats.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.POINTER(ctypes.c_size_t),
+    ctypes.POINTER(EccDecodeStats),
+]
+_lib.ecc_decode_buffer_stats.restype = ctypes.c_int
+_lib.ecc64_decode_buffer_stats.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.POINTER(ctypes.c_size_t),
+    ctypes.POINTER(ctypes.c_size_t),
+    ctypes.POINTER(EccDecodeStats),
+]
+_lib.ecc64_decode_buffer_stats.restype = ctypes.c_int
+_lib.ecc64_decode_buffer_raw_stats.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.POINTER(ctypes.c_size_t),
+    ctypes.POINTER(ctypes.c_size_t),
+    ctypes.POINTER(EccDecodeStats),
+]
+_lib.ecc64_decode_buffer_raw_stats.restype = ctypes.c_int
+_lib.ecc_repair_buffer.argtypes = [
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint8),
+    ctypes.POINTER(ctypes.c_size_t),
+    ctypes.POINTER(EccDecodeStats),
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+]
+_lib.ecc_repair_buffer.restype = ctypes.c_int
+_lib.ecc64_repair_buffer.argtypes = _lib.ecc_repair_buffer.argtypes
+_lib.ecc64_repair_buffer.restype = ctypes.c_int
+_lib.ecc64_repair_buffer_raw.argtypes = _lib.ecc_repair_buffer.argtypes
+_lib.ecc64_repair_buffer_raw.restype = ctypes.c_int
+_lib.ecc_header_write.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_int]
+_lib.ecc_header_write.restype = ctypes.c_int
+_lib.ecc_header_read.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t]
+_lib.ecc_header_read.restype = ctypes.c_int
+
+_FILE_MODE = {"4": 1, "64": 2, "64raw": 3}
+_FILE_MODE_NAMES = {1: "4", 2: "64", 3: "64raw"}
 
 
 def encode(data: int) -> int:
@@ -250,6 +308,172 @@ def decode_bytes64_raw(data: bytes) -> bytes:
     ):
         raise ValueError(f"uncorrectable at output byte {bad.value}")
     return bytes(output[: written.value])
+
+
+def _stats_dict(stats: EccDecodeStats) -> Dict[str, int]:
+    return {
+        "bytes": int(stats.bytes),
+        "corrected_bits": int(stats.corrected_bits),
+        "uncorrectable": int(stats.uncorrectable),
+    }
+
+
+def decode_bytes_stats(data: bytes) -> Tuple[bytes, Dict[str, int]]:
+    """Decode 4-bit bytes and return (data, stats)."""
+    if len(data) % 2:
+        raise ValueError("encoded length must be even")
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data) if data else None
+    size = len(data) // 2
+    output = (ctypes.c_uint8 * max(size, 1))()
+    bad = ctypes.c_size_t()
+    stats = EccDecodeStats()
+    if (
+        _lib.ecc_decode_buffer_stats(
+            source, len(data), output, ctypes.byref(bad), ctypes.byref(stats)
+        )
+        != 0
+    ):
+        raise ValueError(f"uncorrectable at output byte {bad.value}")
+    return bytes(output[:size]), _stats_dict(stats)
+
+
+def decode_bytes64_stats(data: bytes) -> Tuple[bytes, Dict[str, int]]:
+    """Decode 64-bit bytes and return (data, stats)."""
+    if len(data) == 0 or len(data) % 9:
+        raise ValueError("encoded length must be a multiple of 9")
+    capacity = int(_lib.ecc64_decoded_capacity(len(data)))
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data)
+    output = (ctypes.c_uint8 * max(capacity, 1))()
+    written = ctypes.c_size_t()
+    bad = ctypes.c_size_t()
+    stats = EccDecodeStats()
+    if (
+        _lib.ecc64_decode_buffer_stats(
+            source,
+            len(data),
+            output,
+            ctypes.byref(written),
+            ctypes.byref(bad),
+            ctypes.byref(stats),
+        )
+        != 0
+    ):
+        raise ValueError(f"uncorrectable at output byte {bad.value}")
+    return bytes(output[: written.value]), _stats_dict(stats)
+
+
+def decode_bytes64_raw_stats(data: bytes) -> Tuple[bytes, Dict[str, int]]:
+    """Decode raw 64-bit bytes and return (data, stats)."""
+    if len(data) % 9:
+        raise ValueError("encoded length must be a multiple of 9")
+    capacity = int(_lib.ecc64_raw_decoded_capacity(len(data)))
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data) if data else None
+    output = (ctypes.c_uint8 * max(capacity, 1))()
+    written = ctypes.c_size_t()
+    bad = ctypes.c_size_t()
+    stats = EccDecodeStats()
+    if (
+        _lib.ecc64_decode_buffer_raw_stats(
+            source,
+            len(data),
+            output,
+            ctypes.byref(written),
+            ctypes.byref(bad),
+            ctypes.byref(stats),
+        )
+        != 0
+    ):
+        raise ValueError(f"uncorrectable at output byte {bad.value}")
+    return bytes(output[: written.value]), _stats_dict(stats)
+
+
+def _repair(func, data: bytes, label: str) -> bytes:
+    source = (ctypes.c_uint8 * len(data)).from_buffer_copy(data) if data else None
+    output = (ctypes.c_uint8 * max(len(data), 1))()
+    bad = ctypes.c_size_t()
+    stats = EccDecodeStats()
+    if func(
+        source,
+        len(data),
+        output,
+        ctypes.byref(bad),
+        ctypes.byref(stats),
+        None,
+        None,
+    ) != 0:
+        raise ValueError(f"{label} repair failed at byte {bad.value}")
+    return bytes(output[: len(data)])
+
+
+def repair_bytes(data: bytes) -> bytes:
+    """Correct one-bit errors in 4-bit encoded bytes and return valid bytes."""
+    return _repair(_lib.ecc_repair_buffer, data, "4-bit")
+
+
+def repair_bytes64(data: bytes) -> bytes:
+    """Correct one-bit errors in 64-bit encoded bytes and return valid bytes."""
+    return _repair(_lib.ecc64_repair_buffer, data, "64-bit")
+
+
+def repair_bytes64_raw(data: bytes) -> bytes:
+    """Correct one-bit errors in raw 64-bit bytes and return valid bytes."""
+    return _repair(_lib.ecc64_repair_buffer_raw, data, "64-bit raw")
+
+
+def header_for(mode: str) -> bytes:
+    """Return the 6-byte ECCF header for mode ('4', '64', or '64raw')."""
+    if mode not in _FILE_MODE:
+        raise ValueError("unknown mode")
+    out = (ctypes.c_uint8 * HEADER_SIZE)()
+    if _lib.ecc_header_write(out, _FILE_MODE[mode]) != 0:
+        raise ValueError("header write failed")
+    return bytes(out)
+
+
+def add_header(mode: str, data: bytes) -> bytes:
+    """Put the mode header before encoded data."""
+    return header_for(mode) + bytes(data)
+
+
+def read_header(data: bytes) -> Optional[Dict[str, object]]:
+    """Read an ECCF header. Return None when there is no header."""
+    if len(data) < HEADER_SIZE:
+        return None
+    source = (ctypes.c_uint8 * HEADER_SIZE).from_buffer_copy(data[:HEADER_SIZE])
+    result = _lib.ecc_header_read(source, HEADER_SIZE)
+    if result == -5:
+        raise ValueError("bad header version")
+    if result == -6:
+        raise ValueError("bad header mode")
+    if result <= 0:
+        return None
+    return {"mode": _FILE_MODE_NAMES[result], "version": 1, "data": bytes(data[HEADER_SIZE:])}
+
+
+def encode_with_header(mode: str, data: bytes) -> bytes:
+    """Encode data with the selected mode and add the ECCF header."""
+    if mode == "64":
+        return add_header(mode, encode_bytes64(data))
+    if mode == "64raw":
+        return add_header(mode, encode_bytes64_raw(data))
+    if mode == "4":
+        return add_header(mode, encode_bytes(data))
+    raise ValueError("unknown mode")
+
+
+def decode_with_header(data: bytes, mode: Optional[str] = None) -> bytes:
+    """Decode data using its header mode, or mode when there is no header."""
+    header = read_header(data)
+    if header is not None:
+        mode = str(header["mode"])
+        data = header["data"]  # type: ignore[assignment]
+    if mode == "64":
+        return decode_bytes64(data)
+    if mode == "64raw":
+        return decode_bytes64_raw(data)
+    if mode == "4":
+        return decode_bytes(data)
+    raise ValueError("mode required when there is no header")
 
 
 if __name__ == "__main__":

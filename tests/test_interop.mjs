@@ -108,6 +108,19 @@ try {
     assert.ok(same(extAddHeader(m.name, extEncode(m.name, input)), jsHeaderEncoded),
       `extension header matches JS CLI ${m.name}`);
 
+    // C CLI header output matches the JS CLI byte for byte and cross-decodes.
+    const cHeaderPath = join(dir, `c-header-${m.name}.ecc`);
+    runC([m.cEncode, '--header', inputPath, cHeaderPath]);
+    const cHeader = readFileSync(cHeaderPath);
+    assert.ok(same(cHeader, jsHeaderEncoded), `C header matches JS CLI ${m.name}`);
+    const jsHeaderPath = join(dir, `js-header-${m.name}.ecc`);
+    writeFileSync(jsHeaderPath, jsHeaderEncoded);
+    const cHeaderOutPath = join(dir, `c-header-out-${m.name}.bin`);
+    runC([m.cDecode, jsHeaderPath, cHeaderOutPath]);
+    const cHeaderOut = readFileSync(cHeaderOutPath);
+    assert.ok(same(m.name === '64raw' ? cHeaderOut.subarray(0, input.length) : cHeaderOut, input),
+      `C decodes JS CLI header output ${m.name}`);
+
     // Mode detection on C output.
     assert.equal(webDetect(new Uint8Array(cEncoded)).mode, m.name, `web detects ${m.name}`);
 

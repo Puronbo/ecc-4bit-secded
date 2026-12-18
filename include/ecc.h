@@ -17,6 +17,16 @@ extern "C" {
 #define ECC64_CODE_BITS 72
 #define ECC64_CODE_BYTES 9
 
+#define ECC_HEADER_SIZE 6
+
+/* File header modes (SPEC.md, File header). */
+typedef enum {
+    ECC_FILE_NONE = 0,
+    ECC_FILE_4 = 1,
+    ECC_FILE_64 = 2,
+    ECC_FILE_64RAW = 3
+} ecc_file_mode;
+
 typedef struct {
     size_t bytes;
     size_t corrected_bits;
@@ -326,7 +336,9 @@ typedef enum {
     ECC_ERROR_UNCORRECTABLE = -1,
     ECC_ERROR_BAD_LENGTH = -2,
     ECC_ERROR_BAD_ARGUMENT = -3,
-    ECC_ERROR_OUTPUT_TOO_SMALL = -4
+    ECC_ERROR_OUTPUT_TOO_SMALL = -4,
+    ECC_ERROR_BAD_HEADER_VERSION = -5,
+    ECC_ERROR_BAD_HEADER_MODE = -6
 } ecc_error_code;
 
 /* Buffer-level repair helpers. */
@@ -344,6 +356,20 @@ ecc_error_code ecc64_repair_buffer_raw(const uint8_t *input, size_t input_size,
                                       uint8_t *output, size_t *bad_index,
                                       ecc_decode_stats *stats,
                                       ecc_corrected_fn on_corrected, void *context);
+
+/*
+ * File header helpers. The 6-byte header is magic "ECCF", version 1, and
+ * one mode byte ('4', '6', or 'R'). It is not covered by ECC.
+ *
+ * ecc_header_write fills output and returns ECC_OK, or
+ * ECC_ERROR_BAD_ARGUMENT for an unknown mode.
+ *
+ * ecc_header_read returns the header mode, ECC_FILE_NONE when the input has
+ * no header (short input or different magic), or a negative error code for
+ * a bad version or mode byte.
+ */
+int ecc_header_write(uint8_t output[ECC_HEADER_SIZE], ecc_file_mode mode);
+int ecc_header_read(const uint8_t *input, size_t input_size);
 
 #ifdef __cplusplus
 }

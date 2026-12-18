@@ -259,7 +259,10 @@ present, decoders use its mode and ignore the selected mode. Correction
 positions, block counts, and data byte counts refer to the encoded payload
 after the header. Repair keeps the header, and check prints the payload size.
 
-Raw data without a header stays valid. The JavaScript CLI, web demo, and
-browser extension add the header when they encode. The JavaScript CLI writes
-raw output with `--raw`; this is the format the C CLI reads. The C CLI writes
-raw files without a header.
+Raw data without a header stays valid. The JavaScript CLI, web demo, browser
+extension, and all language bindings add the header when asked to encode with
+it. The JavaScript CLI adds the header by default and writes raw output with
+`--raw`. The C CLI adds the header with `--header` and writes raw output
+without it. C CLI decode, check, and repair commands read a header
+automatically, use its mode, and keep the header on repair. Decode and check
+summary counts and corrected positions exclude the header.

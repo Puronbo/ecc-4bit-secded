@@ -1391,3 +1391,42 @@ ecc_error_code ecc64_repair_buffer_raw(const uint8_t *input, size_t input_size,
     }
     return ECC_OK;
 }
+
+int ecc_header_write(uint8_t output[ECC_HEADER_SIZE], ecc_file_mode mode) {
+    if (output == NULL) {
+        return ECC_ERROR_BAD_ARGUMENT;
+    }
+    uint8_t mode_code = 0;
+    switch (mode) {
+    case ECC_FILE_4: mode_code = 0x34; break;
+    case ECC_FILE_64: mode_code = 0x36; break;
+    case ECC_FILE_64RAW: mode_code = 0x52; break;
+    default: return ECC_ERROR_BAD_ARGUMENT;
+    }
+    output[0] = 0x45;
+    output[1] = 0x43;
+    output[2] = 0x43;
+    output[3] = 0x46;
+    output[4] = 0x01;
+    output[5] = mode_code;
+    return ECC_OK;
+}
+
+int ecc_header_read(const uint8_t *input, size_t input_size) {
+    if (input == NULL) {
+        return ECC_ERROR_BAD_ARGUMENT;
+    }
+    if (input_size < ECC_HEADER_SIZE || input[0] != 0x45 ||
+        input[1] != 0x43 || input[2] != 0x43 || input[3] != 0x46) {
+        return ECC_FILE_NONE;
+    }
+    if (input[4] != 0x01) {
+        return ECC_ERROR_BAD_HEADER_VERSION;
+    }
+    switch (input[5]) {
+    case 0x34: return ECC_FILE_4;
+    case 0x36: return ECC_FILE_64;
+    case 0x52: return ECC_FILE_64RAW;
+    default: return ECC_ERROR_BAD_HEADER_MODE;
+    }
+}
