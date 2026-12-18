@@ -182,8 +182,10 @@ assert.ok(html.includes('rel="manifest"'));
 assert.ok(html.includes('icon-192.png'));
 assert.ok(html.includes('Content-Security-Policy'));
 assert.ok(html.includes("'wasm-unsafe-eval'"), 'CSP allows WebAssembly');
-assert.ok(existsSync(join(site, 'wasm', 'ecc.mjs')), 'missing wasm glue');
-assert.ok(existsSync(join(site, 'wasm', 'ecc.wasm')), 'missing wasm binary');
+assert.ok(existsSync(join(site, 'wasm', 'loader.js')), 'missing wasm loader');
+for (let i = 0; i < 7; i++) {
+  assert.ok(existsSync(join(site, 'wasm', 'chunks', `chunk-${i}.js`)), `missing wasm chunk ${i}`);
+}
 assert.ok(!/<script(?![^>]*\bsrc=)/i.test(html), 'inline script in index.html');
 assert.ok(html.includes('id="compareBtn"'));
 assert.ok(html.includes('id="compareBody"'));
@@ -292,11 +294,13 @@ assert.ok(listeners.install && listeners.activate && listeners.fetch);
 let wait;
 listeners.install({ waitUntil(p) { wait = p; } });
 await wait;
-const installed = cacheStore.get('ecc-v4');
+const installed = cacheStore.get('ecc-v5');
 assert.ok(installed, 'cache created on install');
-for (const asset of ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
-  '/codec-jobs.js', '/codec-worker.js', '/wasm-codec.js', '/wasm/ecc.mjs',
-  '/wasm/ecc.wasm', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']) {
+const SW_ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
+  '/codec-jobs.js', '/codec-worker.js', '/wasm-codec.js', '/wasm/loader.js',
+  ...Array.from({ length: 7 }, (_, i) => `/wasm/chunks/chunk-${i}.js`),
+  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+for (const asset of SW_ASSETS) {
   assert.ok(installed.has(asset), `asset not cached: ${asset}`);
 }
 
@@ -305,7 +309,7 @@ cacheStore.set('ecc-v1', new Map());
 listeners.activate({ waitUntil(p) { wait = p; } });
 await wait;
 assert.ok(!cacheStore.has('ecc-v1'), 'old cache removed');
-assert.ok(cacheStore.has('ecc-v4'));
+assert.ok(cacheStore.has('ecc-v5'));
 
 // The page can ask a waiting worker to take over.
 assert.ok(listeners.message, 'message listener registered');
