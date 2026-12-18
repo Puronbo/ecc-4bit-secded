@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add shared ECCF header helpers to the C core (`ecc_header_write`,
+  `ecc_header_read`). The C CLI adds the header with `--header` and reads it
+  automatically on decode, check, and repair. The C++, Python, and Go bindings
+  now provide full encode/decode, stats, repair, and header helpers built on
+  the C core.
 - Add an optional 6-byte file header (magic `ECCF`, version 1, mode byte) to
   the JavaScript CLI, web demo, and browser extension. Encode adds the header
   by default, decoders use the header mode and keep it on repair, and `--raw`

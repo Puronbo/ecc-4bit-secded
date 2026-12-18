@@ -34,11 +34,11 @@ enum {
 static void usage(const char *program) {
     fprintf(stderr,
             "usage:\n"
-            "  %s encode <input> <output>\n"
+            "  %s encode [--header] <input> <output>\n"
             "  %s decode <input> <output>\n"
-            "  %s encode64 <input> <output>\n"
+            "  %s encode64 [--header] <input> <output>\n"
             "  %s decode64 <input> <output>\n"
-            "  %s encode64raw <input> <output>\n"
+            "  %s encode64raw [--header] <input> <output>\n"
             "  %s decode64raw <input> <output>\n"
             "  %s repair <input> <output>\n"
             "  %s repair64 <input> <output>\n"
@@ -54,7 +54,10 @@ static void usage(const char *program) {
             "files and write a valid encoded copy.\n"
             "encode64raw, decode64raw, repair64raw, and check64raw use 64-bit\n"
             "codewords with no length word. decode64raw keeps the zero padding\n"
-            "of the last block.\n",
+            "of the last block.\n"
+            "--header adds the 6-byte ECCF mode header when encoding. Decode,\n"
+            "check, and repair read a header automatically, use its mode, and\n"
+            "repair keeps the header. Output is raw without --header.\n",
             program, program, program, program, program, program, program,
             program, program, program, program, program, program, program);
 }
@@ -255,7 +258,25 @@ static void print_summary(const char *label, const ecc_decode_stats *stats,
     fprintf(stderr, "\n");
 }
 
-static int encode_stream(FILE *input, FILE *output) {
+typedef struct {
+    FILE *file;
+    uint8_t prefix[ECC_HEADER_SIZE];
+    size_t prefix_len;
+    size_t prefix_pos;
+} cli_input;
+
+static size_t input_read(cli_input *input, uint8_t *buffer, size_t capacity) {
+    size_t total = 0;
+    while (input->prefix_pos < input->prefix_len && total < capacity) {
+        buffer[total++] = input->prefix[input->prefix_pos++];
+    }
+    if (total < capacity) {
+        total += fread(buffer + total, 1, capacity - total, input->file);
+    }
+    return total;
+}
+
+static int encode_stream(cli_input *input, FILE *output) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE);
     uint8_t *out_buffer = malloc(CHUNK_SIZE * 2u);
     if (in_buffer == NULL || out_buffer == NULL) {
@@ -266,7 +287,7 @@ static int encode_stream(FILE *input, FILE *output) {
 
     int status = STREAM_OK;
     for (;;) {
-        size_t got = fread(in_buffer, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer, CHUNK_SIZE);
         if (got > 0) {
             if (ecc_encode_buffer(in_buffer, got, out_buffer) != 0 ||
                 fwrite(out_buffer, 1, got * 2u, output) != got * 2u) {
@@ -275,7 +296,7 @@ static int encode_stream(FILE *input, FILE *output) {
             }
         }
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -287,7 +308,7 @@ static int encode_stream(FILE *input, FILE *output) {
     return status;
 }
 
-static int decode_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
+static int decode_stream(cli_input *input, FILE *output, ecc_decode_stats *stats,
                          size_t *bad_index, cli_report *report) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE);
     uint8_t *out_buffer = malloc(CHUNK_SIZE / 2u);
@@ -309,7 +330,7 @@ static int decode_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     int status = STREAM_OK;
 
     for (;;) {
-        size_t got = fread(in_buffer, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer, CHUNK_SIZE);
         if (got > 0) {
             size_t offset = 0;
 
@@ -367,7 +388,7 @@ static int decode_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
         }
 
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -384,7 +405,7 @@ static int decode_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     return status;
 }
 
-static int encode64_stream(FILE *input, FILE *output, int raw) {
+static int encode64_stream(cli_input *input, FILE *output, int raw) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE);
     size_t max_blocks = CHUNK_SIZE / 8u;
     uint8_t *out_buffer = malloc(max_blocks * 9u);
@@ -400,7 +421,7 @@ static int encode64_stream(FILE *input, FILE *output, int raw) {
     int status = STREAM_OK;
 
     for (;;) {
-        size_t got = fread(in_buffer, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer, CHUNK_SIZE);
         if (got > 0) {
             if (total_size > UINT64_MAX - (uint64_t)got) {
                 status = STREAM_IO;
@@ -449,7 +470,7 @@ static int encode64_stream(FILE *input, FILE *output, int raw) {
         }
 
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -481,7 +502,7 @@ static int encode64_stream(FILE *input, FILE *output, int raw) {
     return status;
 }
 
-static int decode64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
+static int decode64_stream(cli_input *input, FILE *output, ecc_decode_stats *stats,
                            size_t *bad_index, cli_report *report,
                            size_t *payload_blocks_out) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE + 8u);
@@ -506,7 +527,7 @@ static int decode64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     int status = STREAM_OK;
 
     for (;;) {
-        size_t got = fread(in_buffer + carry_len, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer + carry_len, CHUNK_SIZE);
         size_t total = carry_len + got;
         size_t offset = 0;
 
@@ -558,7 +579,7 @@ static int decode64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
         carry_len = remaining;
 
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -616,7 +637,7 @@ static int decode64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     return STREAM_OK;
 }
 
-static int decode64raw_stream(FILE *input, FILE *output,
+static int decode64raw_stream(cli_input *input, FILE *output,
                               ecc_decode_stats *stats, size_t *bad_index,
                               cli_report *report) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE + 8u);
@@ -635,7 +656,7 @@ static int decode64raw_stream(FILE *input, FILE *output,
     int status = STREAM_OK;
 
     for (;;) {
-        size_t got = fread(in_buffer + carry_len, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer + carry_len, CHUNK_SIZE);
         size_t total = carry_len + got;
         size_t offset = 0;
 
@@ -676,7 +697,7 @@ static int decode64raw_stream(FILE *input, FILE *output,
         carry_len = remaining;
 
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -694,7 +715,7 @@ static int decode64raw_stream(FILE *input, FILE *output,
     return STREAM_OK;
 }
 
-static int scrub64raw_stream(FILE *input, FILE *output,
+static int scrub64raw_stream(cli_input *input, FILE *output,
                              ecc_decode_stats *stats, size_t *bad_index,
                              cli_report *report) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE + 8u);
@@ -713,7 +734,7 @@ static int scrub64raw_stream(FILE *input, FILE *output,
     int status = STREAM_OK;
 
     for (;;) {
-        size_t got = fread(in_buffer + carry_len, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer + carry_len, CHUNK_SIZE);
         size_t total = carry_len + got;
         size_t offset = 0;
 
@@ -753,7 +774,7 @@ static int scrub64raw_stream(FILE *input, FILE *output,
         carry_len = remaining;
 
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -771,7 +792,7 @@ static int scrub64raw_stream(FILE *input, FILE *output,
     return STREAM_OK;
 }
 
-static int scrub_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
+static int scrub_stream(cli_input *input, FILE *output, ecc_decode_stats *stats,
                         size_t *bad_index, cli_report *report) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE);
     uint8_t *mid_buffer = malloc(CHUNK_SIZE / 2u);
@@ -796,7 +817,7 @@ static int scrub_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     int status = STREAM_OK;
 
     for (;;) {
-        size_t got = fread(in_buffer, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer, CHUNK_SIZE);
         if (got > 0) {
             size_t offset = 0;
 
@@ -855,7 +876,7 @@ static int scrub_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
         }
 
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -873,7 +894,7 @@ static int scrub_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     return status;
 }
 
-static int scrub64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
+static int scrub64_stream(cli_input *input, FILE *output, ecc_decode_stats *stats,
                           size_t *bad_index, cli_report *report,
                           size_t *payload_blocks_out) {
     uint8_t *in_buffer = malloc(CHUNK_SIZE + 8u);
@@ -895,7 +916,7 @@ static int scrub64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
     int status = STREAM_OK;
 
     for (;;) {
-        size_t got = fread(in_buffer + carry_len, 1, CHUNK_SIZE, input);
+        size_t got = input_read(input, in_buffer + carry_len, CHUNK_SIZE);
         size_t total = carry_len + got;
         size_t offset = 0;
 
@@ -943,7 +964,7 @@ static int scrub64_stream(FILE *input, FILE *output, ecc_decode_stats *stats,
         carry_len = remaining;
 
         if (got < CHUNK_SIZE) {
-            if (ferror(input)) {
+            if (ferror(input->file)) {
                 status = STREAM_IO;
             }
             break;
@@ -1010,42 +1031,95 @@ static char *temp_path_for(const char *path) {
     return temp;
 }
 
-static int run_codec(int mode, const char *input_path,
-                     const char *output_path) {
-    const char *label = "decode";
-    if (mode == CODEC_ENCODE) {
-        label = "encode";
-    } else if (mode == CODEC_DECODE) {
-        label = "decode";
-    } else if (mode == CODEC_ENCODE64) {
-        label = "encode64";
-    } else if (mode == CODEC_DECODE64) {
-        label = "decode64";
-    } else if (mode == CODEC_CHECK) {
-        label = "check";
-    } else if (mode == CODEC_CHECK64) {
-        label = "check64";
-    } else if (mode == CODEC_ENCODE64RAW) {
-        label = "encode64raw";
-    } else if (mode == CODEC_DECODE64RAW) {
-        label = "decode64raw";
-    } else if (mode == CODEC_CHECK64RAW) {
-        label = "check64raw";
-    } else if (mode == CODEC_REPAIR) {
-        label = "repair";
-    } else if (mode == CODEC_REPAIR64) {
-        label = "repair64";
-    } else if (mode == CODEC_REPAIR64RAW) {
-        label = "repair64raw";
+static const char *codec_label(int mode) {
+    switch (mode) {
+    case CODEC_ENCODE: return "encode";
+    case CODEC_DECODE: return "decode";
+    case CODEC_ENCODE64: return "encode64";
+    case CODEC_DECODE64: return "decode64";
+    case CODEC_CHECK: return "check";
+    case CODEC_CHECK64: return "check64";
+    case CODEC_ENCODE64RAW: return "encode64raw";
+    case CODEC_DECODE64RAW: return "decode64raw";
+    case CODEC_CHECK64RAW: return "check64raw";
+    case CODEC_REPAIR: return "repair";
+    case CODEC_REPAIR64: return "repair64";
+    case CODEC_REPAIR64RAW: return "repair64raw";
+    default: return "decode";
     }
+}
 
-    int verify_only = (mode == CODEC_CHECK || mode == CODEC_CHECK64 ||
-                       mode == CODEC_CHECK64RAW);
+static int codec_action(int mode) {
+    if (mode == CODEC_CHECK || mode == CODEC_CHECK64 ||
+        mode == CODEC_CHECK64RAW) {
+        return 1;
+    }
+    if (mode == CODEC_REPAIR || mode == CODEC_REPAIR64 ||
+        mode == CODEC_REPAIR64RAW) {
+        return 2;
+    }
+    return 0;
+}
+
+static int codec_for_action(int action, int header_mode) {
+    if (action == 1) {
+        if (header_mode == ECC_FILE_4) return CODEC_CHECK;
+        if (header_mode == ECC_FILE_64) return CODEC_CHECK64;
+        return CODEC_CHECK64RAW;
+    }
+    if (action == 2) {
+        if (header_mode == ECC_FILE_4) return CODEC_REPAIR;
+        if (header_mode == ECC_FILE_64) return CODEC_REPAIR64;
+        return CODEC_REPAIR64RAW;
+    }
+    if (header_mode == ECC_FILE_4) return CODEC_DECODE;
+    if (header_mode == ECC_FILE_64) return CODEC_DECODE64;
+    return CODEC_DECODE64RAW;
+}
+
+static int run_codec(int mode, const char *input_path,
+                     const char *output_path, int with_header) {
     FILE *input = open_input(input_path);
     if (input == NULL) {
         perror(input_path);
         return 1;
     }
+
+    cli_input in;
+    in.file = input;
+    in.prefix_len = 0;
+    in.prefix_pos = 0;
+    uint8_t header_bytes[ECC_HEADER_SIZE];
+    int header_mode = ECC_FILE_NONE;
+    int encode_mode = (mode == CODEC_ENCODE || mode == CODEC_ENCODE64 ||
+                       mode == CODEC_ENCODE64RAW);
+    if (!encode_mode) {
+        size_t got = fread(header_bytes, 1, ECC_HEADER_SIZE, input);
+        if (got == ECC_HEADER_SIZE) {
+            header_mode = ecc_header_read(header_bytes, got);
+            if (header_mode == ECC_ERROR_BAD_HEADER_VERSION ||
+                header_mode == ECC_ERROR_BAD_HEADER_MODE) {
+                fprintf(stderr, "%s: %s\n", codec_label(mode),
+                        header_mode == ECC_ERROR_BAD_HEADER_VERSION
+                            ? "bad header version"
+                            : "bad header mode");
+                if (input != stdin) {
+                    fclose(input);
+                }
+                return 1;
+            }
+        }
+        if (header_mode > 0) {
+            mode = codec_for_action(codec_action(mode), header_mode);
+        } else {
+            memcpy(in.prefix, header_bytes, got);
+            in.prefix_len = got;
+        }
+    }
+
+    const char *label = codec_label(mode);
+    int verify_only = (mode == CODEC_CHECK || mode == CODEC_CHECK64 ||
+                       mode == CODEC_CHECK64RAW);
 
     char *temp_path = NULL;
     FILE *output = NULL;
@@ -1079,13 +1153,35 @@ static int run_codec(int mode, const char *input_path,
     ecc_decode_stats stats;
     cli_report report;
 
-    if (mode == CODEC_ENCODE) {
-        status = encode_stream(input, output);
+    if (output != NULL) {
+        uint8_t out_header[ECC_HEADER_SIZE];
+        int write_header = 0;
+        if (with_header && encode_mode) {
+            ecc_file_mode file_mode = ECC_FILE_4;
+            if (mode == CODEC_ENCODE64) file_mode = ECC_FILE_64;
+            if (mode == CODEC_ENCODE64RAW) file_mode = ECC_FILE_64RAW;
+            if (ecc_header_write(out_header, file_mode) == ECC_OK) {
+                write_header = 1;
+            }
+        } else if (header_mode > 0 && codec_action(mode) == 2) {
+            memcpy(out_header, header_bytes, ECC_HEADER_SIZE);
+            write_header = 1;
+        }
+        if (write_header && write_all(output, out_header, ECC_HEADER_SIZE) != 0) {
+            fprintf(stderr, "%s: read or write failed\n", label);
+            status = STREAM_IO;
+        }
+    }
+
+    if (status != STREAM_OK) {
+        /* The header write failed; skip the codec work. */
+    } else if (mode == CODEC_ENCODE) {
+        status = encode_stream(&in, output);
         if (status != STREAM_OK) {
             fprintf(stderr, "%s: read or write failed\n", label);
         }
     } else if (mode == CODEC_DECODE || mode == CODEC_CHECK) {
-        status = decode_stream(input, output, &stats, &bad_index, &report);
+        status = decode_stream(&in, output, &stats, &bad_index, &report);
         if (status == STREAM_UNCORRECTABLE) {
             fprintf(stderr, "%s: uncorrectable error at output byte %zu\n",
                     label, bad_index);
@@ -1098,17 +1194,17 @@ static int run_codec(int mode, const char *input_path,
             print_summary(label, &stats, &report, 0, 0);
         }
     } else if (mode == CODEC_ENCODE64) {
-        status = encode64_stream(input, output, 0);
+        status = encode64_stream(&in, output, 0);
         if (status != STREAM_OK) {
             fprintf(stderr, "%s: read or write failed\n", label);
         }
     } else if (mode == CODEC_ENCODE64RAW) {
-        status = encode64_stream(input, output, 1);
+        status = encode64_stream(&in, output, 1);
         if (status != STREAM_OK) {
             fprintf(stderr, "%s: read or write failed\n", label);
         }
     } else if (mode == CODEC_REPAIR) {
-        status = scrub_stream(input, output, &stats, &bad_index, &report);
+        status = scrub_stream(&in, output, &stats, &bad_index, &report);
         if (status == STREAM_UNCORRECTABLE) {
             fprintf(stderr, "%s: uncorrectable error at encoded byte %zu\n",
                     label, bad_index);
@@ -1120,7 +1216,7 @@ static int run_codec(int mode, const char *input_path,
             print_summary(label, &stats, &report, 0, 0);
         }
     } else if (mode == CODEC_REPAIR64) {
-        status = scrub64_stream(input, output, &stats, &bad_index, &report,
+        status = scrub64_stream(&in, output, &stats, &bad_index, &report,
                                 &payload_blocks);
         if (status == STREAM_UNCORRECTABLE) {
             fprintf(stderr, "%s: uncorrectable error at encoded byte %zu\n",
@@ -1136,7 +1232,7 @@ static int run_codec(int mode, const char *input_path,
             print_summary(label, &stats, &report, 1, payload_blocks);
         }
     } else if (mode == CODEC_REPAIR64RAW) {
-        status = scrub64raw_stream(input, output, &stats, &bad_index,
+        status = scrub64raw_stream(&in, output, &stats, &bad_index,
                                    &report);
         if (status == STREAM_UNCORRECTABLE) {
             fprintf(stderr, "%s: uncorrectable error at encoded byte %zu\n",
@@ -1150,7 +1246,7 @@ static int run_codec(int mode, const char *input_path,
                           stats.bytes / ECC64_CODE_BYTES);
         }
     } else if (mode == CODEC_DECODE64RAW || mode == CODEC_CHECK64RAW) {
-        status = decode64raw_stream(input, output, &stats, &bad_index,
+        status = decode64raw_stream(&in, output, &stats, &bad_index,
                                     &report);
         if (status == STREAM_UNCORRECTABLE) {
             fprintf(stderr, "%s: uncorrectable error at output byte %zu\n",
@@ -1164,7 +1260,7 @@ static int run_codec(int mode, const char *input_path,
             print_summary(label, &stats, &report, 1, stats.bytes / 8u);
         }
     } else {
-        status = decode64_stream(input, output, &stats, &bad_index, &report,
+        status = decode64_stream(&in, output, &stats, &bad_index, &report,
                                  &payload_blocks);
         if (status == STREAM_UNCORRECTABLE) {
             fprintf(stderr, "%s: uncorrectable error at output byte %zu\n",
@@ -1298,14 +1394,21 @@ int main(int argc, char **argv) {
         mode = CODEC_REPAIR64RAW;
     }
     if (mode >= 0) {
+        int argi = 2;
+        int with_header = 0;
+        if (argi < argc && strcmp(argv[argi], "--header") == 0) {
+            with_header = 1;
+            argi++;
+        }
         int verify_only = (mode == CODEC_CHECK || mode == CODEC_CHECK64 ||
                            mode == CODEC_CHECK64RAW);
         int wants_output = !verify_only;
-        if (argc != (wants_output ? 4 : 3)) {
+        if (argc - argi != (wants_output ? 2 : 1)) {
             usage(argv[0]);
             return 2;
         }
-        return run_codec(mode, argv[2], wants_output ? argv[3] : NULL);
+        return run_codec(mode, argv[argi], wants_output ? argv[argi + 1] : NULL,
+                         with_header);
     }
 
     usage(argv[0]);

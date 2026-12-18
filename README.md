@@ -34,7 +34,10 @@ file-header helpers, and an `ecc-secded` command-line tool. See
 [bindings/js/README.md](bindings/js/README.md). The JavaScript CLI, web demo,
 and browser extension write a 6-byte header with the mode when they encode,
 and decoders use the header mode automatically. `--raw` keeps the legacy raw
-format. See [SPEC.md](SPEC.md) for the header layout.
+format. The C CLI writes a header with `--header` and reads it automatically.
+The C, C++, Python, and Go bindings also provide header helpers, decode stats,
+and repair helpers built on the C core. See [SPEC.md](SPEC.md) for the header
+layout.
 
 The shared test vectors in [tests/vectors.json](tests/vectors.json) are used by
 the C, Python, JavaScript, and Go tests. Run them with:
