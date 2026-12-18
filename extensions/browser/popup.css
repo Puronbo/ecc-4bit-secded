@@ -1,12 +1,14 @@
 body { width: 360px; margin: 0; padding: 12px; font-family: system-ui, sans-serif; background: #111318; color: #e6e8ec; }
 h1 { font-size: 16px; margin: 0 0 8px; }
 label { display: block; font-size: 12px; color: #9aa3b2; margin: 8px 0 2px; }
+label.check { display: flex; align-items: center; gap: 6px; color: #e6e8ec; }
+label.check input { width: auto; margin: 0; }
 select, textarea, input[type=file] { width: 100%; box-sizing: border-box; background: #0b0d12; color: #e6e8ec; border: 1px solid #2a2f3a; border-radius: 6px; padding: 6px; font-family: ui-monospace, monospace; font-size: 12px; }
 textarea { resize: vertical; }
-.row { display: flex; gap: 6px; margin: 8px 0; }
-button { flex: 1; background: #4f8cff; color: #fff; border: 0; padding: 6px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+button { flex: 1 1 auto; min-height: 32px; background: #4f8cff; color: #fff; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-weight: 600; }
 button:hover { filter: brightness(1.1); }
-button:focus, select:focus, textarea:focus, input:focus, a:focus { outline: 2px solid #4f8cff; outline-offset: 2px; }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid #4f8cff; outline-offset: 2px; }
 #status { font-family: ui-monospace, monospace; font-size: 11px; min-height: 14px; }
 #status.ok { color: #6bff9a; }
 #status.err { color: #ff6b6b; }
