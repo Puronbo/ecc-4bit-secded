@@ -304,3 +304,39 @@ export function decodeStream() {
         }
     });
 }
+
+// Optional file header: 6 bytes with the magic "ECCF", version 1, and one
+// mode byte ('4', '6' for 64-bit, or 'R' for 64-bit raw).
+export const HEADER_SIZE = 6;
+const HEADER_MAGIC = [0x45, 0x43, 0x43, 0x46];
+const HEADER_VERSION = 1;
+const MODE_CODES = { '4': 0x34, '64': 0x36, '64raw': 0x52 };
+const CODE_MODES = { 0x34: '4', 0x36: '64', 0x52: '64raw' };
+
+export function headerFor(mode) {
+    if (!Object.prototype.hasOwnProperty.call(MODE_CODES, mode)) {
+        throw new Error('unknown mode');
+    }
+    return new Uint8Array([...HEADER_MAGIC, HEADER_VERSION, MODE_CODES[mode]]);
+}
+
+export function addHeader(mode, input) {
+    const header = headerFor(mode);
+    const out = new Uint8Array(HEADER_SIZE + input.length);
+    out.set(header, 0);
+    out.set(input, HEADER_SIZE);
+    return out;
+}
+
+export function readHeader(input) {
+    if (!(input instanceof Uint8Array)) input = new Uint8Array(input);
+    if (input.length < HEADER_SIZE
+        || input[0] !== HEADER_MAGIC[0] || input[1] !== HEADER_MAGIC[1]
+        || input[2] !== HEADER_MAGIC[2] || input[3] !== HEADER_MAGIC[3]) {
+        return null;
+    }
+    if (input[4] !== HEADER_VERSION) throw new Error('bad header version');
+    const mode = CODE_MODES[input[5]];
+    if (!mode) throw new Error('bad header mode');
+    return { mode, version: input[4], data: input.subarray(HEADER_SIZE) };
+}
