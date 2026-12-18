@@ -41,6 +41,13 @@ positions, and has keyboard shortcuts (`Alt+Shift+E` for the popup and
 `Alt+Shift+D` for the demo). Its manifest uses a strict extension CSP and
 minimal permissions.
 
+## WebAssembly
+
+The WebAssembly build is in [bindings/wasm](bindings/wasm). It includes a
+build script, an ES module wrapper with `encode` and `decode` for all three
+modes, and a Node test. Build with `sh tools/build_wasm.sh` when Emscripten is
+installed, then run `node bindings/wasm/test_wasm.mjs`.
+
 ## Release automation
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`. The workflow builds
