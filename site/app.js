@@ -1,7 +1,7 @@
 import { ECC4_ENCODE, decode4, decode64RawWithStats } from './ecc.js';
 import {
   correctionSummary, decodeMode, detectMode, encodeMode, formatCorrections,
-  initWasm, modeLabel, runJob, wasmReady,
+  initWasm, modeLabel, readHeader, runJob, wasmReady,
 } from './codec-jobs.js';
 
 const codecReady = initWasm();
@@ -26,6 +26,7 @@ function fromHex(s) {
 }
 
 function mode() { return $('mode').value; }
+function useHeader() { return $('useHeader').checked; }
 
 function setStatus(id, msg, ok = true) {
   const el = $(id);
@@ -68,21 +69,21 @@ function workerCall(message, transfer) {
   });
 }
 
-function runInWorker(m, action, bytes) {
-  return workerCall({ mode: m, action, bytes }, [bytes.buffer]);
+function runInWorker(m, action, bytes, header) {
+  return workerCall({ mode: m, action, bytes, header }, [bytes.buffer]);
 }
 
-async function run(m, action, bytes) {
+async function run(m, action, bytes, header = false) {
   await codecReady;
   if (bytes.length >= WORKER_THRESHOLD && typeof Worker !== 'undefined') {
-    return runInWorker(m, action, bytes);
+    return runInWorker(m, action, bytes, header);
   }
-  return runJob({ mode: m, action, bytes });
+  return runJob({ mode: m, action, bytes, header });
 }
 
-async function runStreamFile(m, action, file, onProgress, isCancelled) {
+async function runStreamFile(m, action, file, onProgress, isCancelled, header = false) {
   const streamId = nextStreamId++;
-  await workerCall({ type: 'start', streamId, mode: m, action });
+  await workerCall({ type: 'start', streamId, mode: m, action, header });
   const parts = [];
   const corrections = [];
   let offset = 0;
@@ -105,6 +106,11 @@ async function runStreamFile(m, action, file, onProgress, isCancelled) {
     try { await workerCall({ type: 'abort', streamId }); } catch (e) { /* ignore */ }
     throw err;
   }
+}
+
+async function detectFileHeader(file) {
+  const head = new Uint8Array(await file.slice(0, 6).arrayBuffer());
+  return readHeader(head);
 }
 
 async function detectFileMode(file) {
@@ -138,7 +144,7 @@ $('encText').addEventListener('click', async () => {
   try {
     const m = mode();
     const input = toBytes($('textIn').value);
-    const result = await run(m, 'encode', input);
+    const result = await run(m, 'encode', input, useHeader());
     $('textOut').value = toHex(result.data);
     setStatus('textStatus', `Encoded ${input.length} -> ${result.data.length} bytes (${modeLabel(m)}).`);
   } catch (e) { setStatus('textStatus', e.message, false); }
@@ -149,7 +155,11 @@ $('decText').addEventListener('click', async () => {
     let m = mode();
     const input = fromHex($('textOut').value || $('textIn').value);
     let detected = '';
-    if (autoDetect()) {
+    const header = readHeader(input);
+    if (header !== null) {
+      m = header.mode;
+      detected = `Detected ${modeLabel(m)} header. `;
+    } else if (autoDetect()) {
       const guess = detectMode(input);
       m = guess.mode;
       detected = `Detected ${modeLabel(m)}${guess.candidates.length > 1 ? ` (also valid: ${guess.candidates.slice(1).map(modeLabel).join(', ')})` : ''}. `;
@@ -227,9 +237,15 @@ async function processFile(action) {
   try {
     let m = mode();
     let detected = '';
-    if (action === 'decode' && autoDetect()) {
-      m = await detectFileMode(f);
-      detected = `Detected ${modeLabel(m)}. `;
+    if (action === 'decode') {
+      const header = await detectFileHeader(f);
+      if (header !== null) {
+        m = header.mode;
+        detected = `Detected ${modeLabel(m)} header. `;
+      } else if (autoDetect()) {
+        m = await detectFileMode(f);
+        detected = `Detected ${modeLabel(m)}. `;
+      }
     }
     const progress = (ratio) => {
       $('fileProgress').value = Math.round(ratio * 100);
@@ -237,10 +253,11 @@ async function processFile(action) {
     };
     let result;
     if (f.size >= WORKER_THRESHOLD && typeof Worker !== 'undefined') {
-      result = await runStreamFile(m, action, f, progress, () => job.cancelled);
+      result = await runStreamFile(m, action, f, progress, () => job.cancelled,
+        action === 'encode' && useHeader());
     } else {
       const buf = new Uint8Array(await f.arrayBuffer());
-      result = await run(m, action, buf);
+      result = await run(m, action, buf, action === 'encode' && useHeader());
     }
     const parts = result.parts || (result.data && result.data.length ? [result.data] : []);
     const name = action === 'encode' ? `${f.name}.ecc` : (f.name.replace(/\.ecc$/, '') || 'decoded.bin');
