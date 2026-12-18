@@ -56,6 +56,14 @@ test('file encode downloads an .ecc file', async ({ page }) => {
   await expect(page.locator('#fileStatus')).toContainText('Encoded 5 -> 10 bytes (4-bit)');
 });
 
+test('WebAssembly fast path runs the benchmark', async ({ page }) => {
+  await page.goto(BASE);
+  await page.click('#benchBtn');
+  await expect(page.locator('#benchStatus')).toContainText('Pure JS:', { timeout: 30000 });
+  await expect(page.locator('#benchStatus')).toContainText('WebAssembly: encode', { timeout: 30000 });
+  await expect(page.locator('#benchStatus')).toContainText('ok=true', { timeout: 30000 });
+});
+
 test('PWA manifest and service worker are available', async ({ page }) => {
   await page.goto(BASE);
   const manifest = await page.evaluate(async () => {

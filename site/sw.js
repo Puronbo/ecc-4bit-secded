@@ -1,4 +1,4 @@
-const CACHE = 'ecc-v3';
+const CACHE = 'ecc-v4';
 const ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,9 @@ const ASSETS = [
   '/ecc.js',
   '/codec-jobs.js',
   '/codec-worker.js',
+  '/wasm-codec.js',
+  '/wasm/ecc.mjs',
+  '/wasm/ecc.wasm',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
