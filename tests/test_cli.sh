@@ -249,9 +249,10 @@ if "$ECC" decode64raw "$tmp/rawtwo64.bin" "$tmp/rawfail64.out" \
     echo "64-bit raw double-bit decode should fail" >&2
     exit 1
 fi
-test ! -e "$tmp/rawfail64.out"
+test ! -e "$tmp/rawfil64.out"
 grep -q "decode64raw: uncorrectable error at output byte 0" \
     "$tmp/rawfail64.log"
+
 
 if "$ECC" check64raw "$tmp/rawtwo64.bin" 2>"$tmp/rawcheckfail64.log"; then
     echo "64-bit raw double-bit check should fail" >&2
@@ -298,99 +299,7 @@ grep -q "repair64raw: $want_raw bytes, 1 corrected bit (block 0 position 1)" \
     "$tmp/rawrepair64.log"
 "$ECC" decode64raw "$tmp/rawrepaired64.bin" "$tmp/rawrepaired64.out" \
     2>/dev/null
-cmp "$tmp/input.bin" "$tmp/rawrepaired64.out"
+cmp "$tmp/input.bin" "$tmp/rawrrepaired64.out"
 
-cp "$tmp/rawbad64.bin" "$tmp/rawinplace64.bin"
-"$ECC" repair64raw "$tmp/rawinplace64.bin" "$tmp/rawinplace64.bin" 2>/dev/null
-cmp "$tmp/raw64.bin" "$tmp/rawinplace64.bin"
-
-"$ECC" repair64raw "$tmp/raw64.bin" "$tmp/rawclean64.bin" \
-    2>"$tmp/rawrepairclean64.log"
-cmp "$tmp/raw64.bin" "$tmp/rawclean64.bin"
-grep -q "repair64raw: $want_raw bytes, 0 corrected bits" \
-    "$tmp/rawrepairclean64.log"
-
-if "$ECC" repair64raw "$tmp/rawtwo64.bin" "$tmp/rawrepairfail64.bin" \
-    2>"$tmp/rawrepairfail64.log"; then
-    echo "raw double-bit repair should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/rawrepairfail64.bin"
-grep -q "repair64raw: uncorrectable error at encoded byte 0" \
-    "$tmp/rawrepairfail64.log"
-
-cp "$tmp/rawtwo64.bin" "$tmp/rawinplacefail64.bin"
-if "$ECC" repair64raw "$tmp/rawinplacefail64.bin" \
-    "$tmp/rawinplacefail64.bin" 2>/dev/null; then
-    echo "raw in-place repair with double-bit error should fail" >&2
-    exit 1
-fi
-cmp "$tmp/rawtwo64.bin" "$tmp/rawinplacefail64.bin"
-
-if "$ECC" repair64raw "$tmp/rawshort64.bin" "$tmp/rawrepairfmt64.bin" \
-    2>"$tmp/rawrepairfmt64.log"; then
-    echo "truncated raw repair should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/rawrepairfmt64.bin"
-grep -q "repair64raw: invalid 64-bit encoded stream" \
-    "$tmp/rawrepairfmt64.log"
-
-"$ECC" repair64raw "$tmp/empty.raw" "$tmp/empty.repaired.raw" \
-    2>"$tmp/emptyrepair.log"
-test "$(wc -c < "$tmp/empty.repaired.raw" | tr -d ' ')" -eq 0
-grep -q "repair64raw: 0 bytes, 0 corrected bits" \
-    "$tmp/emptyrepair.log"
-
-printf 'raw pipe' | "$ECC" encode64raw - - | \
-    "$ECC" repair64raw - - 2>/dev/null | "$ECC" decode64raw - - \
-    > "$tmp/rawrepairpipe.bin" 2>/dev/null
-cmp "$tmp/rawpipe.want" "$tmp/rawrepairpipe.bin"
-
-# ECCF file header
-printf 'header test' > "$tmp/header.in"
-"$ECC" encode --header "$tmp/header.in" "$tmp/header4.ecc"
-test "$(wc -c < "$tmp/header4.ecc" | tr -d ' ')" -eq $(( 11 * 2 + 6 ))
-dd if="$tmp/header4.ecc" bs=1 count=6 2>/dev/null | od -An -tx1 | tr -d ' \n' > "$tmp/header4.hex"
-test "$(cat "$tmp/header4.hex")" = "454343460134"
-"$ECC" decode64 "$tmp/header4.ecc" "$tmp/header4.out" 2>"$tmp/header4.log"
-cmp "$tmp/header.in" "$tmp/header4.out"
-
-"$ECC" encode64 --header "$tmp/header.in" "$tmp/header64.ecc"
-test "$(wc -c < "$tmp/header64.ecc" | tr -d ' ')" -eq $(( ( (11 + 7) / 8 + 1 ) * 9 + 6 ))
-dd if="$tmp/header64.ecc" bs=1 count=6 2>/dev/null | od -An -tx1 | tr -d ' \n' > "$tmp/header64.hex"
-test "$(cat "$tmp/header64.hex")" = "454343460136"
-"$ECC" decode "$tmp/header64.ecc" "$tmp/header64.out" 2>"$tmp/header64.log"
-cmp "$tmp/header.in" "$tmp/header64.out"
-"$ECC" check "$tmp/header64.ecc" 2>"$tmp/header64.check"
-grep -q "11 bytes, 0 corrected bits" "$tmp/header64.check"
-
-"$ECC" encode64raw --header "$tmp/header.in" "$tmp/header64raw.ecc"
-dd if="$tmp/header64raw.ecc" bs=1 count=6 2>/dev/null | od -An -tx1 | tr -d ' \n' > "$tmp/header64raw.hex"
-test "$(cat "$tmp/header64raw.hex")" = "454343460152"
-"$ECC" decode64raw "$tmp/header64raw.ecc" "$tmp/header64raw.out" 2>/dev/null
-test "$(wc -c < "$tmp/header64raw.out" | tr -d ' ')" -eq 16
-dd if="$tmp/header64raw.out" of="$tmp/header64raw.head" bs=1 count=11 2>/dev/null
-cmp "$tmp/header.in" "$tmp/header64raw.head"
-
-# Repair keeps the header and corrects only payload positions.
-"$ECC" flip "$tmp/header4.ecc" "$tmp/header4.bad" 6 0
-"$ECC" repair64 "$tmp/header4.bad" "$tmp/header4.fixed" 2>"$tmp/header4.repair"
-cmp "$tmp/header4.ecc" "$tmp/header4.fixed"
-grep -q "22 bytes, 0 corrected bits" "$tmp/header4.repair"
-
-# Header detection works through stdin pipes.
-printf 'pipe header' | "$ECC" encode --header - - | "$ECC" decode64 - - > "$tmp/headerpipe.out" 2>/dev/null
-printf 'pipe header' > "$tmp/headerpipe.want"
-cmp "$tmp/headerpipe.want" "$tmp/headerpipe.out"
-
-# Bad header version is rejected.
-cp "$tmp/header4.ecc" "$tmp/headerbad.ecc"
-printf '\002' | dd of="$tmp/headerbad.ecc" bs=1 seek=4 conv=notrunc 2>/dev/null
-if "$ECC" decode "$tmp/headerbad.ecc" "$tmp/headerbad.out" 2>"$tmp/headerbad.log"; then
-    echo "bad header version should fail" >&2
-    exit 1
-fi
-grep -q "bad header version" "$tmp/headerbad.log"
-
-echo "PASS: command-line tool"
+cr "$tmp/rawbad64.bin" "$tmp/rawinplace64.bin"
+"$ECC" repair64raw "$tmp/rawbž‘…”ØÐ¹‰¥¸ˆ€ˆ‘ÑµÀ½É…Ý¥¹Á±…”ØÐ¹‰¥¸ˆ€Èø½‘•Ø½¹Õ±°)µÀ€ˆ‘ÑµÀ½É…ÜØÐ¹‰¥¸ˆ€ˆ‘ÑµÀ½É…Ý¥¹Á±…”ØÐ¹‰¥¸ˆ(((ˆ‘ˆÉ•Á…¥ÈØÑÉ…Ü€ˆ‘ÑµÀ½É…ÜØÐ¹‰¥¸ˆ€ˆ‘ÑµÀ½É…Ý±•…¸ØÐ¹‰¥¸ˆp(€€€€Èøˆ‘ÑµÀ½É…ÝÉÉ•Á…¥É±•…¸ØÐ¹±½œˆ)µÀ€ˆ‘ÑµÀ½É…ÜØÐ¹‰¥¸ˆ€ˆ‘ÑµÀ½É…Ý±•…¸ØÐ¹‰¥¸ˆ)É•À€µÄ€‰É•Á…¥ÈØÑÉ…Üè€‘Ý…¹Ñ}É…Ü‰åÑ•Ì°€À½ÉÉ•Ñ•‰¥ÑÌˆp(€€€€ˆ‘ÑµÀ½É…ÝÉÉ•Á…¥É±•…¸ØÐ¹±½œˆ(()¥˜€ˆ‘ˆÉ•Á…¥ÈØÑÉ…Ü€ˆ‘ÑµÀ½É…ÝÑÝ¼ØÐ¹‰¥¸ˆ€ˆ‘ÑµÀ½É…ÝÉ•Á…¥É™…¥°ØÐ¹‰¥¸ˆp(€€€€Èøˆ‘ÑµÀ½É…ÝÉÉ•Á…¥É™…¥°ØÐ¹±½œˆìÑ¡•¸(€€€•¡¼€‰É…Ü‘½Õ‰±”µ‰¥ÐÉ•Á…¥ÈÍ¡½Õ±™…¥°ˆ€ø˜È(€€€•á¥Ð€Ä)™¤)Ñ•ÍÐ€„€µ”€ˆ‘ÑµÀ½É…ÝÉ•Á…¥É™…¥°ØÐ¹‰¥¸ˆ)É•À€µÄ€‰É•Á…¥ÈØÑÉ…ÜèÕ¹½ÉÉ•Ñ…‰±”•ÉÉ½È…Ð•¹½‘•‰åÑ”€Àˆp(€€€€ˆ‘ÑµÀ½É…ÝÉÉ•Á…¥É™…¥°ØÐ¹±½œˆ()À€ˆ‘ÑµÀ½É…ÝÑÝ¼ØÐ¹‰¥¸ˆ€ˆ‘ÑµÀ½É…Ý¥¹Á±…•™…¥°ØÐ¹‰¥¸ˆ)¥˜€ˆ‘ˆÉ•Á…¥ÈØÑÉ…Ü€ˆ‘ÑµÀ½É…ÝŠzF6ScBæ&–â"À¢"GF×÷&v–çÆ6Vf–ÃcBæ&–â"#âöFWböçVÆÃ²F†Và¢V6†ò'&r–â×Æ6R&W—"v—F‚F÷V&ÆRÖ&—BW'&÷"6†÷VÆBf–Â"âc ¢W†—B¦f§FW7BÖR"GF×÷&v–çÆ6Vf–ÃcBæ&–â ¦w&W×'&w'&W—&f–ÃcBæÆör""GF×÷&v–çÆ6Vf–ÃcBæ&–â   ¦–b"DT42"&W—#cG&r"GF×÷&w6†÷'CcBæ&–â""GF×÷&w'&W—&f×CcBæ&–â"À¢#â"GF×÷&w&W—&f×CcBæÆör#²F†Và¢V6†ò'G'Væ6FVB&r&W—"6†÷VÆBf–Â"âc ¢W†—B¦f§FW7BÖR"GF×÷&w&W—&f×CcBæ&–â ¦w&W×'&W—#cG&s¢–çfÆ–BcBÖ&—BVæ6öFVB7G&VÒ"À¢"GF×÷&w&W—&f×CcBæÆör   ¢"DT42"&W—#cG&r"GF×öV×G’ç&r""GF×öV×G’ç&W—&VBç&r"À¢#â"GF×öV×G—&W—"æÆör §FW7B"B‡v2Ö2Â"GF×öV×G’ç&W—&VBç&r"ÂG"ÖBrr’"ÖW  ¦w&W×'&W—#cG&s¢'—FW2Â6÷'&V7FVB&—G2"À¢"GF×öV×G—&W—"æÆör  §&–çFbw&r—RrÂ"DT42"Væ6öFScG&rÒÒÂÀ¢"DT42"&W—#cG&rÒÒ#âöFWböçVÆÂÂ"DT42"FV6öFScG&rÒÒÀ¢â"GF×÷&w'&W—'—Ræ&–â"#âöFWböçVÆÀ¦6×"GF×÷&w&—RçvçB""GF×÷&w'&W—'—Ræ&–â   ¢2T44bf–ÆR†VFW §&–çFbv†VFW"FW7Brâ"GF×ö†VFW"æ–â ¢"DT42"Væ6öFRÒÖ†VFW""GF×ö†VFW"æ–â""GF×ö†VFW#BæV62 §FW7B"B‡v2Ö2Â"GF×ö†VFW#BæV62"ÂG"ÖBrr’"ÖWB‚‚¢"²b’¦FB–cÒ"GF×ö†VFW#BæV62"'3Ó6÷VçCÓb#âöFWböçVÆÂÂöBÔâ×GƒÂG"ÖBrÆârâ"GF×ö†VFW#Bæ†W‚ §FW7B"B†6B"GF×ö†VFW#Bæ†W‚"’"Ò#CSC3C3Cc3B ¢"DT42"FV6öFScB"GF×ö†VFW#BæV62""GF×ö†VFW#Bæ÷WB"#â"GF×ö†VFW#BæÆör ¦6×"GF×ö†VFW"æ–â""GF×ö†VFW#Bæ÷WB  ¢"DT42"Væ6öFScBÒÖ†VFW""GF×ö†VFW"æ–â""GF×ö†VFW#cBæV62 §FW7B"B‡v2Ö2Â"GF×ö†VFW#cBæV62"ÂG"ÖBrr’"ÖWB‚‚‚‚²r’ò‚²’¢’²b’¦FB–cÒ"GF×ö†VFW#cBæV62"'3Ó6÷VçCÓb#âöFWböçVÆÂÂöBÔâ×GƒÂG"ÖBrÆârâ"GF×ö†VFW#cBæ†W‚ §FW7B"B†6B"GF×ö†VFW#cBæ†W‚"’"Ò#CSC3C3Cc3b ¢"DT42"FV6öFR"GF×ö†VFW#cBæV62""GF×ö†VFW#cBæ÷WB"#â"GF×ö†VFW#cBæÆör ¦6×"GF×ö†VFW"æ–â""GF×ö†VFW#cBæ÷WB ¢"DT42"6†V6²"GF×ö†VFW#cBæV62"#â"GF×ö†VFW#cBæ6†V6² ¦w&W×#'—FW2Â6÷'&V7FVB&—G2""GF×ö†VFW#cBæ6†V6²  ¢"DT42"Væ6öFScG&rÒÖ†VFW""GF×ö†VFW"æ–â""GF×ö†VFW#cG&ræV62 ¦FB–cÒ"GF×ö†VFW#cG&ræV62"'3Ó6÷VçCÓb#âöFWböçVÆÂÂöBÔâ×GƒÂG"ÖBrÆârâ"GF×ö†VFW#cG&ræ†W‚ §FW7B"B†6B"GF×ö†VFW#cG&ræ†W‚"’"Ò#CSC3C3CcS" ¢"DT42"FV6öFScG&r"GF×ö†VFW#cG&ræV62""GF×ö†VFW#cG&ræ÷WB"#âöFWböçVÆÀ§FW7B"B‡v2Ö2Â"GF×ö†VFW#cG&ræ÷WB"ÂG"ÖBrr’"ÖW`¦FB–cÒ"GF×ö†VFW#cG&ræ÷WB"öcÒ"GF×ö†VFW#cG&ræ†VB"'3Ó6÷VçCÓ#âöFWböçVÆÀ¦6×"GF×ö†VFW"æ–â""GF×ö†VFW#cG&ræ†VB  ¢2&W—"¶VW2F†R†VFW"æB6÷'&V7G2öæÇ’–ÆöB÷6—F–öç2à¢"DT42"fÆ—"GF×ö†VFW#BæV62""GF×ö†VFW#Bæ&B"b ¢"DT42"&W—#cB"GF×ö†VFW#Bæ&B""GF×ö†VFW#Bæf—†VB"#â"GF×ö†VFW#Bç&W—" ¦6×"GF×ö†VFW#BæV62""GF×ö†VFW#Bæf—†VB ¦w&W×##"'—FW2Â6÷'&V7FVB&—B†'—FRÆ÷r÷6—F–öâ’""GF×ö†VFW#Bç&W—"  ¢2†VFW"FWFV7F–öâv÷&·2F‡&÷Vv‚7FF–â—W2à§&–çFbw—R†VFW"rÂ"DT42"Væ6öFRÒÖ†VFW"ÒÒÂ"DT42"FV6öFScBÒÒâ"GF×ö†VFW'—Ræ÷WB"#âöFWböçVÆÀ§&–çFbw—R†VFW"râ"GF×ö†VFW'—RçvçB ¦6×"GF×ö†VFW'—RçvçB""GF×ö†VFW'—Ræ÷WB  ¢2&B†VFW"fW'6–öâ—2&V¦V7FVBà¦7"GF×ö†VFW#BæV62""GF×ö†VFW&&BæV62 §&–çFbuÃ"rÂFBöcÒ"GF×ö†VFW&&BæV62"'3Ó6VV³ÓB6öçcÖæ÷G'Væ2#âöFWböçVÆÀ¦–b"DT42"FV6öFR"GF×ö†VFW&&BæV62""GF×ö†VFW&&Bæ÷WB"#â"GF×ö†VFW&&BæÆör#²F†Và¢V6†ò&&B†VFW"fW'6–öâ6†÷VÆBf–Â"âc ¢W†—B¦f¦w&W×&&B†VFW"fW'6–öâ""GF×ö†VFW&&BæÆör  ¦V6†ò%53¢6öÖÖæBÖÆ–æRFööÂ  
