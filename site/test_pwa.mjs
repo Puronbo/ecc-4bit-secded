@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import {
   correctionSummary, createStreamJob, decodeMode, detectMode, encodeMode,
-  formatCorrections, initWasm, modeLabel, runJob,
+  formatCorrections, initWasm, modeLabel, runJob, addHeader, readHeader,
 } from './codec-jobs.js';
 import { wasmReady } from './wasm-codec.js';
 
@@ -43,8 +43,8 @@ assert.equal(fixed64.stats.correctedBits, 1);
 assert.equal(formatCorrections('64', fixed64.corrections, fixed64.payloadBlocks), ' (block 0 position 5)');
 
 // Streaming jobs must match the one-shot jobs for every chunk split.
-function runStream(mode, action, input, sizes) {
-  const job = createStreamJob(mode, action);
+function runStream(mode, action, input, sizes, header = false) {
+  const job = createStreamJob(mode, action, header);
   const parts = [];
   const corrections = [];
   let offset = 0;
@@ -160,6 +160,34 @@ assert.equal(detectMode(encodeMode('64', text)).mode, '64');
 assert.equal(detectMode(encodeMode('4', text)).mode, '4');
 assert.equal(detectMode(encodeMode('64raw', new Uint8Array([1, 2, 3]))).mode, '64raw');
 assert.throws(() => detectMode(new Uint8Array([1])), /cannot detect mode/);
+
+// File header: encode with header, decode with a different selected mode.
+for (const mode of ['4', '64', '64raw']) {
+  const wrapped = runJob({ mode, action: 'encode', bytes: text, header: true });
+  const header = readHeader(wrapped.data);
+  assert.ok(header !== null, `header present ${mode}`);
+  assert.equal(header.mode, mode, `header mode ${mode}`);
+  assert.deepEqual(Array.from(wrapped.data.subarray(0, 4)), [0x45, 0x43, 0x43, 0x46]);
+  const payloadLen = mode === '4' ? text.length * 2 : (mode === '64' ? Math.ceil(text.length / 8) + 1 : Math.ceil(text.length / 8)) * 9;
+  assert.equal(wrapped.data.length, payloadLen + 6);
+  const wrongMode = mode === '4' ? '64' : '4';
+  const decoded = runJob({ mode: wrongMode, action: 'decode', bytes: wrapped.data });
+  assert.equal(decoded.mode, mode, `decode uses header mode ${mode}`);
+  assert.equal(decoded.header, true);
+  const expectedLength = mode === '64raw' ? Math.ceil(text.length / 8) * 8 : text.length;
+  assert.deepEqual(Array.from(decoded.data.subarray(0, text.length)), Array.from(text));
+  assert.equal(decoded.stats.bytes, expectedLength);
+  assert.equal(detectMode(wrapped.data).mode, mode, `detect header ${mode}`);
+  // Header must work in the stream path with tiny chunks too.
+  const streamed = runStream(mode, 'decode', wrapped.data, [1, 2, 3, 5, 7]);
+  assert.deepEqual(Array.from(streamed.data), Array.from(decoded.data), `stream decode header ${mode}`);
+  assert.equal(streamed.summary.mode, mode, `stream header mode ${mode}`);
+  assert.equal(streamed.summary.header, true, `stream header flag ${mode}`);
+  const streamEnc = runStream(mode, 'encode', text, [1, 7, 13], true);
+  assert.deepEqual(Array.from(streamEnc.data), Array.from(wrapped.data), `stream encode header ${mode}`);
+  assert.equal(streamEnc.summary.mode, mode);
+}
+assert.throws(() => runJob({ mode: '4', action: 'decode', bytes: Uint8Array.from([0x45, 0x43, 0x43, 0x46, 0x09, 0x34, 0, 0]) }), /bad header version/);
 
 // Manifest, icons, and page references.
 const manifest = JSON.parse(readFileSync(join(site, 'manifest.webmanifest'), 'utf8'));
@@ -295,7 +323,7 @@ assert.ok(listeners.install && listeners.activate && listeners.fetch);
 let wait;
 listeners.install({ waitUntil(p) { wait = p; } });
 await wait;
-const installed = cacheStore.get('ecc-v6');
+const installed = cacheStore.get('ecc-v7');
 assert.ok(installed, 'cache created on install');
 const SW_ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
   '/codec-jobs.js', '/codec-worker.js', '/wasm-codec.js', '/wasm/loader.js',
@@ -310,7 +338,7 @@ cacheStore.set('ecc-v1', new Map());
 listeners.activate({ waitUntil(p) { wait = p; } });
 await wait;
 assert.ok(!cacheStore.has('ecc-v1'), 'old cache removed');
-assert.ok(cacheStore.has('ecc-v6'));
+assert.ok(cacheStore.has('ecc-v7'));
 
 // The page can ask a waiting worker to take over.
 assert.ok(listeners.message, 'message listener registered');
