@@ -32,5 +32,28 @@ jobs:
         run: cd bindings/js && npm ci || true
       - name: Run JS tests
         run: cd bindings/js && npm test
+      - name: Run shared test vectors (JS)
+        run: node tests/test_vectors.mjs
       - name: Check binding copies are in sync
         run: sh tools/sync_js_binding.sh --check
+
+  vectors-python-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Build shared library
+        run: make shared
+      - name: Run shared test vectors (Python/C)
+        run: python3 tests/test_vectors.py
+      - name: Run 4-bit vectors and Go tests
+        run: cd bindings/go && go test ./...
+      - name: Check generated vector header is current
+        run: |
+          python3 tools/gen_vectors_header.py tests/vectors.json > /tmp/vectors_generated.h
+          cmp /tmp/vectors_generated.h tests/vectors_generated.h

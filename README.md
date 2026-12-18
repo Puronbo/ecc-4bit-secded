@@ -12,3 +12,31 @@ A small C library and command-line tool with two SECDED codes.
 
 Both codes correct any single-bit error and detect any double-bit error.
 The exact bit order and test vectors are in [SPEC.md](SPEC.md).
+
+## JavaScript and npm
+
+The pure JavaScript binding is in [bindings/js](bindings/js). It includes an
+ES module, a CommonJS build, TypeScript types, correction-position helpers,
+and an `ecc-secded` command-line tool. See
+[bindings/js/README.md](bindings/js/README.md).
+
+The shared test vectors in [tests/vectors.json](tests/vectors.json) are used by
+the C, Python, JavaScript, and Go tests. Run them with:
+
+```sh
+make test-vectors
+node tests/test_vectors.mjs
+make shared && python3 tests/test_vectors.py
+```
+
+## Web demo and extension
+
+The browser demo is in [site](site). It includes a service worker, installable
+app manifest, and a Web Worker for large files. The browser extension is in
+[extensions/browser](extensions/browser).
+
+## Release automation
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`. The workflow builds
+the C library, `.deb` package, and Python wheel. It also publishes the npm
+package with provenance when the `NPM_TOKEN` repository secret is set.

@@ -45,11 +45,51 @@ const v = encode64Value(0x0123456789ABCDEFn);
 const got = decode64Value(v);       // same BigInt
 ```
 
+## Correction details
+
+Use `decodeWithStats`, `decode64WithStats`, or `decode64RawWithStats` to get
+the decoded bytes, the number of corrected bits, and the codeword positions:
+
+```js
+import { decodeWithStats } from 'ecc-secded';
+
+const result = decodeWithStats(damagedBytes);
+result.data;        // corrected bytes
+result.stats;       // { bytes, correctedBits, uncorrectable }
+result.corrections; // [{ codeword, bit }, ...]
+```
+
+For 4-bit mode, codeword `2*i` is the low nibble of output byte `i` and
+codeword `2*i+1` is the high nibble. For 64-bit buffer mode, the length word
+has codeword index `blocks`. For raw mode, the index is the block number.
+
+## Command-line tool
+
+The package installs an `ecc-secded` command:
+
+```sh
+npm install -g ecc-secded
+printf 'hello' | ecc-secded encode - - | ecc-secded decode - -
+ecc-secded encode64 input.bin output.e64
+ecc-secded decode64 output.e64 restored.bin
+ecc-secded check64 output.e64
+ecc-secded repair64 damaged.e64 fixed.e64
+ecc-secded encode64raw input.bin output.raw
+ecc-secded decode64raw output.raw restored.raw
+ecc-secded --help
+```
+
+Use `-` for stdin or stdout. If input or output is omitted, `-` is used.
+Decode, check, and repair commands print a summary to stderr, including the
+corrected bit positions. Repair commands write a valid encoded copy and do
+not write output on an uncorrectable error.
+
 ## Errors
 
-`decode`, `decode64`, and `decode64Raw` throw `Error` on bad length or an
-uncorrectable (double-bit) error. `decode4` and `decode64Value` return `null`
-for an uncorrectable codeword.
+`decode`, `decode64`, `decode64Raw`, and the `*WithStats` decode functions
+throw `Error` on bad length or an uncorrectable (double-bit) error.
+`decode4` and `decode64Value` return `null` for an uncorrectable codeword.
+`decode64Value` throws `Error` when the input is not 9 bytes.
 
 ## Browser
 

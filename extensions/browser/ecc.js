@@ -58,6 +58,25 @@ export function decode(input) {
     return out;
 }
 
+export function decodeWithStats(input) {
+    if (input.length % 2 !== 0) throw new Error('bad length');
+    const out = new Uint8Array(input.length / 2);
+    const corrections = [];
+    for (let i = 0; i < out.length; i++) {
+        const low = decode4(input[i * 2]);
+        const high = decode4(input[i * 2 + 1]);
+        if (!low || !high) throw new Error('uncorrectable');
+        if (low.corrected) corrections.push({ codeword: i * 2, bit: low.pos });
+        if (high.corrected) corrections.push({ codeword: i * 2 + 1, bit: high.pos });
+        out[i] = low.data | (high.data << 4);
+    }
+    return {
+        data: out,
+        stats: { bytes: out.length, correctedBits: corrections.length, uncorrectable: 0 },
+        corrections,
+    };
+}
+
 const DATA_POSITIONS = [];
 for (let pos = 1; pos <= 71; pos++) {
     if ((pos & (pos - 1)) !== 0) DATA_POSITIONS.push(pos);
@@ -90,7 +109,10 @@ export function encode64Value(value) {
     return out;
 }
 
-export function decode64Value(bytes) {
+function decode64ValueInfo(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.length !== 9) {
+        throw new Error('bad length');
+    }
     const bits = [];
     for (let i = 0; i < 72; i++) bits.push((bytes[i >> 3] >> (i & 7)) & 1);
     let syndrome = 0;
@@ -99,9 +121,15 @@ export function decode64Value(bytes) {
     }
     let odd = 0;
     for (let i = 0; i < 72; i++) odd ^= bits[i];
-    if (syndrome !== 0 && odd === 0) return null;
-    if (syndrome === 0 && odd === 1) bits[71] ^= 1;
-    else if (syndrome !== 0) bits[syndrome - 1] ^= 1;
+    if (syndrome !== 0 && (odd === 0 || syndrome > 71)) return null;
+    let pos = 0;
+    if (syndrome === 0 && odd === 1) {
+        pos = 72;
+        bits[71] ^= 1;
+    } else if (syndrome !== 0) {
+        pos = syndrome;
+        bits[syndrome - 1] ^= 1;
+    }
     let value = 0n;
     let db = 0;
     for (let pos = 1; pos <= 71; pos++) {
@@ -110,7 +138,12 @@ export function decode64Value(bytes) {
             db++;
         }
     }
-    return value;
+    return { value, corrected: pos !== 0, pos };
+}
+
+export function decode64Value(bytes) {
+    const result = decode64ValueInfo(bytes);
+    return result ? result.value : null;
 }
 
 export function encode64(input) {
@@ -188,15 +221,63 @@ export function encode64Raw(input) {
 }
 
 export function decode64Raw(input) {
+    return decode64RawWithStats(input).data;
+}
+
+export function decode64WithStats(input) {
+    if (input.length === 0 || input.length % 9 !== 0) throw new Error('bad length');
+    const blocks = input.length / 9;
+    const payloadBlocks = blocks - 1;
+    const corrections = [];
+
+    const heldInfo = decode64ValueInfo(input.slice(payloadBlocks * 9, blocks * 9));
+    if (heldInfo === null) throw new Error('uncorrectable length');
+    if (heldInfo.corrected) {
+        corrections.push({ codeword: payloadBlocks, bit: heldInfo.pos });
+    }
+    const length = heldInfo.value;
+    if (payloadBlocks === 0) {
+        if (length !== 0n) throw new Error('bad length');
+    } else if (length > BigInt(payloadBlocks * 8) ||
+               length <= BigInt((payloadBlocks - 1) * 8)) {
+        throw new Error('bad length');
+    }
+
+    const out = new Uint8Array(Number(length));
+    for (let i = 0; i < payloadBlocks; i++) {
+        const info = decode64ValueInfo(input.slice(i * 9, i * 9 + 9));
+        if (info === null) throw new Error('uncorrectable');
+        if (info.corrected) corrections.push({ codeword: i, bit: info.pos });
+        const offset = i * 8;
+        for (let j = 0; j < 8 && offset + j < out.length; j++) {
+            out[offset + j] = Number((info.value >> BigInt(j * 8)) & 0xffn);
+        }
+    }
+    return {
+        data: out,
+        stats: { bytes: out.length, correctedBits: corrections.length, uncorrectable: 0 },
+        corrections,
+    };
+}
+
+export function decode64RawWithStats(input) {
     if (input.length % 9 !== 0) throw new Error('bad length');
     const blocks = input.length / 9;
-    const out = [];
+    const out = new Uint8Array(blocks * 8);
+    const corrections = [];
     for (let i = 0; i < blocks; i++) {
-        const val = decode64Value(input.slice(i * 9, i * 9 + 9));
-        if (val === null) throw new Error('uncorrectable');
-        for (let j = 0; j < 8; j++) out.push(Number((val >> BigInt(j * 8)) & 0xffn));
+        const info = decode64ValueInfo(input.slice(i * 9, i * 9 + 9));
+        if (info === null) throw new Error('uncorrectable');
+        if (info.corrected) corrections.push({ codeword: i, bit: info.pos });
+        for (let j = 0; j < 8; j++) {
+            out[i * 8 + j] = Number((info.value >> BigInt(j * 8)) & 0xffn);
+        }
     }
-    return new Uint8Array(out);
+    return {
+        data: out,
+        stats: { bytes: out.length, correctedBits: corrections.length, uncorrectable: 0 },
+        corrections,
+    };
 }
 
 // Streaming helpers (4-bit mode). Each input byte becomes two output bytes.

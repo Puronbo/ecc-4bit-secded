@@ -1,0 +1,56 @@
+{
+  "ecc4": [
+    {"data": 0, "code": 0},
+    {"data": 1, "code": 135},
+    {"data": 2, "code": 153},
+    {"data": 3, "code": 30},
+    {"data": 4, "code": 170},
+    {"data": 5, "code": 45},
+    {"data": 6, "code": 51},
+    {"data": 7, "code": 180},
+    {"data": 8, "code": 75},
+    {"data": 9, "code": 204},
+    {"data": 10, "code": 210},
+    {"data": 11, "code": 85},
+    {"data": 12, "code": 225},
+    {"data": 13, "code": 102},
+    {"data": 14, "code": 120},
+    {"data": 15, "code": 255}
+  ],
+  "ecc64": [
+    {"value": "0x0000000000000000", "code": "000000000000000000"},
+    {"value": "0x0000000000000001", "code": "070000000000000080"},
+    {"value": "0x0000000000000005", "code": "2d0000000000000000"},
+    {"value": "0x0123456789abcdef", "code": "fcde7935e259d14880"},
+    {"value": "0xaaaaaaaaaaaaaaaa", "code": "d22a55d5aaaaaa2ad5"},
+    {"value": "0xffffffffffffffff", "code": "ffffffffffffffffff"}
+  ],
+  "corruption4": {
+    "data": 5,
+    "code": 45,
+    "bit": 3,
+    "corrupted": 37,
+    "position": 4
+  },
+  "corruption64": {
+    "value": "0x0123456789abcdef",
+    "code": "fcde7935e259d14880",
+    "byte": 0,
+    "mask": 16,
+    "position": 5
+  },
+  "buffers": {
+    "ecc4": [
+      {"name": "spec", "input": "000fa55aff12", "encoded": "0000ff002dd2d22dffff9987"},
+      {"name": "empty", "input": "", "encoded": ""}
+    ],
+    "ecc64": [
+      {"name": "hello", "input": "68656c6c6f", "encoded": "c2568c0ddb1b0000802d0000000000000000"},
+      {"name": "empty", "input": "", "encoded": "000000000000000000"}
+    ],
+    "ecc64raw": [
+      {"name": "hello", "input": "68656c6c6f", "encoded": "c2568c0ddb1b000080", "decoded": "68656c6c6f000000"},
+      {"name": "empty", "input": "", "encoded": "", "decoded": ""}
+    ]
+  }
+}

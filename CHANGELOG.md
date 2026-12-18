@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Add `decodeWithStats`, `decode64WithStats`, and `decode64RawWithStats` to
+  the JavaScript binding. They return corrected bit positions and counts.
+- Add the `ecc-secded` Node.js command-line tool to the npm package.
+- Add shared cross-language test vectors and C, Python, JavaScript, and Go
+  vector tests.
+- Add malformed-input tests for the JavaScript binding.
+- Add npm publish automation with provenance to the release workflow.
+
 ## 1.4.0 - 2026-12-17
 
 - Add streaming decode, repair, and 64-bit encode/decode APIs with bounded memory.
