@@ -32,6 +32,8 @@
   and add store listing and privacy notes.
 - Release workflow builds Chrome and Firefox extension zips and attaches them
   to GitHub releases.
+- Add Playwright browser tests for the web demo and the extension, and run
+  them in CI.
 
 ## 1.4.0 - 2026-12-17
 
