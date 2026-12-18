@@ -13,8 +13,18 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>ECC Web Demo</h1>
-  <p class="lead">SECDED error-correcting codes, running in your browser. Corrects one bit, detects two bits.</p>
+  <header class="top">
+    <div>
+      <h1>ECC Web Demo</h1>
+      <p class="lead">SECDED error-correcting codes, running in your browser. Corrects one bit, detects two bits. Files never leave your device.</p>
+    </div>
+    <button id="installBtn" class="secondary" hidden>Install app</button>
+  </header>
+
+  <div id="updateNotice" class="notice" role="status" hidden>
+    <span>A new version is ready.</span>
+    <button id="reloadBtn" class="secondary">Reload</button>
+  </div>
 
   <section class="card">
     <h2>Mode</h2>
@@ -24,6 +34,10 @@
         <option value="64">64-bit (9 bytes per 8 data bytes)</option>
         <option value="64raw">64-bit raw (no length word)</option>
       </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" id="autoDetect" checked>
+      Detect the mode when decoding
     </label>
   </section>
 
@@ -35,22 +49,28 @@
     <div class="row">
       <button id="encText">Encode</button>
       <button id="decText">Decode</button>
+      <button id="pasteText" class="secondary">Paste</button>
+      <button id="copyOut" class="secondary">Copy output</button>
+      <button id="clearText" class="secondary">Clear</button>
     </div>
     <label>Output (hex / text)
       <textarea id="textOut" rows="4" readonly></textarea>
     </label>
-    <p class="status" id="textStatus"></p>
+    <p class="status" id="textStatus" role="status" aria-live="polite"></p>
   </section>
 
   <section class="card">
     <h2>Files</h2>
+    <div id="dropZone" class="drop" tabindex="0">Drop a file here or pick one below</div>
     <label>Input file <input type="file" id="fileIn"></label>
     <div class="row">
       <button id="encFile">Encode file</button>
       <button id="decFile">Decode file</button>
+      <button id="cancelFile" class="secondary" hidden>Cancel</button>
     </div>
-    <p class="status" id="fileStatus"></p>
-    <p class="hint">Files of 256 KiB or more are processed in a Web Worker.</p>
+    <progress id="fileProgress" max="100" value="0" aria-label="File progress"></progress>
+    <p class="status" id="fileStatus" role="status" aria-live="polite"></p>
+    <p class="hint">Files of 256 KiB or more are processed in chunks in a Web Worker. You can cancel at any time.</p>
   </section>
 
   <section class="card">
@@ -62,7 +82,7 @@
       <input type="number" id="flipBit" min="0" max="7" value="3">
     </label>
     <button id="flipBtn">Flip and decode</button>
-    <p class="status" id="flipStatus"></p>
+    <p class="status" id="flipStatus" role="status" aria-live="polite"></p>
   </section>
 
   <section class="card">
@@ -76,13 +96,13 @@
         <tbody id="compareBody"></tbody>
       </table>
     </div>
-    <p class="status" id="compareStatus"></p>
+    <p class="status" id="compareStatus" role="status" aria-live="polite"></p>
   </section>
 
   <section class="card">
     <h2>Benchmark (64-bit)</h2>
     <button id="benchBtn">Run on 1 MB</button>
-    <p class="status" id="benchStatus"></p>
+    <p class="status" id="benchStatus" role="status" aria-live="polite"></p>
   </section>
 </main>
 <script type="module" src="app.js"></script>
