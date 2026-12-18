@@ -1,14 +1,15 @@
 // Optional WebAssembly fast path for the C codec. The pure JavaScript binding in
 // ecc.js stays as the fallback when WASM cannot load.
 
+import { loadWasmModule } from './wasm/loader.js';
+
 let mod = null;
 let loading = null;
 
 export function initWasm() {
   if (mod) return Promise.resolve(true);
   if (!loading) {
-    loading = import('./wasm/ecc.mjs')
-      .then((m) => m.default())
+    loading = loadWasmModule()
       .then((instance) => { mod = instance; return true; })
       .catch(() => { mod = null; loading = null; return false; });
   }
