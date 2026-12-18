@@ -4,7 +4,7 @@ import {
 } from './ecc.js';
 import { initWasm, wasmDecode, wasmEncode, wasmReady } from './wasm-codec.js';
 
-export { initWasm };
+export { initWasm, wasmReady };
 
 export const MODES = ['4', '64', '64raw'];
 
