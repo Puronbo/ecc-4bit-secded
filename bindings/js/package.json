@@ -1,6 +1,6 @@
 {
   "name": "ecc-secded",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "SECDED error-correcting codes (4-bit extended Hamming and 64-bit) in pure JavaScript. Corrects one bit, detects two bits.",
   "type": "module",
   "main": "./ecc.cjs",
