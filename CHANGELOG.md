@@ -19,6 +19,8 @@
 - Add PWA icons, offline fallback, cache cleanup, and a VM-based offline test
   for the web demo.
 - Add a WebAssembly build script, ES module wrapper, Node test, and CI job.
+- Fix the C++ wrapper test for the current header, fix the Go cgo build on
+  current Go versions, and make the CLI and its tests work on Windows.
 
 ## 1.4.0 - 2026-12-17
 

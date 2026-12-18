@@ -20,8 +20,8 @@ $(OBJ): src/ecc.c include/ecc.h src/ecc4_tables.h src/ecc64_tables.h
 $(LIB): $(OBJ)
 	$(AR) rcs $@ $^
 
-$(TARGET): src/ecc_cli.c $(LIB) include/ecc.h
-	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ src/ecc_cli.c $(LIB)
+$(TARGET): src/ecc_cli.c src/ecc_cli_win.c $(LIB) include/ecc.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ src/ecc_cli.c src/ecc_cli_win.c $(LIB)
 
 tests/test_selftest: tests/test_selftest.c src/ecc_selftest.c $(LIB) include/ecc.h include/ecc_selftest.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/test_selftest.c src/ecc_selftest.c $(LIB)

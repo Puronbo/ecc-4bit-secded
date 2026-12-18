@@ -1,7 +1,6 @@
 package ecc
 
 // #cgo CFLAGS: -I${SRCDIR}/../../include -I${SRCDIR}/../../src
-// #cgo LDFLAGS: ${SRCDIR}/../../src/ecc.c
 // #include "ecc.h"
 // #include <stdlib.h>
 import "C"

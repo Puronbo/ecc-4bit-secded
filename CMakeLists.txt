@@ -18,7 +18,7 @@ set_target_properties(ecc PROPERTIES
     C_EXTENSIONS NO)
 
 if(ECC_BUILD_CLI)
-    add_executable(ecc_cli src/ecc_cli.c)
+    add_executable(ecc_cli src/ecc_cli.c src/ecc_cli_win.c)
     target_link_libraries(ecc_cli PRIVATE ecc)
     set_target_properties(ecc_cli PROPERTIES OUTPUT_NAME ecc)
 endif()
