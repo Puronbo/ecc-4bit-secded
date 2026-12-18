@@ -18,6 +18,7 @@
 - Add a size and speed comparison card to the web demo.
 - Add PWA icons, offline fallback, cache cleanup, and a VM-based offline test
   for the web demo.
+- Add a WebAssembly build script, ES module wrapper, Node test, and CI job.
 
 ## 1.4.0 - 2026-12-17
 
