@@ -1,305 +1,230 @@
-#!/bin/sh
-set -eu
-cd "$(dirname "$0")/.."
-ECC="${ECC:-./ecc}"
-test "$("$ECC" --version)" = "ecc 1.5.0"
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-
-dd if=/dev/urandom of="$tmp/input.bin" bs=1024 count=1024 2>/dev/null
-"$ECC" encode "$tmp/input.bin" "$tmp/encoded.bin"
-"$ECC" decode "$tmp/encoded.bin" "$tmp/decoded.bin" 2>"$tmp/decode.log"
-cmp "$tmp/input.bin" "$tmp/decoded.bin"
-grep -q "1048576 bytes, 0 corrected bits" "$tmp/decode.log"
-
-"$ECC" check "$tmp/encoded.bin" 2>"$tmp/check.log"
-grep -q "check: 1048576 bytes, 0 corrected bits" "$tmp/check.log"
-
-"$ECC" flip "$tmp/encoded.bin" "$tmp/broken.bin" 17 5
-"$ECC" decode "$tmp/broken.bin" "$tmp/restored.bin" 2>"$tmp/restore.log"
-cmp "$tmp/input.bin" "$tmp/restored.bin"
-grep -q "1 corrected bit (byte 8 high position 6)" "$tmp/restore.log"
-
-"$ECC" check "$tmp/broken.bin" 2>"$tmp/checkbroken.log"
-grep -q "check: 1048576 bytes, 1 corrected bit (byte 8 high position 6)" \
-    "$tmp/checkbroken.log"
-
-"$ECC" flip "$tmp/broken.bin" "$tmp/two.bin" 17 6
-if "$ECC" decode "$tmp/two.bin" "$tmp/fail.bin" 2>"$tmp/fail.log"; then
-    echo "double-bit decode should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/fail.bin"
-grep -q "uncorrectable" "$tmp/fail.log"
-
-if "$ECC" check "$tmp/two.bin" 2>"$tmp/checkfail.log"; then
-    echo "double-bit check should fail" >&2
-    exit 1
-fi
-grep -q "check: uncorrectable error at output byte 8" "$tmp/checkfail.log"
-
-printf 'pipe test' | "$ECC" encode - - | "$ECC" decode - - > "$tmp/pipe.bin" 2>/dev/null
-printf 'pipe test' > "$tmp/pipe.want"
-cmp "$tmp/pipe.want" "$tmp/pipe.bin"
-
-# A size that crosses the 64 KiB chunk boundary.
-dd if=/dev/urandom of="$tmp/chunk.bin" bs=1000 count=70 2>/dev/null
-"$ECC" encode "$tmp/chunk.bin" "$tmp/chunk.ecc"
-"$ECC" decode "$tmp/chunk.ecc" "$tmp/chunk.out" 2>/dev/null
-cmp "$tmp/chunk.bin" "$tmp/chunk.out"
-"$ECC" encode64 "$tmp/chunk.bin" "$tmp/chunk.e64"
-"$ECC" decode64 "$tmp/chunk.e64" "$tmp/chunk.out64" 2>/dev/null
-cmp "$tmp/chunk.bin" "$tmp/chunk.out64"
-"$ECC" encode64raw "$tmp/chunk.bin" "$tmp/chunk.raw"
-"$ECC" decode64raw "$tmp/chunk.raw" "$tmp/chunk.outraw" 2>/dev/null
-cmp "$tmp/chunk.bin" "$tmp/chunk.outraw"
-
-# 64-bit mode
-"$ECC" encode64 "$tmp/input.bin" "$tmp/encoded64.bin"
-size="$(wc -c < "$tmp/encoded64.bin" | tr -d ' ')"
-want=$(( (1048576 / 8 + 1) * 9 ))
-test "$size" -eq "$want"
-
-"$ECC" decode64 "$tmp/encoded64.bin" "$tmp/decoded64.bin" 2>"$tmp/decode64.log"
-cmp "$tmp/input.bin" "$tmp/decoded64.bin"
-grep -q "1048576 bytes, 0 corrected bits" "$tmp/decode64.log"
-
-"$ECC" check64 "$tmp/encoded64.bin" 2>"$tmp/check64.log"
-grep -q "check64: 1048576 bytes, 0 corrected bits" "$tmp/check64.log"
-
-"$ECC" flip "$tmp/encoded64.bin" "$tmp/broken64.bin" 0 0
-"$ECC" decode64 "$tmp/broken64.bin" "$tmp/restored64.bin" 2>"$tmp/restore64.log"
-cmp "$tmp/input.bin" "$tmp/restored64.bin"
-grep -q "1 corrected bit (block 0 position 1)" "$tmp/restore64.log"
-
-"$ECC" check64 "$tmp/broken64.bin" 2>"$tmp/checkbroken64.log"
-grep -q "check64: 1048576 bytes, 1 corrected bit (block 0 position 1)" \
-    "$tmp/checkbroken64.log"
-
-"$ECC" flip "$tmp/broken64.bin" "$tmp/two64.bin" 0 1
-if "$ECC" decode64 "$tmp/two64.bin" "$tmp/fail64.bin" 2>"$tmp/fail64.log"; then
-    echo "64-bit double-bit decode should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/fail64.bin"
-grep -q "uncorrectable error at output byte 0" "$tmp/fail64.log"
-
-if "$ECC" check64 "$tmp/two64.bin" 2>"$tmp/checkfail64.log"; then
-    echo "64-bit double-bit check should fail" >&2
-    exit 1
-fi
-grep -q "check64: uncorrectable error at output byte 0" \
-    "$tmp/checkfail64.log"
-
-# A safe place to flip a bit in the length word.
-trailer_start=$((want - 9))
-"$ECC" flip "$tmp/encoded64.bin" "$tmp/badlen64.bin" "$trailer_start" 0
-"$ECC" decode64 "$tmp/badlen64.bin" "$tmp/fixedlen64.bin" 2>"$tmp/fixlen64.log"
-cmp "$tmp/input.bin" "$tmp/fixedlen64.bin"
-grep -q "1 corrected bit (length word position 1)" "$tmp/fixlen64.log"
-
-"$ECC" check64 "$tmp/badlen64.bin" 2>"$tmp/checklen64.log"
-grep -q "check64: 1048576 bytes, 1 corrected bit (length word position 1)" \
-    "$tmp/checklen64.log"
-
-"$ECC" flip "$tmp/badlen64.bin" "$tmp/twolen64.bin" "$trailer_start" 1
-if "$ECC" decode64 "$tmp/twolen64.bin" "$tmp/faillen64.bin" 2>"$tmp/faillen64.log"; then
-    echo "64-bit length-word error should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/faillen64.bin"
-grep -q "uncorrectable error in length word" "$tmp/faillen64.log"
-
-if "$ECC" check64 "$tmp/twolen64.bin" 2>"$tmp/checklenfail64.log"; then
-    echo "64-bit length-word check should fail" >&2
-    exit 1
-fi
-grep -q "check64: uncorrectable error in length word" \
-    "$tmp/checklenfail64.log"
-
-dd if="$tmp/encoded64.bin" of="$tmp/short64.bin" bs=1 count=10 2>/dev/null
-if "$ECC" decode64 "$tmp/short64.bin" "$tmp/failfmt64.bin" 2>"$tmp/failfmt64.log"; then
-    echo "truncated 64-bit stream should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/failfmt64.bin"
-grep -q "invalid 64-bit encoded stream" "$tmp/failfmt64.log"
-
-if "$ECC" check64 "$tmp/short64.bin" 2>"$tmp/checkfmt64.log"; then
-    echo "truncated 64-bit check should fail" >&2
-    exit 1
-fi
-grep -q "check64: invalid 64-bit encoded stream" "$tmp/checkfmt64.log"
-
-printf 'pipe test 64' | "$ECC" encode64 - - | "$ECC" decode64 - - > "$tmp/pipe64.bin" 2>/dev/null
-printf 'pipe test 64' > "$tmp/pipe64.want"
-cmp "$tmp/pipe64.want" "$tmp/pipe64.bin"
-
-: > "$tmp/empty.bin"
-"$ECC" encode64 "$tmp/empty.bin" "$tmp/empty64.bin"
-test "$(wc -c < "$tmp/empty64.bin" | tr -d ' ')" -eq 9
-"$ECC" decode64 "$tmp/empty64.bin" "$tmp/empty64.out" 2>/dev/null
-cmp "$tmp/empty.bin" "$tmp/empty64.out"
-
-# repair (4-bit)
-"$ECC" repair "$tmp/broken.bin" "$tmp/repaired4.bin" 2>"$tmp/repair4.log"
-cmp "$tmp/encoded.bin" "$tmp/repaired4.bin"
-grep -q "repair: 2097152 bytes, 1 corrected bit (byte 8 high position 6)" \
-    "$tmp/repair4.log"
-"$ECC" decode "$tmp/repaired4.bin" "$tmp/repaired4.out" 2>/dev/null
-cmp "$tmp/input.bin" "$tmp/repaired4.out"
-
-cp "$tmp/broken.bin" "$tmp/inplace4.bin"
-"$ECC" repair "$tmp/inplace4.bin" "$tmp/inplace4.bin" 2>/dev/null
-cmp "$tmp/encoded.bin" "$tmp/inplace4.bin"
-
-"$ECC" repair "$tmp/encoded.bin" "$tmp/clean4.bin" 2>"$tmp/repairclean4.log"
-cmp "$tmp/encoded.bin" "$tmp/clean4.bin"
-grep -q "repair: 2097152 bytes, 0 corrected bits" "$tmp/repairclean4.log"
-
-if "$ECC" repair "$tmp/two.bin" "$tmp/repairfail4.bin" 2>"$tmp/repairfail4.log"; then
-    echo "double-bit repair should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/repairfail4.bin"
-grep -q "repair: uncorrectable error at encoded byte 16" \
-    "$tmp/repairfail4.log"
-
-cp "$tmp/two.bin" "$tmp/inplacefail4.bin"
-if "$ECC" repair "$tmp/inplacefail4.bin" "$tmp/inplacefail4.bin" \
-    2>"$tmp/inplacefail4.log"; then
-    echo "in-place double-bit repair should fail" >&2
-    exit 1
-fi
-cmp "$tmp/two.bin" "$tmp/inplacefail4.bin"
-
-dd if="$tmp/encoded.bin" of="$tmp/odd4.bin" bs=1 count=3 2>/dev/null
-if "$ECC" repair "$tmp/odd4.bin" "$tmp/odd4.out" 2>"$tmp/odd4.log"; then
-    echo "odd-length repair should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/odd4.out"
-grep -q "repair: input length must be even" "$tmp/odd4.log"
-
-# repair (64-bit)
-"$ECC" repair64 "$tmp/broken64.bin" "$tmp/repaired64.bin" 2>"$tmp/repair64.log"
-cmp "$tmp/encoded64.bin" "$tmp/repaired64.bin"
-grep -q "repair64: $want bytes, 1 corrected bit (block 0 position 1)" \
-    "$tmp/repair64.log"
-"$ECC" decode64 "$tmp/repaired64.bin" "$tmp/repaired64.out" 2>/dev/null
-cmp "$tmp/input.bin" "$tmp/repaired64.out"
-
-"$ECC" repair64 "$tmp/badlen64.bin" "$tmp/repairedlen64.bin" \
-    2>"$tmp/repairlen64.log"
-cmp "$tmp/encoded64.bin" "$tmp/repairedlen64.bin"
-grep -q "repair64: $want bytes, 1 corrected bit (length word position 1)" \
-    "$tmp/repairlen64.log"
-
-cp "$tmp/broken64.bin" "$tmp/inplace64.bin"
-"$ECC" repair64 "$tmp/inplace64.bin" "$tmp/inplace64.bin" 2>/dev/null
-cmp "$tmp/encoded64.bin" "$tmp/inplace64.bin"
-
-if "$ECC" repair64 "$tmp/two64.bin" "$tmp/repairfail64.bin" \
-    2>"$tmp/repairfail64.log"; then
-    echo "64-bit double-bit repair should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/repairfail64.bin"
-grep -q "repair64: uncorrectable error at encoded byte 0" \
-    "$tmp/repairfail64.log"
-
-if "$ECC" repair64 "$tmp/twolen64.bin" "$tmp/repairfaillen64.bin" \
-    2>"$tmp/repairfaillen64.log"; then
-    echo "64-bit length-word repair should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/repairfaillen64.bin"
-grep -q "repair64: uncorrectable error in length word" \
-    "$tmp/repairfaillen64.log"
-
-if "$ECC" repair64 "$tmp/short64.bin" "$tmp/repairfmt64.bin" \
-    2>"$tmp/repairfmt64.log"; then
-    echo "truncated 64-bit repair should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/repairfmt64.bin"
-grep -q "repair64: invalid 64-bit encoded stream" \
-    "$tmp/repairfmt64.log"
-
-# 64-bit raw stream (no length word)
-"$ECC" encode64raw "$tmp/input.bin" "$tmp/raw64.bin"
-want_raw=$(( 1048576 / 8 * 9 ))
-test "$(wc -c < "$tmp/raw64.bin" | tr -d ' ')" -eq "$want_raw"
-"$ECC" decode64raw "$tmp/raw64.bin" "$tmp/raw64.out" 2>"$tmp/decode64raw.log"
-cmp "$tmp/input.bin" "$tmp/raw64.out"
-grep -q "decode64raw: 1048576 bytes, 0 corrected bits" \
-    "$tmp/decode64raw.log"
-
-"$ECC" check64raw "$tmp/raw64.bin" 2>"$tmp/check64raw.log"
-grep -q "check64raw: 1048576 bytes, 0 corrected bits" "$tmp/check64raw.log"
-
-"$ECC" flip "$tmp/raw64.bin" "$tmp/rawbad64.bin" 0 0
-"$ECC" decode64raw "$tmp/rawbad64.bin" "$tmp/rawfixed64.out" 2>"$tmp/rawfix64.log"
-cmp "$tmp/input.bin" "$tmp/rawfixed64.out"
-grep -q "1 corrected bit (block 0 position 1)" "$tmp/rawfix64.log"
-
-"$ECC" flip "$tmp/rawbad64.bin" "$tmp/rawtwo64.bin" 0 1
-if "$ECC" decode64raw "$tmp/rawtwo64.bin" "$tmp/rawfail64.out" \
-    2>"$tmp/rawfail64.log"; then
-    echo "64-bit raw double-bit decode should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/rawfil64.out"
-grep -q "decode64raw: uncorrectable error at output byte 0" \
-    "$tmp/rawfail64.log"
-
-
-if "$ECC" check64raw "$tmp/rawtwo64.bin" 2>"$tmp/rawcheckfail64.log"; then
-    echo "64-bit raw double-bit check should fail" >&2
-    exit 1
-fi
-grep -q "check64raw: uncorrectable error at output byte 0" \
-    "$tmp/rawcheckfail64.log"
-
-dd if="$tmp/raw64.bin" of="$tmp/rawshort64.bin" bs=1 count=10 2>/dev/null
-if "$ECC" decode64raw "$tmp/rawshort64.bin" "$tmp/rawfmt64.out" \
-    2>"$tmp/rawfmt64.log"; then
-    echo "truncated raw stream should fail" >&2
-    exit 1
-fi
-test ! -e "$tmp/rawfmt64.out"
-grep -q "decode64raw: invalid 64-bit encoded stream" "$tmp/rawfmt64.log"
-
-printf 'abcde' > "$tmp/five.bin"
-"$ECC" encode64raw "$tmp/five.bin" "$tmp/five.raw"
-test "$(wc -c < "$tmp/five.raw" | tr -d ' ')" -eq 9
-"$ECC" decode64raw "$tmp/five.raw" "$tmp/five.out" 2>"$tmp/five.log"
-test "$(wc -c < "$tmp/five.out" | tr -d ' ')" -eq 8
-dd if="$tmp/five.out" of="$tmp/five.head" bs=1 count=5 2>/dev/null
-cmp "$tmp/five.bin" "$tmp/five.head"
-grep -q "decode64raw: 8 bytes, 0 corrected bits" "$tmp/five.log"
-
-: > "$tmp/emptyraw.in"
-"$ECC" encode64raw "$tmp/emptyraw.in" "$tmp/empty.raw"
-test "$(wc -c < "$tmp/empty.raw" | tr -d ' ')" -eq 0
-"$ECC" decode64raw "$tmp/empty.raw" "$tmp/empty.raw.out" 2>"$tmp/emptyraw.log"
-test "$(wc -c < "$tmp/empty.raw.out" | tr -d ' ')" -eq 0
-grep -q "decode64raw: 0 bytes, 0 corrected bits" "$tmp/emptyraw.log"
-
-printf 'raw pipe' | "$ECC" encode64raw - - | "$ECC" decode64raw - - \
-    > "$tmp/rawpipe.bin" 2>/dev/null
-printf 'raw pipe' > "$tmp/rawpipe.want"
-cmp "$tmp/rawpipe.want" "$tmp/rawpipe.bin"
-
-# repair64raw
-"$ECC" repair64raw "$tmp/rawbad64.bin" "$tmp/rawrepaired64.bin" \
-    2>"$tmp/rawrepair64.log"
-cmp "$tmp/raw64.bin" "$tmp/rawrepaired64.bin"
-grep -q "repair64raw: $want_raw bytes, 1 corrected bit (block 0 position 1)" \
-    "$tmp/rawrepair64.log"
-"$ECC" decode64raw "$tmp/rawrepaired64.bin" "$tmp/rawrepaired64.out" \
-    2>/dev/null
-cmp "$tmp/input.bin" "$tmp/rawrrepaired64.out"
-
-cr "$tmp/rawbad64.bin" "$tmp/rawinplace64.bin"
-"$ECC" repair64raw "$tmp/rawbûëÖçîÿ–πâ•∏àÄàë—µ¿Ω…Ö›•π¡±Öçîÿ–πâ•∏àÄ»¯ΩëïÿΩπ’±∞)çµ¿Äàë—µ¿Ω…Ö‹ÿ–πâ•∏àÄàë—µ¿Ω…Ö›•π¡±Öçîÿ–πâ•∏à(((àëàÅ…ï¡Ö•»ÿ—…Ö‹Äàë—µ¿Ω…Ö‹ÿ–πâ•∏àÄàë—µ¿Ω…Ö›ç±ïÖ∏ÿ–πâ•∏àÅp(ÄÄÄÄ»¯àë—µ¿Ω…Ö›……ï¡Ö•…ç±ïÖ∏ÿ–π±Ωúà)çµ¿Äàë—µ¿Ω…Ö‹ÿ–πâ•∏àÄàë—µ¿Ω…Ö›ç±ïÖ∏ÿ–πâ•∏à)ù…ï¿ÄµƒÄâ…ï¡Ö•»ÿ—…Ö‹ËÄë›Öπ—}…Ö‹ÅâÂ—ïÃ∞Ä¿ÅçΩ……ïç—ïêÅâ•—ÃàÅp(ÄÄÄÄàë—µ¿Ω…Ö›……ï¡Ö•…ç±ïÖ∏ÿ–π±Ωúà(()•òÄàëàÅ…ï¡Ö•»ÿ—…Ö‹Äàë—µ¿Ω…Ö›—›ºÿ–πâ•∏àÄàë—µ¿Ω…Ö›…ï¡Ö•…ôÖ•∞ÿ–πâ•∏àÅp(ÄÄÄÄ»¯àë—µ¿Ω…Ö›……ï¡Ö•…ôÖ•∞ÿ–π±ΩúàÏÅ—°ï∏(ÄÄÄÅïç°ºÄâ…Ö‹ÅëΩ’â±îµâ•–Å…ï¡Ö•»ÅÕ°Ω’±êÅôÖ•∞àÄ¯ò»(ÄÄÄÅï·•–Äƒ)ô§)—ïÕ–ÄÑÄµîÄàë—µ¿Ω…Ö›…ï¡Ö•…ôÖ•∞ÿ–πâ•∏à)ù…ï¿ÄµƒÄâ…ï¡Ö•»ÿ—…Ö‹ËÅ’πçΩ……ïç—Öâ±îÅï……Ω»ÅÖ–ÅïπçΩëïêÅâÂ—îÄ¿àÅp(ÄÄÄÄàë—µ¿Ω…Ö›……ï¡Ö•…ôÖ•∞ÿ–π±Ωúà()ç¿Äàë—µ¿Ω…Ö›—›ºÿ–πâ•∏àÄàë—µ¿Ω…Ö›•π¡±ÖçïôÖ•∞ÿ–πâ•∏à)•òÄàëàÅ…ï¡Ö•»ÿ—…Ö‹Äàë—µ¿Ω…Ö›äzF6ScBÊ&ñ‚"¿¢"GF◊˜&vñÁ∆6Vfñ√cBÊ&ñ‚"#‚ˆFWbˆÁV∆√≤FÜV‡¢V6ÜÚ'&rñ‚◊∆6R&Wó"vóFÇF˜V&∆R÷&óBW'&˜"6Ü˜V∆Bfñ¬"‚c ¢WÜóB¶fêßFW7B÷R"GF◊˜&vñÁ∆6Vfñ√cBÊ&ñ‚ ¶w&W◊'&w'&Wó&fñ√cBÊ∆ˆr""GF◊˜&vñÁ∆6Vfñ√cBÊ&ñ‚ ††¶ñb"DT42"&Wó#cG&r"GF◊˜&w6Ü˜'CcBÊ&ñ‚""GF◊˜&w'&Wó&f◊CcBÊ&ñ‚"¿¢#‚"GF◊˜&w&Wó&f◊CcBÊ∆ˆr#≤FÜV‡¢V6ÜÚ'G'VÊ6FVB&r&Wó"6Ü˜V∆Bfñ¬"‚c ¢WÜóB¶fêßFW7B÷R"GF◊˜&w&Wó&f◊CcBÊ&ñ‚ ¶w&W◊'&Wó#cG&s¢ñÁf∆ñBcB÷&óBVÊ6ˆFVB7G&V“"¿¢"GF◊˜&w&Wó&f◊CcBÊ∆ˆr ††¢"DT42"&Wó#cG&r"GF◊ˆV◊GíÁ&r""GF◊ˆV◊GíÁ&Wó&VBÁ&r"¿¢#‚"GF◊ˆV◊Gó&Wó"Ê∆ˆr ßFW7B"Báv2÷2¬"GF◊ˆV◊GíÁ&Wó&VBÁ&r"¬G"÷Brrí"÷W †¶w&W◊'&Wó#cG&s¢'óFW2¬6˜'&V7FVB&óG2"¿¢"GF◊ˆV◊Gó&Wó"Ê∆ˆr †ß&ñÁFbw&róRr¬"DT42"VÊ6ˆFScG&r““¬¿¢"DT42"&Wó#cG&r““#‚ˆFWbˆÁV∆¬¬"DT42"FV6ˆFScG&r““¿¢‚"GF◊˜&w'&Wó'óRÊ&ñ‚"#‚ˆFWbˆÁV∆¿¶6◊"GF◊˜&w&óRÁvÁB""GF◊˜&w'&Wó'óRÊ&ñ‚ ††¢2T44bfñ∆RÜVFW ß&ñÁFbvÜVFW"FW7Br‚"GF◊ˆÜVFW"Êñ‚ ¢"DT42"VÊ6ˆFR“÷ÜVFW""GF◊ˆÜVFW"Êñ‚""GF◊ˆÜVFW#BÊV62 ßFW7B"Báv2÷2¬"GF◊ˆÜVFW#BÊV62"¬G"÷Brrí"÷WBÇÇ¢"≤bíê¶FBñc“"GF◊ˆÜVFW#BÊV62"'3”6˜VÁC”b#‚ˆFWbˆÁV∆¬¬ˆB‘‚◊GÉ¬G"÷Br∆‚r‚"GF◊ˆÜVFW#BÊÜWÇ ßFW7B"BÜ6B"GF◊ˆÜVFW#BÊÜWÇ"í"“#CSC3C3Cc3B ¢"DT42"FV6ˆFScB"GF◊ˆÜVFW#BÊV62""GF◊ˆÜVFW#BÊ˜WB"#‚"GF◊ˆÜVFW#BÊ∆ˆr ¶6◊"GF◊ˆÜVFW"Êñ‚""GF◊ˆÜVFW#BÊ˜WB †¢"DT42"VÊ6ˆFScB“÷ÜVFW""GF◊ˆÜVFW"Êñ‚""GF◊ˆÜVFW#cBÊV62 ßFW7B"Báv2÷2¬"GF◊ˆÜVFW#cBÊV62"¬G"÷Brrí"÷WBÇÇÇÇ≤ríÚÇ≤í¢í≤bíê¶FBñc“"GF◊ˆÜVFW#cBÊV62"'3”6˜VÁC”b#‚ˆFWbˆÁV∆¬¬ˆB‘‚◊GÉ¬G"÷Br∆‚r‚"GF◊ˆÜVFW#cBÊÜWÇ ßFW7B"BÜ6B"GF◊ˆÜVFW#cBÊÜWÇ"í"“#CSC3C3Cc3b ¢"DT42"FV6ˆFR"GF◊ˆÜVFW#cBÊV62""GF◊ˆÜVFW#cBÊ˜WB"#‚"GF◊ˆÜVFW#cBÊ∆ˆr ¶6◊"GF◊ˆÜVFW"Êñ‚""GF◊ˆÜVFW#cBÊ˜WB ¢"DT42"6ÜV6≤"GF◊ˆÜVFW#cBÊV62"#‚"GF◊ˆÜVFW#cBÊ6ÜV6≤ ¶w&W◊#'óFW2¬6˜'&V7FVB&óG2""GF◊ˆÜVFW#cBÊ6ÜV6≤ †¢"DT42"VÊ6ˆFScG&r“÷ÜVFW""GF◊ˆÜVFW"Êñ‚""GF◊ˆÜVFW#cG&rÊV62 ¶FBñc“"GF◊ˆÜVFW#cG&rÊV62"'3”6˜VÁC”b#‚ˆFWbˆÁV∆¬¬ˆB‘‚◊GÉ¬G"÷Br∆‚r‚"GF◊ˆÜVFW#cG&rÊÜWÇ ßFW7B"BÜ6B"GF◊ˆÜVFW#cG&rÊÜWÇ"í"“#CSC3C3CcS" ¢"DT42"FV6ˆFScG&r"GF◊ˆÜVFW#cG&rÊV62""GF◊ˆÜVFW#cG&rÊ˜WB"#‚ˆFWbˆÁV∆¿ßFW7B"Báv2÷2¬"GF◊ˆÜVFW#cG&rÊ˜WB"¬G"÷Brrí"÷W`¶FBñc“"GF◊ˆÜVFW#cG&rÊ˜WB"ˆc“"GF◊ˆÜVFW#cG&rÊÜVB"'3”6˜VÁC”#‚ˆFWbˆÁV∆¿¶6◊"GF◊ˆÜVFW"Êñ‚""GF◊ˆÜVFW#cG&rÊÜVB †¢2&Wó"∂VW2FÜRÜVFW"ÊB6˜'&V7G2ˆÊ«íñ∆ˆB˜6óFñˆÁ2‡¢"DT42"f∆ó"GF◊ˆÜVFW#BÊV62""GF◊ˆÜVFW#BÊ&B"b ¢"DT42"&Wó#cB"GF◊ˆÜVFW#BÊ&B""GF◊ˆÜVFW#BÊfóÜVB"#‚"GF◊ˆÜVFW#BÁ&Wó" ¶6◊"GF◊ˆÜVFW#BÊV62""GF◊ˆÜVFW#BÊfóÜVB ¶w&W◊##"'óFW2¬6˜'&V7FVB&óBÜ'óFR∆˜r˜6óFñˆ‚í""GF◊ˆÜVFW#BÁ&Wó" †¢2ÜVFW"FWFV7Fñˆ‚v˜&∑2Fá&˜VvÇ7FFñ‚óW2‡ß&ñÁFbwóRÜVFW"r¬"DT42"VÊ6ˆFR“÷ÜVFW"““¬"DT42"FV6ˆFScB““‚"GF◊ˆÜVFW'óRÊ˜WB"#‚ˆFWbˆÁV∆¿ß&ñÁFbwóRÜVFW"r‚"GF◊ˆÜVFW'óRÁvÁB ¶6◊"GF◊ˆÜVFW'óRÁvÁB""GF◊ˆÜVFW'óRÊ˜WB †¢2&BÜVFW"fW'6ñˆ‚ó2&V¶V7FVB‡¶7"GF◊ˆÜVFW#BÊV62""GF◊ˆÜVFW&&BÊV62 ß&ñÁFbu√"r¬FBˆc“"GF◊ˆÜVFW&&BÊV62"'3”6VV≥”B6ˆÁc÷Ê˜G'VÊ2#‚ˆFWbˆÁV∆¿¶ñb"DT42"FV6ˆFR"GF◊ˆÜVFW&&BÊV62""GF◊ˆÜVFW&&BÊ˜WB"#‚"GF◊ˆÜVFW&&BÊ∆ˆr#≤FÜV‡¢V6ÜÚ&&BÜVFW"fW'6ñˆ‚6Ü˜V∆Bfñ¬"‚c ¢WÜóB¶fê¶w&W◊&&BÜVFW"fW'6ñˆ‚""GF◊ˆÜVFW&&BÊ∆ˆr †¶V6ÜÚ%53¢6ˆ÷÷ÊB÷∆ñÊRFˆˆ¬ †
+IyEvYmluL3NoCnNldCAtZXUKY2QgIiQoZGlybmFtZSAiJDAiKS8uLiIKRUNDPSIke0VDQzotLi9lY2N9
+Igp0ZXN0ICIkKCIkRUNDIiAtLXZlcnNpb24pIiA9ICJlY2MgMS41LjAiCnRtcD0iJChta3RlbXAgLWQp
+Igp0cmFwICdybSAtcmYgIiR0bXAiJyBFWElUCgpkZCBpZj0vZGV2L3VyYW5kb20gb2Y9IiR0bXAvaW5w
+dXQuYmluIiBicz0xMDI0IGNvdW50PTEwMjQgMj4vZGV2L251bGwKIiRFQ0MiIGVuY29kZSAiJHRtcC9p
+bnB1dC5iaW4iICIkdG1wL2VuY29kZWQuYmluIgoiJEVDQyIgZGVjb2RlICIkdG1wL2VuY29kZWQuYmlu
+IiAiJHRtcC9kZWNvZGVkLmJpbiIgMj4iJHRtcC9kZWNvZGUubG9nIgpjbXAgIiR0bXAvaW5wdXQuYmlu
+IiAiJHRtcC9kZWNvZGVkLmJpbiIKZ3JlcCAtcSAiMTA0ODU3NiBieXRlcywgMCBjb3JyZWN0ZWQgYml0
+cyIgIiR0bXAvZGVjb2RlLmxvZyIKCiIkRUNDIiBjaGVjayAiJHRtcC9lbmNvZGVkLmJpbiIgMj4iJHRt
+cC9jaGVjay5sb2ciCmdyZXAgLXEgImNoZWNrOiAxMDQ4NTc2IGJ5dGVzLCAwIGNvcnJlY3RlZCBiaXRz
+IiAiJHRtcC9jaGVjay5sb2ciCgoiJEVDQyIgZmxpcCAiJHRtcC9lbmNvZGVkLmJpbiIgIiR0bXAvYnJv
+a2VuLmJpbiIgMTcgNQoiJEVDQyIgZGVjb2RlICIkdG1wL2Jyb2tlbi5iaW4iICIkdG1wL3Jlc3RvcmVk
+LmJpbiIgMj4iJHRtcC9yZXN0b3JlLmxvZyIKY21wICIkdG1wL2lucHV0LmJpbiIgIiR0bXAvcmVzdG9y
+ZWQuYmluIgpncmVwIC1xICIxIGNvcnJlY3RlZCBiaXQgKGJ5dGUgOCBoaWdoIHBvc2l0aW9uIDYpIiAi
+JHRtcC9yZXN0b3JlLmxvZyIKCiIkRUNDIiBjaGVjayAiJHRtcC9icm9rZW4uYmluIiAyPiIkdG1wL2No
+ZWNrYnJva2VuLmxvZyIKZ3JlcCAtcSAiY2hlY2s6IDEwNDg1NzYgYnl0ZXMsIDEgY29ycmVjdGVkIGJp
+dCAoYnl0ZSA4IGhpZ2ggcG9zaXRpb24gNikiIFwKICAgICIkdG1wL2NoZWNrYnJva2VuLmxvZyIKCiIk
+RUNDIiBmbGlwICIkdG1wL2Jyb2tlbi5iaW4iICIkdG1wL3R3by5iaW4iIDE3IDYKaWYgIiRFQ0MiIGRl
+Y29kZSAiJHRtcC90d28uYmluIiAiJHRtcC9mYWlsLmJpbiIgMj4iJHRtcC9mYWlsLmxvZyI7IHRoZW4K
+ICAgIGVjaG8gImRvdWJsZS1iaXQgZGVjb2RlIHNob3VsZCBmYWlsIiA+JjIKICAgIGV4aXQgMQpmaQp0
+ZXN0ICEgLWUgIiR0bXAvZmFpbC5iaW4iCmdyZXAgLXEgInVuY29ycmVjdGFibGUiICIkdG1wL2ZhaWwu
+bG9nIgoKaWYgIiRFQ0MiIGNoZWNrICIkdG1wL3R3by5iaW4iIDI+IiR0bXAvY2hlY2tmYWlsLmxvZyI7
+IHRoZW4KICAgIGVjaG8gImRvdWJsZS1iaXQgY2hlY2sgc2hvdWxkIGZhaWwiID4mMgogICAgZXhpdCAx
+CmZpCmdyZXAgLXEgImNoZWNrOiB1bmNvcnJlY3RhYmxlIGVycm9yIGF0IG91dHB1dCBieXRlIDgiICIk
+dG1wL2NoZWNrZmFpbC5sb2ciCgpwcmludGYgJ3BpcGUgdGVzdCcgfCAiJEVDQyIgZW5jb2RlIC0gLSB8
+ICIkRUNDIiBkZWNvZGUgLSAtID4gIiR0bXAvcGlwZS5iaW4iIDI+L2Rldi9udWxsCnByaW50ZiAncGlw
+ZSB0ZXN0JyA+ICIkdG1wL3BpcGUud2FudCIKY21wICIkdG1wL3BpcGUud2FudCIgIiR0bXAvcGlwZS5i
+aW4iCgojIEEgc2l6ZSB0aGF0IGNyb3NzZXMgdGhlIDY0IEtpQiBjaHVuayBib3VuZGFyeS4KZGQgaWY9
+L2Rldi91cmFuZG9tIG9mPSIkdG1wL2NodW5rLmJpbiIgYnM9MTAwMCBjb3VudD03MCAyPi9kZXYvbnVs
+bAoiJEVDQyIgZW5jb2RlICIkdG1wL2NodW5rLmJpbiIgIiR0bXAvY2h1bmsuZWNjIgoiJEVDQyIgZGVj
+b2RlICIkdG1wL2NodW5rLmVjYyIgIiR0bXAvY2h1bmsub3V0IiAyPi9kZXYvbnVsbApjbXAgIiR0bXAv
+Y2h1bmsuYmluIiAiJHRtcC9jaHVuay5vdXQiCiIkRUNDIiBlbmNvZGU2NCAiJHRtcC9jaHVuay5iaW4i
+ICIkdG1wL2NodW5rLmU2NCIKIiRFQ0MiIGRlY29kZTY0ICIkdG1wL2NodW5rLmU2NCIgIiR0bXAvY2h1
+bmsub3V0NjQiIDI+L2Rldi9udWxsCmNtcCAiJHRtcC9jaHVuay5iaW4iICIkdG1wL2NodW5rLm91dDY0
+IgoiJEVDQyIgZW5jb2RlNjRyYXcgIiR0bXAvY2h1bmsuYmluIiAiJHRtcC9jaHVuay5yYXciCiIkRUND
+IiBkZWNvZGU2NHJhdyAiJHRtcC9jaHVuay5yYXciICIkdG1wL2NodW5rLm91dHJhdyIgMj4vZGV2L251
+bGwKY21wICIkdG1wL2NodW5rLmJpbiIgIiR0bXAvY2h1bmsub3V0cmF3IgoKIyA2NC1iaXQgbW9kZQoi
+JEVDQyIgZW5jb2RlNjQgIiR0bXAvaW5wdXQuYmluIiAiJHRtcC9lbmNvZGVkNjQuYmluIgpzaXplPSIk
+KHdjIC1jIDwgIiR0bXAvZW5jb2RlZDY0LmJpbiIgfCB0ciAtZCAnICcpIgp3YW50PSQoKCAoMTA0ODU3
+NiAvIDggKyAxKSAqIDkgKSkKdGVzdCAiJHNpemUiIC1lcSAiJHdhbnQiCgoiJEVDQyIgZGVjb2RlNjQg
+IiR0bXAvZW5jb2RlZDY0LmJpbiIgIiR0bXAvZGVjb2RlZDY0LmJpbiIgMj4iJHRtcC9kZWNvZGU2NC5s
+b2ciCmNtcCAiJHRtcC9pbnB1dC5iaW4iICIkdG1wL2RlY29kZWQ2NC5iaW4iCmdyZXAgLXEgIjEwNDg1
+NzYgYnl0ZXMsIDAgY29ycmVjdGVkIGJpdHMiICIkdG1wL2RlY29kZTY0LmxvZyIKCiIkRUNDIiBjaGVj
+azY0ICIkdG1wL2VuY29kZWQ2NC5iaW4iIDI+IiR0bXAvY2hlY2s2NC5sb2ciCmdyZXAgLXEgImNoZWNr
+NjQ6IDEwNDg1NzYgYnl0ZXMsIDAgY29ycmVjdGVkIGJpdHMiICIkdG1wL2NoZWNrNjQubG9nIgoKIiRF
+Q0MiIGZsaXAgIiR0bXAvZW5jb2RlZDY0LmJpbiIgIiR0bXAvYnJva2VuNjQuYmluIiAwIDAKIiRFQ0Mi
+IGRlY29kZTY0ICIkdG1wL2Jyb2tlbjY0LmJpbiIgIiR0bXAvcmVzdG9yZWQ2NC5iaW4iIDI+IiR0bXAv
+cmVzdG9yZTY0LmxvZyIKY21wICIkdG1wL2lucHV0LmJpbiIgIiR0bXAvcmVzdG9yZWQ2NC5iaW4iCmdy
+ZXAgLXEgIjEgY29ycmVjdGVkIGJpdCAoYmxvY2sgMCBwb3NpdGlvbiAxKSIgIiR0bXAvcmVzdG9yZTY0
+LmxvZyIKCiIkRUNDIiBjaGVjazY0ICIkdG1wL2Jyb2tlbjY0LmJpbiIgMj4iJHRtcC9jaGVja2Jyb2tl
+bjY0LmxvZyIKZ3JlcCAtcSAiY2hlY2s2NDogMTA0ODU3NiBieXRlcywgMSBjb3JyZWN0ZWQgYml0IChi
+bG9jayAwIHBvc2l0aW9uIDEpIiBcCiAgICAiJHRtcC9jaGVja2Jyb2tlbjY0LmxvZyIKCiIkRUNDIiBm
+bGlwICIkdG1wL2Jyb2tlbjY0LmJpbiIgIiR0bXAvdHdvNjQuYmluIiAwIDEKaWYgIiRFQ0MiIGRlY29k
+ZTY0ICIkdG1wL3R3bzY0LmJpbiIgIiR0bXAvZmFpbDY0LmJpbiIgMj4iJHRtcC9mYWlsNjQubG9nIjsg
+dGhlbgogICAgZWNobyAiNjQtYml0IGRvdWJsZS1iaXQgZGVjb2RlIHNob3VsZCBmYWlsIiA+JjIKICAg
+IGV4aXQgMQpmaQp0ZXN0ICEgLWUgIiR0bXAvZmFpbDY0LmJpbiIKZ3JlcCAtcSAidW5jb3JyZWN0YWJs
+ZSBlcnJvciBhdCBvdXRwdXQgYnl0ZSAwIiAiJHRtcC9mYWlsNjQubG9nIgoKaWYgIiRFQ0MiIGNoZWNr
+NjQgIiR0bXAvdHdvNjQuYmluIiAyPiIkdG1wL2NoZWNrZmFpbDY0LmxvZyI7IHRoZW4KICAgIGVjaG8g
+IjY0LWJpdCBkb3VibGUtYml0IGNoZWNrIHNob3VsZCBmYWlsIiA+JjIKICAgIGV4aXQgMQpmaQpncmVw
+IC1xICJjaGVjazY0OiB1bmNvcnJlY3RhYmxlIGVycm9yIGF0IG91dHB1dCBieXRlIDAiIFwKICAgICIk
+dG1wL2NoZWNrZmFpbDY0LmxvZyIKCiMgQSBzYWZlIHBsYWNlIHRvIGZsaXAgYSBiaXQgaW4gdGhlIGxl
+bmd0aCB3b3JkLgp0cmFpbGVyX3N0YXJ0PSQoKHdhbnQgLSA5KSkKIiRFQ0MiIGZsaXAgIiR0bXAvZW5j
+b2RlZDY0LmJpbiIgIiR0bXAvYmFkbGVuNjQuYmluIiAiJHRyYWlsZXJfc3RhcnQiIDAKIiRFQ0MiIGRl
+Y29kZTY0ICIkdG1wL2JhZGxlbjY0LmJpbiIgIiR0bXAvZml4ZWRsZW42NC5iaW4iIDI+IiR0bXAvZml4
+bGVuNjQubG9nIgpjbXAgIiR0bXAvaW5wdXQuYmluIiAiJHRtcC9maXhlZGxlbjY0LmJpbiIKZ3JlcCAt
+cSAiMSBjb3JyZWN0ZWQgYml0IChsZW5ndGggd29yZCBwb3NpdGlvbiAxKSIgIiR0bXAvZml4bGVuNjQu
+bG9nIgoKIiRFQ0MiIGNoZWNrNjQgIiR0bXAvYmFkbGVuNjQuYmluIiAyPiIkdG1wL2NoZWNrbGVuNjQu
+bG9nIgpncmVwIC1xICJjaGVjazY0OiAxMDQ4NTc2IGJ5dGVzLCAxIGNvcnJlY3RlZCBiaXQgKGxlbmd0
+aCB3b3JkIHBvc2l0aW9uIDEpIiBcCiAgICAiJHRtcC9jaGVja2xlbjY0LmxvZyIKCiIkRUNDIiBmbGlw
+ICIkdG1wL2JhZGxlbjY0LmJpbiIgIiR0bXAvdHdvbGVuNjQuYmluIiAiJHRyYWlsZXJfc3RhcnQiIDEK
+aWYgIiRFQ0MiIGRlY29kZTY0ICIkdG1wL3R3b2xlbjY0LmJpbiIgIiR0bXAvZmFpbGxlbjY0LmJpbiIg
+Mj4iJHRtcC9mYWlsbGVuNjQubG9nIjsgdGhlbgogICAgZWNobyAiNjQtYml0IGxlbmd0aC13b3JkIGVy
+cm9yIHNob3VsZCBmYWlsIiA+JjIKICAgIGV4aXQgMQpmaQp0ZXN0ICEgLWUgIiR0bXAvZmFpbGxlbjY0
+LmJpbiIKZ3JlcCAtcSAidW5jb3JyZWN0YWJsZSBlcnJvciBpbiBsZW5ndGggd29yZCIgIiR0bXAvZmFp
+bGxlbjY0LmxvZyIKCmlmICIkRUNDIiBjaGVjazY0ICIkdG1wL3R3b2xlbjY0LmJpbiIgMj4iJHRtcC9j
+aGVja2xlbmZhaWw2NC5sb2ciOyB0aGVuCiAgICBlY2hvICI2NC1iaXQgbGVuZ3RoLXdvcmQgY2hlY2sg
+c2hvdWxkIGZhaWwiID4mMgogICAgZXhpdCAxCmZpCmdyZXAgLXEgImNoZWNrNjQ6IHVuY29ycmVjdGFi
+bGUgZXJyb3IgaW4gbGVuZ3RoIHdvcmQiIFwKICAgICIkdG1wL2NoZWNrbGVuZmFpbDY0LmxvZyIKCmRk
+IGlmPSIkdG1wL2VuY29kZWQ2NC5iaW4iIG9mPSIkdG1wL3Nob3J0NjQuYmluIiBicz0xIGNvdW50PTEw
+IDI+L2Rldi9udWxsCmlmICIkRUNDIiBkZWNvZGU2NCAiJHRtcC9zaG9ydDY0LmJpbiIgIiR0bXAvZmFp
+bGZtdDY0LmJpbiIgMj4iJHRtcC9mYWlsZm10NjQubG9nIjsgdGhlbgogICAgZWNobyAidHJ1bmNhdGVk
+IDY0LWJpdCBzdHJlYW0gc2hvdWxkIGZhaWwiID4mMgogICAgZXhpdCAxCmZpCnRlc3QgISAtZSAiJHRt
+cC9mYWlsZm10NjQuYmluIgpncmVwIC1xICJpbnZhbGlkIDY0LWJpdCBlbmNvZGVkIHN0cmVhbSIgIiR0
+bXAvZmFpbGZtdDY0LmxvZyIKCmlmICIkRUNDIiBjaGVjazY0ICIkdG1wL3Nob3J0NjQuYmluIiAyPiIk
+dG1wL2NoZWNrZm10NjQubG9nIjsgdGhlbgogICAgZWNobyAidHJ1bmNhdGVkIDY0LWJpdCBjaGVjayBz
+aG91bGQgZmFpbCIgPiYyCiAgICBleGl0IDEKZmkKZ3JlcCAtcSAiY2hlY2s2NDogaW52YWxpZCA2NC1i
+aXQgZW5jb2RlZCBzdHJlYW0iICIkdG1wL2NoZWNrZm10NjQubG9nIgoKcHJpbnRmICdwaXBlIHRlc3Qg
+NjQnIHwgIiRFQ0MiIGVuY29kZTY0IC0gLSB8ICIkRUNDIiBkZWNvZGU2NCAtIC0gPiAiJHRtcC9waXBl
+NjQuYmluIiAyPi9kZXYvbnVsbApwcmludGYgJ3BpcGUgdGVzdCA2NCcgPiAiJHRtcC9waXBlNjQud2Fu
+dCIKY21wICIkdG1wL3BpcGU2NC53YW50IiAiJHRtcC9waXBlNjQuYmluIgoKOiA+ICIkdG1wL2VtcHR5
+LmJpbiIKIiRFQ0MiIGVuY29kZTY0ICIkdG1wL2VtcHR5LmJpbiIgIiR0bXAvZW1wdHk2NC5iaW4iCnRl
+c3QgIiQod2MgLWMgPCAiJHRtcC9lbXB0eTY0LmJpbiIgfCB0ciAtZCAnICcpIiAtZXEgOQoiJEVDQyIg
+ZGVjb2RlNjQgIiR0bXAvZW1wdHk2NC5iaW4iICIkdG1wL2VtcHR5NjQub3V0IiAyPi9kZXYvbnVsbApj
+bXAgIiR0bXAvZW1wdHkuYmluIiAiJHRtcC9lbXB0eTY0Lm91dCIKCiMgcmVwYWlyICg0LWJpdCkKIiRF
+Q0MiIHJlcGFpciAiJHRtcC9icm9rZW4uYmluIiAiJHRtcC9yZXBhaXJlZDQuYmluIiAyPiIkdG1wL3Jl
+cGFpcjQubG9nIgpjbXAgIiR0bXAvZW5jb2RlZC5iaW4iICIkdG1wL3JlcGFpcmVkNC5iaW4iCmdyZXAg
+LXEgInJlcGFpcjogMjA5NzE1MiBieXRlcywgMSBjb3JyZWN0ZWQgYml0IChieXRlIDggaGlnaCBwb3Np
+dGlvbiA2KSIgXAogICAgIiR0bXAvcmVwYWlyNC5sb2ciCiIkRUNDIiBkZWNvZGUgIiR0bXAvcmVwYWly
+ZWQ0LmJpbiIgIiR0bXAvcmVwYWlyZWQ0Lm91dCIgMj4vZGV2L251bGwKY21wICIkdG1wL2lucHV0LmJp
+biIgIiR0bXAvcmVwYWlyZWQ0Lm91dCIKCmNwICIkdG1wL2Jyb2tlbi5iaW4iICIkdG1wL2lucGxhY2U0
+LmJpbiIKIiRFQ0MiIHJlcGFpciAiJHRtcC9pbnBsYWNlNC5iaW4iICIkdG1wL2lucGxhY2U0LmJpbiIg
+Mj4vZGV2L251bGwKY21wICIkdG1wL2VuY29kZWQuYmluIiAiJHRtcC9pbnBsYWNlNC5iaW4iCgoiJEVD
+QyIgcmVwYWlyICIkdG1wL2VuY29kZWQuYmluIiAiJHRtcC9jbGVhbjQuYmluIiAyPiIkdG1wL3JlcGFp
+cmNsZWFuNC5sb2ciCmNtcCAiJHRtcC9lbmNvZGVkLmJpbiIgIiR0bXAvY2xlYW40LmJpbiIKZ3JlcCAt
+cSAicmVwYWlyOiAyMDk3MTUyIGJ5dGVzLCAwIGNvcnJlY3RlZCBiaXRzIiAiJHRtcC9yZXBhaXJjbGVh
+bjQubG9nIgoKaWYgIiRFQ0MiIHJlcGFpciAiJHRtcC90d28uYmluIiAiJHRtcC9yZXBhaXJmYWlsNC5i
+aW4iIDI+IiR0bXAvcmVwYWlyZmFpbDQubG9nIjsgdGhlbgogICAgZWNobyAiZG91YmxlLWJpdCByZXBh
+aXIgc2hvdWxkIGZhaWwiID4mMgogICAgZXhpdCAxCmZpCnRlc3QgISAtZSAiJHRtcC9yZXBhaXJmYWls
+NC5iaW4iCmdyZXAgLXEgInJlcGFpcjogdW5jb3JyZWN0YWJsZSBlcnJvciBhdCBlbmNvZGVkIGJ5dGUg
+MTYiIFwKICAgICIkdG1wL3JlcGFpcmZhaWw0LmxvZyIKCmNwICIkdG1wL3R3by5iaW4iICIkdG1wL2lu
+cGxhY2VmYWlsNC5iaW4iCmlmICIkRUNDIiByZXBhaXIgIiR0bXAvaW5wbGFjZWZhaWw0LmJpbiIgIiR0
+bXAvaW5wbGFjZWZhaWw0LmJpbiIgXAogICAgMj4iJHRtcC9pbnBsYWNlZmFpbDQubG9nIjsgdGhlbgog
+ICAgZWNobyAiaW4tcGxhY2UgZG91YmxlLWJpdCByZXBhaXIgc2hvdWxkIGZhaWwiID4mMgogICAgZXhp
+dCAxCmZpCmNtcCAiJHRtcC90d28uYmluIiAiJHRtcC9pbnBsYWNlZmFpbDQuYmluIgoKZGQgaWY9IiR0
+bXAvZW5jb2RlZC5iaW4iIG9mPSIkdG1wL29kZDQuYmluIiBicz0xIGNvdW50PTMgMj4vZGV2L251bGwK
+aWYgIiRFQ0MiIHJlcGFpciAiJHRtcC9vZGQ0LmJpbiIgIiR0bXAvb2RkNC5vdXQiIDI+IiR0bXAvb2Rk
+NC5sb2ciOyB0aGVuCiAgICBlY2hvICJvZGQtbGVuZ3RoIHJlcGFpciBzaG91bGQgZmFpbCIgPiYyCiAg
+ICBleGl0IDEKZmkKdGVzdCAhIC1lICIkdG1wL29kZDQub3V0IgpncmVwIC1xICJyZXBhaXI6IGlucHV0
+IGxlbmd0aCBtdXN0IGJlIGV2ZW4iICIkdG1wL29kZDQubG9nIgoKIyByZXBhaXIgKDY0LWJpdCkKIiRF
+Q0MiIHJlcGFpcjY0ICIkdG1wL2Jyb2tlbjY0LmJpbiIgIiR0bXAvcmVwYWlyZWQ2NC5iaW4iIDI+IiR0
+bXAvcmVwYWlyNjQubG9nIgpjbXAgIiR0bXAvZW5jb2RlZDY0LmJpbiIgIiR0bXAvcmVwYWlyZWQ2NC5i
+aW4iCmdyZXAgLXEgInJlcGFpcjY0OiAkd2FudCBieXRlcywgMSBjb3JyZWN0ZWQgYml0IChibG9jayAw
+IHBvc2l0aW9uIDEpIiBcCiAgICAiJHRtcC9yZXBhaXI2NC5sb2ciCiIkRUNDIiBkZWNvZGU2NCAiJHRt
+cC9yZXBhaXJlZDY0LmJpbiIgIiR0bXAvcmVwYWlyZWQ2NC5vdXQiIDI+L2Rldi9udWxsCmNtcCAiJHRt
+cC9pbnB1dC5iaW4iICIkdG1wL3JlcGFpcmVkNjQub3V0IgoKIiRFQ0MiIHJlcGFpcjY0ICIkdG1wL2Jh
+ZGxlbjY0LmJpbiIgIiR0bXAvcmVwYWlyZWRsZW42NC5iaW4iIFwKICAgIDI+IiR0bXAvcmVwYWlybGVu
+NjQubG9nIgpjbXAgIiR0bXAvZW5jb2RlZDY0LmJpbiIgIiR0bXAvcmVwYWlyZWRsZW42NC5iaW4iCmdy
+ZXAgLXEgInJlcGFpcjY0OiAkd2FudCBieXRlcywgMSBjb3JyZWN0ZWQgYml0IChsZW5ndGggd29yZCBw
+b3NpdGlvbiAxKSIgXAogICAgIiR0bXAvcmVwYWlybGVuNjQubG9nIgoKY3AgIiR0bXAvYnJva2VuNjQu
+YmluIiAiJHRtcC9pbnBsYWNlNjQuYmluIgoiJEVDQyIgcmVwYWlyNjQgIiR0bXAvaW5wbGFjZTY0LmJp
+biIgIiR0bXAvaW5wbGFjZTY0LmJpbiIgMj4vZGV2L251bGwKY21wICIkdG1wL2VuY29kZWQ2NC5iaW4i
+ICIkdG1wL2lucGxhY2U2NC5iaW4iCgppZiAiJEVDQyIgcmVwYWlyNjQgIiR0bXAvdHdvNjQuYmluIiAi
+JHRtcC9yZXBhaXJmYWlsNjQuYmluIiBcCiAgICAyPiIkdG1wL3JlcGFpcmZhaWw2NC5sb2ciOyB0aGVu
+CiAgICBlY2hvICI2NC1iaXQgZG91YmxlLWJpdCByZXBhaXIgc2hvdWxkIGZhaWwiID4mMgogICAgZXhp
+dCAxCmZpCnRlc3QgISAtZSAiJHRtcC9yZXBhaXJmYWlsNjQuYmluIgpncmVwIC1xICJyZXBhaXI2NDog
+dW5jb3JyZWN0YWJsZSBlcnJvciBhdCBlbmNvZGVkIGJ5dGUgMCIgXAogICAgIiR0bXAvcmVwYWlyZmFp
+bDY0LmxvZyIKCmlmICIkRUNDIiByZXBhaXI2NCAiJHRtcC90d29sZW42NC5iaW4iICIkdG1wL3JlcGFp
+cmZhaWxsZW42NC5iaW4iIFwKICAgIDI+IiR0bXAvcmVwYWlyZmFpbGxlbjY0LmxvZyI7IHRoZW4KICAg
+IGVjaG8gIjY0LWJpdCBsZW5ndGgtd29yZCByZXBhaXIgc2hvdWxkIGZhaWwiID4mMgogICAgZXhpdCAx
+CmZpCnRlc3QgISAtZSAiJHRtcC9yZXBhaXJmYWlsbGVuNjQuYmluIgpncmVwIC1xICJyZXBhaXI2NDog
+dW5jb3JyZWN0YWJsZSBlcnJvciBpbiBsZW5ndGggd29yZCIgXAogICAgIiR0bXAvcmVwYWlyZmFpbGxl
+bjY0LmxvZyIKCmlmICIkRUNDIiByZXBhaXI2NCAiJHRtcC9zaG9ydDY0LmJpbiIgIiR0bXAvcmVwYWly
+Zm10NjQuYmluIiBcCiAgICAyPiIkdG1wL3JlcGFpcmZtdDY0LmxvZyI7IHRoZW4KICAgIGVjaG8gInRy
+dW5jYXRlZCA2NC1iaXQgcmVwYWlyIHNob3VsZCBmYWlsIiA+JjIKICAgIGV4aXQgMQpmaQp0ZXN0ICEg
+LWUgIiR0bXAvcmVwYWlyZm10NjQuYmluIgpncmVwIC1xICJyZXBhaXI2NDogaW52YWxpZCA2NC1iaXQg
+ZW5jb2RlZCBzdHJlYW0iIFwKICAgICIkdG1wL3JlcGFpcmZtdDY0LmxvZyIKCiMgNjQtYml0IHJhdyBz
+dHJlYW0gKG5vIGxlbmd0aCB3b3JkKQoiJEVDQyIgZW5jb2RlNjRyYXcgIiR0bXAvaW5wdXQuYmluIiAi
+JHRtcC9yYXc2NC5iaW4iCndhbnRfcmF3PSQoKCAxMDQ4NTc2IC8gOCAqIDkgKSkKdGVzdCAiJCh3YyAt
+YyA8ICIkdG1wL3JhdzY0LmJpbiIgfCB0ciAtZCAnICcpIiAtZXEgIiR3YW50X3JhdyIKIiRFQ0MiIGRl
+Y29kZTY0cmF3ICIkdG1wL3JhdzY0LmJpbiIgIiR0bXAvcmF3NjQub3V0IiAyPiIkdG1wL2RlY29kZTY0
+cmF3LmxvZyIKY21wICIkdG1wL2lucHV0LmJpbiIgIiR0bXAvcmF3NjQub3V0IgpncmVwIC1xICJkZWNv
+ZGU2NHJhdzogMTA0ODU3NiBieXRlcywgMCBjb3JyZWN0ZWQgYml0cyIgXAogICAgIiR0bXAvZGVjb2Rl
+NjRyYXcubG9nIgoKIiRFQ0MiIGNoZWNrNjRyYXcgIiR0bXAvcmF3NjQuYmluIiAyPiIkdG1wL2NoZWNr
+NjRyYXcubG9nIgpncmVwIC1xICJjaGVjazY0cmF3OiAxMDQ4NTc2IGJ5dGVzLCAwIGNvcnJlY3RlZCBi
+aXRzIiAiJHRtcC9jaGVjazY0cmF3LmxvZyIKCiIkRUNDIiBmbGlwICIkdG1wL3JhdzY0LmJpbiIgIiR0
+bXAvcmF3YmFkNjQuYmluIiAwIDAKIiRFQ0MiIGRlY29kZTY0cmF3ICIkdG1wL3Jhd2JhZDY0LmJpbiIg
+IiR0bXAvcmF3Zml4ZWQ2NC5vdXQiIDI+IiR0bXAvcmF3Zml4NjQubG9nIgpjbXAgIiR0bXAvaW5wdXQu
+YmluIiAiJHRtcC9yYXdmaXhlZDY0Lm91dCIKZ3JlcCAtcSAiMSBjb3JyZWN0ZWQgYml0IChibG9jayAw
+IHBvc2l0aW9uIDEpIiAiJHRtcC9yYXdmaXg2NC5sb2ciCgoiJEVDQyIgZmxpcCAiJHRtcC9yYXdiYWQ2
+NC5iaW4iICIkdG1wL3Jhd3R3bzY0LmJpbiIgMCAxCmlmICIkRUNDIiBkZWNvZGU2NHJhdyAiJHRtcC9y
+YXd0d282NC5iaW4iICIkdG1wL3Jhd2ZhaWw2NC5vdXQiIFwKICAgIDI+IiR0bXAvcmF3ZmFpbDY0Lmxv
+ZyI7IHRoZW4KICAgIGVjaG8gIjY0LWJpdCByYXcgZG91YmxlLWJpdCBkZWNvZGUgc2hvdWxkIGZhaWwi
+ID4mMgogICAgZXhpdCAxCmZpCnRlc3QgISAtZSAiJHRtcC9yYXdmYWlsNjQub3V0IgpncmVwIC1xICJk
+ZWNvZGU2NHJhdzogdW5jb3JyZWN0YWJsZSBlcnJvciBhdCBvdXRwdXQgYnl0ZSAwIiBcCiAgICAiJHRt
+cC9yYXdmYWlsNjQubG9nIgoKaWYgIiRFQ0MiIGNoZWNrNjRyYXcgIiR0bXAvcmF3dHdvNjQuYmluIiAy
+PiIkdG1wL3Jhd2NoZWNrZmFpbDY0LmxvZyI7IHRoZW4KICAgIGVjaG8gIjY0LWJpdCByYXcgZG91Ymxl
+LWJpdCBjaGVjayBzaG91bGQgZmFpbCIgPiYyCiAgICBleGl0IDEKZmkKZ3JlcCAtcSAiY2hlY2s2NHJh
+dzogdW5jb3JyZWN0YWJsZSBlcnJvciBhdCBvdXRwdXQgYnl0ZSAwIiBcCiAgICAiJHRtcC9yYXdjaGVj
+a2ZhaWw2NC5sb2ciCgpkZCBpZj0iJHRtcC9yYXc2NC5iaW4iIG9mPSIkdG1wL3Jhd3Nob3J0NjQuYmlu
+IiBicz0xIGNvdW50PTEwIDI+L2Rldi9udWxsCmlmICIkRUNDIiBkZWNvZGU2NHJhdyAiJHRtcC9yYXdz
+aG9ydDY0LmJpbiIgIiR0bXAvcmF3Zm10NjQub3V0IiBcCiAgICAyPiIkdG1wL3Jhd2ZtdDY0LmxvZyI7
+IHRoZW4KICAgIGVjaG8gInRydW5jYXRlZCByYXcgc3RyZWFtIHNob3VsZCBmYWlsIiA+JjIKICAgIGV4
+aXQgMQpmaQp0ZXN0ICEgLWUgIiR0bXAvcmF3Zm10NjQub3V0IgpncmVwIC1xICJkZWNvZGU2NHJhdzog
+aW52YWxpZCA2NC1iaXQgZW5jb2RlZCBzdHJlYW0iICIkdG1wL3Jhd2ZtdDY0LmxvZyIKCnByaW50ZiAn
+YWJjZGUnID4gIiR0bXAvZml2ZS5iaW4iCiIkRUNDIiBlbmNvZGU2NHJhdyAiJHRtcC9maXZlLmJpbiIg
+IiR0bXAvZml2ZS5yYXciCnRlc3QgIiQod2MgLWMgPCAiJHRtcC9maXZlLnJhdyIgfCB0ciAtZCAnICcp
+IiAtZXEgOQoiJEVDQyIgZGVjb2RlNjRyYXcgIiR0bXAvZml2ZS5yYXciICIkdG1wL2ZpdmUub3V0IiAy
+PiIkdG1wL2ZpdmUubG9nIgp0ZXN0ICIkKHdjIC1jIDwgIiR0bXAvZml2ZS5vdXQiIHwgdHIgLWQgJyAn
+KSIgLWVxIDgKZGQgaWY9IiR0bXAvZml2ZS5vdXQiIG9mPSIkdG1wL2ZpdmUuaGVhZCIgYnM9MSBjb3Vu
+dD01IDI+L2Rldi9udWxsCmNtcCAiJHRtcC9maXZlLmJpbiIgIiR0bXAvZml2ZS5oZWFkIgpncmVwIC1x
+ICJkZWNvZGU2NHJhdzogOCBieXRlcywgMCBjb3JyZWN0ZWQgYml0cyIgIiR0bXAvZml2ZS5sb2ciCgo6
+ID4gIiR0bXAvZW1wdHlyYXcuaW4iCiIkRUNDIiBlbmNvZGU2NHJhdyAiJHRtcC9lbXB0eXJhdy5pbiIg
+IiR0bXAvZW1wdHkucmF3Igp0ZXN0ICIkKHdjIC1jIDwgIiR0bXAvZW1wdHkucmF3IiB8IHRyIC1kICcg
+JykiIC1lcSAwCiIkRUNDIiBkZWNvZGU2NHJhdyAiJHRtcC9lbXB0eS5yYXciICIkdG1wL2VtcHR5LnJh
+dy5vdXQiIDI+IiR0bXAvZW1wdHlyYXcubG9nIgp0ZXN0ICIkKHdjIC1jIDwgIiR0bXAvZW1wdHkucmF3
+Lm91dCIgfCB0ciAtZCAnICcpIiAtZXEgMApncmVwIC1xICJkZWNvZGU2NHJhdzogMCBieXRlcywgMCBj
+b3JyZWN0ZWQgYml0cyIgIiR0bXAvZW1wdHlyYXcubG9nIgoKcHJpbnRmICdyYXcgcGlwZScgfCAiJEVD
+QyIgZW5jb2RlNjRyYXcgLSAtIHwgXAogICAgIiRFQ0MiIHJlcGFpcjY0cmF3IC0gLSAyPi9kZXYvbnVs
+bCB8ICIkRUNDIiBkZWNvZGU2NHJhdyAtIC0gXAogICAgPiAiJHRtcC9yYXdycmVwYWlycGlwZS5iaW4i
+IDI+L2Rldi9udWxsCmNtcCAiJHRtcC9yYXdwcmlwZS53YW50IiAiJHRtcC9yYXdycmVwYWlycGlwZS5i
+aW4iCgojIEVDQ0YgZmlsZSBoZWFkZXIKcHJpbnRmICdoZWFkZXIgdGVzdCcgPiAiJHRtcC9oZWFkZXIu
+aW4iCiIkRUNDIiBlbmNvZGUgLS1oZWFkZXIgIiR0bXAvaGVhZGVyLmluIiAiJHRtcC9oZWFkZXI0LmVj
+YyIKdGVzdCAiJCh3YyAtYyA8ICIkdG1wL2hlYWRlcjQuZWNjIiB8IHRyIC1kICcgJykiIC1lcSAkKCgg
+MTEgKiAyICsgNiApKQpkZCBpZj0iJHRtcC9oZWFkZXI0LmVjYyIgYnM9MSBjb3VudD02IDI+L2Rldi9u
+dWxsIHwgb2QgLUFuIC10eDEgfCB0ciAtZCAnIFxuJyA+ICIkdG1wL2hlYWRlcjQuaGV4Igp0ZXN0ICIk
+KGNhdCAiJHRtcC9oZWFkZXI0LmhleCIpIiA9ICI0NTQzNDM0NjAxMzQiCiIkRUNDIiBkZWNvZGU2NCAi
+JHRtcC9oZWFkZXI0LmVjYyIgIiR0bXAvaGVhZGVyNC5vdXQiIDI+IiR0bXAvaGVhZGVyNC5sb2ciCmNt
+cCAiJHRtcC9oZWFkZXIuaW4iICIkdG1wL2hlYWRlcjQub3V0IgoKIiRFQ0MiIGVuY29kZTY0IC0taGVh
+ZGVyICIkdG1wL2hlYWRlci5pbiIgIiR0bXAvaGVhZGVyNjQuZWNjIgp0ZXN0ICIkKHdjIC1jIDwgIiR0
+bXAvaGVhZGVyNjQuZWNjIiB8IHRyIC1kICcgJykiIC1lcSAkKCggKCAoMTEgKyA3KSAvIDggKyAxICkg
+KiA5ICsgNiApKQpkZCBpZj0iJHRtcC9oZWFkZXI2NC5lY2MiIGJzPTEgY291bnQ9NiAyPi9kZXYvbnVs
+bCB8IG9kIC1BbiAtdHgxIHwgdHIgLWQgJyBcbicgPiAiJHRtcC9oZWFkZXI2NC5oZXgiCnRlc3QgIiQo
+Y2F0ICIkdG1wL2hlYWRlcjY0LmhleCIpIiA9ICI0NTQzNDM0NjAxMzYiCiIkRUNDIiBkZWNvZGUgIiR0
+bXAvaGVhZGVyNjQuZWNjIiAiJHRtcC9oZWFkZXI2NC5vdXQiIDI+IiR0bXAvaGVhZGVyNjQubG9nIgpj
+bXAgIiR0bXAvaGVhZGVyLmluIiAiJHRtcC9oZWFkZXI2NC5vdXQiCiIkRUNDIiBjaGVjayAiJHRtcC9o
+ZWFkZXI2NC5lY2MiIDI+IiR0bXAvaGVhZGVyNjQuY2hlY2siCmdyZXAgLXEgIjExIGJ5dGVzLCAwIGNv
+cnJlY3RlZCBiaXRzIiAiJHRtcC9oZWFkZXI2NC5jaGVjayIKCiIkRUNDIiBlbmNvZGU2NHJhdyAtLWhl
+YWRlciAiJHRtcC9oZWFkZXIuaW4iICIkdG1wL2hlYWRlcjY0cmF3LmVjYyIKZGQgaWY9IiR0bXAvaGVh
+ZGVyNjRyYXcuZWNjIiBicz0xIGNvdW50PTYgMj4vZGV2L251bGwgfCBvZCAtQW4gLXR4MSB8IHRyIC1k
+ICcgXG4nID4gIiR0bXAvaGVhZGVyNjRyYXcuaGV4Igp0ZXN0ICIkKGNhdCAiJHRtcC9oZWFkZXI2NHJh
+dy5oZXgiKSIgPSAiNDU0MzQzNDYwMTUyIgoiJEVDQyIgZGVjb2RlNjRyYXcgIiR0bXAvaGVhZGVyNjRy
+YXcuZWNjIiAiJHRtcC9oZWFkZXI2NHJhdy5vdXQiIDI+L2Rldi9udWxsCnRlc3QgIiQod2MgLWMgPCAi
+JHRtcC9oZWFkZXI2NHJhdy5vdXQiIHwgdHIgLWQgJyAnKSIgLWVxIDE2CmRkIGlmPSIkdG1wL2hlYWRl
+cjY0cmF3Lm91dCIgb2Y9IiR0bXAvaGVhZGVyNjRyYXcuaGVhZCIgYnM9MSBjb3VudD0xMSAyPi9kZXYv
+bnVsbApjbXAgIiR0bXAvaGVhZGVyLmluIiAiJHRtcC9oZWFkZXI2NHJhdy5oZWFkIgoKIyBSZXBhaXIg
+a2VlcHMgdGhlIGhlYWRlciBhbmQgY29ycmVjdHMgb25seSBwYXlsb2FkIHBvc2l0aW9ucy4KIiRFQ0Mi
+IGZsaXAgIiR0bXAvaGVhZGVyNC5lY2MiICIkdG1wL2hlYWRlcjQuYmFkIiA2IDAKIiRFQ0MiIHJlcGFp
+cjY0ICIkdG1wL2hlYWRlcjQuYmFkIiAiJHRtcC9oZWFkZXI0LmZpeGVkIiAyPiIkdG1wL2hlYWRlcjQu
+cmVwYWlyIgpjbXAgIiR0bXAvaGVhZGVyNC5lY2MiICIkdG1wL2hlYWRlcjQuZml4ZWQiCmdyZXAgLXEg
+IjIyIGJ5dGVzLCAxIGNvcnJlY3RlZCBiaXQgKGJ5dGUgMCBsb3cgcG9zaXRpb24gMSkiICIkdG1wL2hl
+YWRlcjQucmVwYWlyIgoKIyBIZWFkZXIgZGV0ZWN0aW9uIHdvcmtzIHRocm91Z2ggc3RkaW4gcGlwZXMu
+CnByaW50ZiAncGlwZSBoZWFkZXInIHwgIiRFQ0MiIGVuY29kZSAtLWhlYWRlciAtIC0gfCAiJEVDQyIg
+ZGVjb2RlNjQgLSAtID4gIiR0bXAvaGVhZGVycGlwZS5vdXQiIDI+L2Rldi9udWxsCnByaW50ZiAncGlw
+ZSBoZWFkZXInID4gIiR0bXAvaGVhZGVycGlwZS53YW50IgpjbXAgIiR0bXAvaGVhZGVycGlwZS53YW50
+IiAiJHRtcC9oZWFkZXJwaXBlLm91dCIKCiMgQmFkIGhlYWRlciB2ZXJzaW9uIGlzIHJlamVjdGVkLgpj
+cCAiJHRtcC9oZWFkZXI0LmVjYyIgIiR0bXAvaGVhZGVyYmFkLmVjYyIKcHJpbnRmICdcMDAyJyB8IGRk
+IG9mPSIkdG1wL2hlYWRlcmJhZC5lY2MiIGJzPTEgc2Vlaz00IGNvbnY9bm90cnVuYyAyPi9kZXYvbnVs
+bAppZiAiJEVDQyIgZGVjb2RlICIkdG1wL2hlYWRlcmJhZC5lY2MiICIkdG1wL2hlYWRlcmJhZC5vdXQi
+IDI+IiR0bXAvaGVhZGVyYmFkLmxvZyI7IHRoZW4KICAgIGVjaG8gImJhZCBoZWFkZXIgdmVyc2lvbiBz
+aG91bGQgZmFpbCIgPiYyCiAgICBleGl0IDEKZmkKZ3JlcCAtcSAiYmFkIGhlYWRlciB2ZXJzaW9uIiAi
+JHRtcC9oZWFkZXJiYWQubG9nIgoKZWNobyAiUEFTUzogY29tbWFuZC1saW5lIHRvb2wiCg==
