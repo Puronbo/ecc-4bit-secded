@@ -5,6 +5,11 @@ select, textarea, input[type=file] { width: 100%; box-sizing: border-box; backgr
 textarea { resize: vertical; }
 .row { display: flex; gap: 6px; margin: 8px 0; }
 button { flex: 1; background: #4f8cff; color: #fff; border: 0; padding: 6px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+button:hover { filter: brightness(1.1); }
+button:focus, select:focus, textarea:focus, input:focus, a:focus { outline: 2px solid #4f8cff; outline-offset: 2px; }
 #status { font-family: ui-monospace, monospace; font-size: 11px; min-height: 14px; }
 #status.ok { color: #6bff9a; }
 #status.err { color: #ff6b6b; }
+.hint { font-size: 11px; color: #9aa3b2; margin: 8px 0 0; }
+.footer { font-size: 12px; margin: 8px 0 0; }
+.footer a { color: #4f8cff; }

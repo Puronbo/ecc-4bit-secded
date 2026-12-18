@@ -9,6 +9,10 @@
   vector tests.
 - Add malformed-input tests for the JavaScript binding.
 - Add npm publish automation with provenance to the release workflow.
+- Fix the browser extension to use the saved default mode for context-menu
+  actions and to handle all three code modes in the result page.
+- Add extension icons, keyboard shortcuts, a demo link, strict extension CSP,
+  input validation, and selection/file size limits.
 
 ## 1.4.0 - 2026-12-17
 
