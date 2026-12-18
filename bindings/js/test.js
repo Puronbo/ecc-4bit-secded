@@ -1,4 +1,4 @@
-import { encode, decode, encode64, decode64, encode64Raw, decode64Raw, decodeWithStats, decode64WithStats, decode64RawWithStats, ECC4_ENCODE, encode64Value, decode64Value, decode4 } from './ecc.js';
+import { encode, decode, encode64, decode64, encode64Raw, decode64Raw, decodeWithStats, decode64WithStats, decode64RawWithStats, ECC4_ENCODE, encode64Value, decode64Value, decode4, HEADER_SIZE, addHeader, headerFor, readHeader } from './ecc.js';
 
 function eq(a, b) {
     if (a.length !== b.length) return false;
@@ -221,3 +221,25 @@ for (let d = 0; d < 16; d++) {
   }
 }
 console.log('PASS: js malformed input');
+{
+  // Optional file header: magic, version, and mode byte.
+  for (const mode of ['4', '64', '64raw']) {
+    const header = headerFor(mode);
+    if (header.length !== HEADER_SIZE) { console.log('ERROR: header length'); process.exit(1); }
+    const wrapped = addHeader(mode, new Uint8Array([1, 2, 3]));
+    const parsed = readHeader(wrapped);
+    if (parsed === null || parsed.mode !== mode || parsed.version !== 1) {
+      console.log('ERROR: header round trip'); process.exit(1);
+    }
+    if (Array.from(parsed.data).join(',') !== '1,2,3') { console.log('ERROR: header data'); process.exit(1); }
+  }
+  if (readHeader(encode(input)) !== null) { console.log('ERROR: raw data has header'); process.exit(1); }
+  expectThrow(() => headerFor('bad'), 'unknown header mode');
+  const badVersion = addHeader('4', new Uint8Array(0));
+  badVersion[4] = 2;
+  expectThrow(() => readHeader(badVersion), 'bad header version');
+  const badMode = addHeader('4', new Uint8Array(0));
+  badMode[5] = 0x39;
+  expectThrow(() => readHeader(badMode), 'bad header mode');
+}
+console.log('PASS: js file header');
