@@ -100,7 +100,7 @@ async function runStreamFile(m, action, file, onProgress, isCancelled) {
     const done = await workerCall({ type: 'finish', streamId });
     if (done.data && done.data.length) parts.push(done.data);
     if (done.corrections && done.corrections.length) corrections.push(...done.corrections);
-    return { ...done.summary, corrections };
+    return { ...done.summary, corrections, parts };
   } catch (err) {
     try { await workerCall({ type: 'abort', streamId }); } catch (e) { /* ignore */ }
     throw err;
@@ -242,11 +242,11 @@ async function processFile(action) {
       const buf = new Uint8Array(await f.arrayBuffer());
       result = await run(m, action, buf);
     }
-    const parts = result.data && result.data.length ? [result.data] : [];
+    const parts = result.parts || (result.data && result.data.length ? [result.data] : []);
     const name = action === 'encode' ? `${f.name}.ecc` : (f.name.replace(/\.ecc$/, '') || 'decoded.bin');
     downloadParts(parts, name);
     if (action === 'encode') {
-      setStatus('fileStatus', `Encoded ${f.size} -> ${result.data.length} bytes (${modeLabel(m)}).`);
+      setStatus('fileStatus', `Encoded ${f.size} -> ${result.stats.bytes} bytes (${modeLabel(m)}).`);
     } else {
       setStatus('fileStatus',
         `${detected}Decoded ${f.size} -> ${result.stats.bytes} bytes (${modeLabel(m)}), ${correctionSummary(m, result)}.`);
