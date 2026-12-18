@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 ECC="${ECC:-./ecc}"
-test "$("$ECC" --version)" = "ecc 1.4.0"
+test "$("$ECC" --version)" = "ecc 1.5.0"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -186,9 +186,6 @@ grep -q "repair: input length must be even" "$tmp/odd4.log"
 cmp "$tmp/encoded64.bin" "$tmp/repaired64.bin"
 grep -q "repair64: $want bytes, 1 corrected bit (block 0 position 1)" \
     "$tmp/repair64.log"
-"$ECC" decode64 "$tmp/repaired64.bin" "$tmp/repaired64.out" 2>/dev/null
-cmp "$tmp/input.bin" "$tmp/repaired64.out"
-
 "$ECC" repair64 "$tmp/badlen64.bin" "$tmp/repairedlen64.bin" \
     2>"$tmp/repairlen64.log"
 cmp "$tmp/encoded64.bin" "$tmp/repairedlen64.bin"

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-18
+
 - Add shared ECCF header helpers to the C core (`ecc_header_write`,
   `ecc_header_read`). The C CLI adds the header with `--header` and reads it
   automatically on decode, check, and repair. The C++, Python, and Go bindings

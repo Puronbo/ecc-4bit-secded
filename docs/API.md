@@ -4,7 +4,7 @@ This document describes the public C API declared in `include/ecc.h`.
 
 ## Version
 
-- `ECC_VERSION` is `"1.4.0"`.
+- `ECC_VERSION` is `"1.5.0"`.
 
 ## Constants
 
