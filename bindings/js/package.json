@@ -6,6 +6,9 @@
   "main": "./ecc.cjs",
   "module": "./ecc.js",
   "types": "./ecc.d.ts",
+  "bin": {
+    "ecc-secded": "./cli.js"
+  },
   "exports": {
     ".": {
       "types": "./ecc.d.ts",
@@ -19,12 +22,13 @@
     "ecc.js",
     "ecc.cjs",
     "ecc.d.ts",
+    "cli.js",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "node build.js",
-    "test": "node test.js"
+    "test": "node test.js && node cli.test.js"
   },
   "keywords": [
     "ecc",

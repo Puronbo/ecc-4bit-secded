@@ -11,4 +11,4 @@ for DST in site/ecc.js extensions/browser/ecc.js; do
     cp "$SRC" "$DST"
   fi
 done
-[ "$CHECK" = "1" ] && echo OK
+if [ "$CHECK" = "1" ]; then echo OK; fi
