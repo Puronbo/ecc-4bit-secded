@@ -1,11 +1,13 @@
-import { createStreamJob, runJob } from './codec-jobs.js';
+import { createStreamJob, initWasm, runJob } from './codec-jobs.js';
 
 const streams = new Map();
+const codecReady = initWasm();
 
-self.onmessage = (event) => {
+self.onmessage = async (event) => {
   const msg = event.data;
   const { id, type } = msg;
   try {
+    await codecReady;
     if (type === 'start') {
       streams.set(msg.streamId, createStreamJob(msg.mode, msg.action));
       self.postMessage({ id, ok: true, type: 'started' });

@@ -1,4 +1,4 @@
-const CACHE = 'ecc-v3';
+const CACHE = 'ecc-v6';
 const ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,15 @@ const ASSETS = [
   '/ecc.js',
   '/codec-jobs.js',
   '/codec-worker.js',
+  '/wasm-codec.js',
+  '/wasm/loader.js',
+  '/wasm/chunks/chunk-0.js',
+  '/wasm/chunks/chunk-1.js',
+  '/wasm/chunks/chunk-2.js',
+  '/wasm/chunks/chunk-3.js',
+  '/wasm/chunks/chunk-4.js',
+  '/wasm/chunks/chunk-5.js',
+  '/wasm/chunks/chunk-6.js',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',

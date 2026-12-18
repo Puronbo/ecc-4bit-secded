@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'">
 <title>ECC Web Demo — SECDED encode / decode</title>
 <meta name="description" content="Encode and decode text or files with SECDED error-correcting codes, in the browser.">
 <link rel="stylesheet" href="styles.css">
@@ -70,7 +70,7 @@
     </div>
     <progress id="fileProgress" max="100" value="0" aria-label="File progress"></progress>
     <p class="status" id="fileStatus" role="status" aria-live="polite"></p>
-    <p class="hint">Files of 256 KiB or more are processed in chunks in a Web Worker. You can cancel at any time.</p>
+    <p class="hint">Files of 256 KiB or more are processed in chunks in a Web Worker. You can cancel at any time. A WebAssembly build of the C library is used when it loads; pure JavaScript is the fallback.</p>
   </section>
 
   <section class="card">
@@ -100,7 +100,7 @@
   </section>
 
   <section class="card">
-    <h2>Benchmark (64-bit)</h2>
+    <h2>Benchmark (64-bit, pure JS vs WebAssembly)</h2>
     <button id="benchBtn">Run on 1 MB</button>
     <p class="status" id="benchStatus" role="status" aria-live="polite"></p>
   </section>

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Use the WebAssembly build of the C codec in the web demo when it loads, with
+  the pure JavaScript binding as the fallback. The benchmark card now compares
+  pure JS and WebAssembly on 1 MB.
+- Fix 4-bit streaming decode to report correct codeword positions across chunk
+  boundaries, and batch 64-bit streaming decode for the WebAssembly path.
+- Fix large file downloads in the web demo: the worker stream now returns its
+  output parts to the page.
+
 - Add `decodeWithStats`, `decode64WithStats`, and `decode64RawWithStats` to
   the JavaScript binding. They return corrected bit positions and counts.
 - Add the `ecc-secded` Node.js command-line tool to the npm package.

@@ -1,7 +1,10 @@
 import { ECC4_ENCODE, decode4, decode64RawWithStats } from './ecc.js';
 import {
-  correctionSummary, detectMode, formatCorrections, modeLabel, runJob,
+  correctionSummary, decodeMode, detectMode, encodeMode, formatCorrections,
+  initWasm, modeLabel, runJob, wasmReady,
 } from './codec-jobs.js';
+
+const codecReady = initWasm();
 
 const $ = (id) => document.getElementById(id);
 const WORKER_THRESHOLD = 256 * 1024;
@@ -70,6 +73,7 @@ function runInWorker(m, action, bytes) {
 }
 
 async function run(m, action, bytes) {
+  await codecReady;
   if (bytes.length >= WORKER_THRESHOLD && typeof Worker !== 'undefined') {
     return runInWorker(m, action, bytes);
   }
@@ -96,7 +100,7 @@ async function runStreamFile(m, action, file, onProgress, isCancelled) {
     const done = await workerCall({ type: 'finish', streamId });
     if (done.data && done.data.length) parts.push(done.data);
     if (done.corrections && done.corrections.length) corrections.push(...done.corrections);
-    return { ...done.summary, corrections };
+    return { ...done.summary, corrections, parts };
   } catch (err) {
     try { await workerCall({ type: 'abort', streamId }); } catch (e) { /* ignore */ }
     throw err;
@@ -238,11 +242,11 @@ async function processFile(action) {
       const buf = new Uint8Array(await f.arrayBuffer());
       result = await run(m, action, buf);
     }
-    const parts = result.data && result.data.length ? [result.data] : [];
+    const parts = result.parts || (result.data && result.data.length ? [result.data] : []);
     const name = action === 'encode' ? `${f.name}.ecc` : (f.name.replace(/\.ecc$/, '') || 'decoded.bin');
     downloadParts(parts, name);
     if (action === 'encode') {
-      setStatus('fileStatus', `Encoded ${f.size} -> ${result.data.length} bytes (${modeLabel(m)}).`);
+      setStatus('fileStatus', `Encoded ${f.size} -> ${result.stats.bytes} bytes (${modeLabel(m)}).`);
     } else {
       setStatus('fileStatus',
         `${detected}Decoded ${f.size} -> ${result.stats.bytes} bytes (${modeLabel(m)}), ${correctionSummary(m, result)}.`);
@@ -268,17 +272,30 @@ function downloadParts(parts, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-$('benchBtn').addEventListener('click', () => {
+$('benchBtn').addEventListener('click', async () => {
+  await codecReady;
   const size = 1024 * 1024;
   const data = new Uint8Array(size);
   for (let i = 0; i < size; i++) data[i] = i & 0xff;
   const t0 = performance.now();
-  const enc = runJob({ mode: '64', action: 'encode', bytes: data });
+  const jsEnc = encodeMode('64', data);
   const t1 = performance.now();
-  const dec = runJob({ mode: '64', action: 'decode', bytes: enc.data });
+  const jsDec = decodeMode('64', jsEnc);
   const t2 = performance.now();
-  $('benchStatus').textContent = `encode ${(size / 1024 / 1024).toFixed(2)} MB in ${(t1 - t0).toFixed(1)} ms; decode in ${(t2 - t1).toFixed(1)} ms; ok=${eq(dec.data, data)}`;
-  $('benchStatus').className = 'status ok';
+  const hasWasm = wasmReady();
+  let wasmText = 'WebAssembly not available';
+  let ok = eq(jsDec.data, data);
+  if (hasWasm) {
+    const t3 = performance.now();
+    const wasmEnc = runJob({ mode: '64', action: 'encode', bytes: data });
+    const t4 = performance.now();
+    const wasmDec = runJob({ mode: '64', action: 'decode', bytes: wasmEnc.data });
+    const t5 = performance.now();
+    ok = ok && eq(wasmDec.data, data);
+    wasmText = `WebAssembly: encode in ${(t4 - t3).toFixed(1)} ms, decode in ${(t5 - t4).toFixed(1)} ms`;
+  }
+  $('benchStatus').textContent = `Pure JS: encode in ${(t1 - t0).toFixed(1)} ms, decode in ${(t2 - t1).toFixed(1)} ms. ${wasmText}. ok=${ok}`;
+  $('benchStatus').className = ok ? 'status ok' : 'status err';
 });
 
 function eq(a, b) {
@@ -287,7 +304,8 @@ function eq(a, b) {
   return true;
 }
 
-$('compareBtn').addEventListener('click', () => {
+$('compareBtn').addEventListener('click', async () => {
+  await codecReady;
   const size = 256 * 1024;
   const data = new Uint8Array(size);
   for (let i = 0; i < size; i++) data[i] = (i * 31 + 7) & 0xff;

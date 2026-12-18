@@ -2,6 +2,9 @@ import {
   encode, decode, encode64, decode64, encode64Raw, decode64Raw,
   decodeWithStats, decode64WithStats, decode64RawWithStats,
 } from './ecc.js';
+import { initWasm, wasmDecode, wasmEncode, wasmReady } from './wasm-codec.js';
+
+export { initWasm, wasmReady };
 
 export const MODES = ['4', '64', '64raw'];
 
@@ -34,11 +37,68 @@ export function decodeMode(mode, bytes) {
   return { ...decodeWithStats(bytes), payloadBlocks: 0 };
 }
 
+// Use the WebAssembly build when it is loaded, and the pure JavaScript code
+// otherwise. Decode falls back to JavaScript for corrected input so that the
+// exact bit positions and error messages stay available.
+export function encodeFast(mode, bytes) {
+  const m = normalizeMode(mode);
+  if (wasmReady()) {
+    try { return wasmEncode(m, bytes); } catch (err) { /* use JS fallback */ }
+  }
+  return encodeMode(m, bytes);
+}
+
+export function decodeFast(mode, bytes) {
+  const m = normalizeMode(mode);
+  if (wasmReady()) {
+    try {
+      const result = wasmDecode(m, bytes);
+      if (result.stats.correctedBits === 0) {
+        const payloadBlocks = m === '64' ? bytes.length / 9 - 1 : m === '64raw' ? bytes.length / 9 : 0;
+        return {
+          data: result.data,
+          stats: { bytes: result.data.length, correctedBits: 0, uncorrectable: 0 },
+          corrections: [],
+          payloadBlocks,
+        };
+      }
+    } catch (err) { /* use JS for exact errors */ }
+  }
+  return decodeMode(m, bytes);
+}
+
+// Decode a chunk of complete raw blocks and return corrections when needed.
+function decodeRawChunk(bytes) {
+  if (wasmReady()) {
+    try {
+      const result = wasmDecode('64raw', bytes);
+      if (result.stats.correctedBits === 0) {
+        return { data: result.data, corrections: [] };
+      }
+    } catch (err) { /* use JS for exact errors */ }
+  }
+  const result = decode64RawWithStats(bytes);
+  return { data: result.data, corrections: result.corrections };
+}
+
+function decode4Chunk(bytes) {
+  if (wasmReady()) {
+    try {
+      const result = wasmDecode('4', bytes);
+      if (result.stats.correctedBits === 0) {
+        return { data: result.data, corrections: [] };
+      }
+    } catch (err) { /* use JS for exact errors */ }
+  }
+  const result = decodeWithStats(bytes);
+  return { data: result.data, corrections: result.corrections };
+}
+
 export function runJob({ mode, action, bytes }) {
   const m = normalizeMode(mode);
   const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (action === 'encode') {
-    const data = encodeMode(m, input);
+    const data = encodeFast(m, input);
     return {
       mode: m,
       action,
@@ -49,7 +109,7 @@ export function runJob({ mode, action, bytes }) {
     };
   }
   if (action === 'decode') {
-    const result = decodeMode(m, input);
+    const result = decodeFast(m, input);
     return { mode: m, action, ...result };
   }
   throw new Error('unknown action');
@@ -80,7 +140,7 @@ export function detectMode(bytes) {
   const candidates = [];
   if (input.length > 0 && input.length % 9 === 0) {
     try {
-      decode64WithStats(input);
+      decodeFast('64', input);
       candidates.push('64');
     } catch (err) {
       // Not 64-bit with a length word.
@@ -100,7 +160,7 @@ export function detectMode(bytes) {
   let fourOk = false;
   if (input.length % 2 === 0) {
     try {
-      decodeWithStats(input);
+      decodeFast('4', input);
       fourOk = true;
     } catch (err) {
       fourOk = false;
@@ -132,7 +192,7 @@ function createEncodeStream(mode) {
       const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       totalIn += input.length;
       if (mode === '4') {
-        const data = encode(input);
+        const data = encodeFast('4', input);
         totalOut += data.length;
         return { data, corrections: [] };
       }
@@ -140,7 +200,7 @@ function createEncodeStream(mode) {
       const blocks = Math.floor(merged.length / 8);
       let data = new Uint8Array(0);
       if (blocks > 0) {
-        data = encode64Raw(merged.subarray(0, blocks * 8));
+        data = encodeFast('64raw', merged.subarray(0, blocks * 8));
         totalOut += data.length;
       }
       carry = merged.slice(blocks * 8);
@@ -151,11 +211,11 @@ function createEncodeStream(mode) {
       if (mode !== '4' && carry.length > 0) {
         const padded = new Uint8Array(8);
         padded.set(carry);
-        parts.push(encode64Raw(padded));
+        parts.push(encodeFast('64raw', padded));
         carry = new Uint8Array(0);
       }
       if (mode === '64') {
-        parts.push(encode64Raw(bigIntToBytes(BigInt(totalIn))));
+        parts.push(encodeFast('64raw', bigIntToBytes(BigInt(totalIn))));
       }
       const data = concat(parts[0] || new Uint8Array(0),
         parts.length > 1 ? parts[1] : new Uint8Array(0));
@@ -202,45 +262,45 @@ function createDecodeStream(mode) {
         const usable = merged.length - (merged.length % 2);
         carry = merged.slice(usable);
         if (usable === 0) return { data: new Uint8Array(0), corrections: [] };
-        const result = decodeWithStats(merged.subarray(0, usable));
-        const added = addCorrections(result.corrections, outBytes);
-        outBytes += result.stats.bytes;
+        const result = decode4Chunk(merged.subarray(0, usable));
+        const added = addCorrections(result.corrections, outBytes * 2);
+        outBytes += result.data.length;
+        return { data: result.data, corrections: added };
+      }
+      if (mode === '64raw') {
+        const merged = concat(carry, input);
+        const blocks = Math.floor(merged.length / 9);
+        carry = merged.slice(blocks * 9);
+        if (blocks === 0) return { data: new Uint8Array(0), corrections: [] };
+        const result = decodeRawChunk(merged.subarray(0, blocks * 9));
+        const added = addCorrections(result.corrections, payloadBlocks);
+        payloadBlocks += blocks;
+        outBytes += result.data.length;
         return { data: result.data, corrections: added };
       }
 
       const merged = concat(carry, input);
       const blocks = Math.floor(merged.length / 9);
-      const parts = [];
-      const added = [];
+      carry = merged.slice(blocks * 9);
+      const ready = [];
       for (let i = 0; i < blocks; i++) {
         const block = merged.slice(i * 9, i * 9 + 9);
-        if (mode === '64') {
-          if (held === null) {
-            held = block;
-            continue;
-          }
-          const result = decode64RawWithStats(held);
-          added.push(...addCorrections(result.corrections, payloadBlocks));
-          if (pending !== null) {
-            parts.push(pending);
-            outBytes += 8;
-          }
-          pending = result.data;
-          payloadBlocks++;
-          held = block;
-        } else {
-          const result = decode64RawWithStats(block);
-          added.push(...addCorrections(result.corrections, payloadBlocks));
-          parts.push(result.data);
-          outBytes += 8;
-          payloadBlocks++;
-        }
+        if (held === null) { held = block; continue; }
+        if (pending === null) { pending = held; held = block; continue; }
+        ready.push(pending);
+        pending = held;
+        held = block;
       }
-      carry = merged.slice(blocks * 9);
+      const added = [];
       let data = new Uint8Array(0);
-      if (parts.length > 0) {
-        data = new Uint8Array(parts.length * 8);
-        for (let i = 0; i < parts.length; i++) data.set(parts[i], i * 8);
+      if (ready.length > 0) {
+        const raw = new Uint8Array(ready.length * 9);
+        for (let i = 0; i < ready.length; i++) raw.set(ready[i], i * 9);
+        const result = decodeRawChunk(raw);
+        added.push(...addCorrections(result.corrections, payloadBlocks));
+        payloadBlocks += ready.length;
+        outBytes += result.data.length;
+        data = result.data;
       }
       return { data, corrections: added };
     },
@@ -254,19 +314,26 @@ function createDecodeStream(mode) {
         return { data: new Uint8Array(0), corrections: [] };
       }
       if (held === null) throw new Error('bad length');
-      const lengthResult = decode64RawWithStats(held);
-      const added = addCorrections(lengthResult.corrections, payloadBlocks);
+      const lengthResult = decodeRawChunk(held);
       const length = bytesToBigInt(lengthResult.data);
-      if (payloadBlocks === 0) {
+      const pendingResult = pending === null ? null : decodeRawChunk(pending);
+      const totalBlocks = payloadBlocks + (pending === null ? 0 : 1);
+      if (totalBlocks === 0) {
         if (length !== 0n) throw new Error('bad length');
-      } else if (length > BigInt(payloadBlocks * 8) ||
-                 length <= BigInt((payloadBlocks - 1) * 8)) {
+      } else if (length > BigInt(totalBlocks * 8) ||
+                 length <= BigInt((totalBlocks - 1) * 8)) {
         throw new Error('bad length');
       }
+      const added = [];
+      if (pendingResult !== null) {
+        added.push(...addCorrections(pendingResult.corrections, payloadBlocks));
+        payloadBlocks++;
+      }
+      added.push(...addCorrections(lengthResult.corrections, payloadBlocks));
       let data = new Uint8Array(0);
-      if (payloadBlocks > 0 && pending !== null) {
-        const tail = Number(length) - (payloadBlocks - 1) * 8;
-        data = pending.slice(0, tail);
+      if (totalBlocks > 0 && pendingResult !== null) {
+        const tail = Number(length) - (totalBlocks - 1) * 8;
+        data = pendingResult.data.slice(0, tail);
         outBytes += tail;
       }
       return { data, corrections: added };

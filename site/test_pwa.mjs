@@ -5,8 +5,9 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import {
   correctionSummary, createStreamJob, decodeMode, detectMode, encodeMode,
-  formatCorrections, modeLabel, runJob,
+  formatCorrections, initWasm, modeLabel, runJob,
 } from './codec-jobs.js';
+import { wasmReady } from './wasm-codec.js';
 
 const site = dirname(fileURLToPath(import.meta.url));
 const origin = 'https://example.test';
@@ -103,6 +104,57 @@ assert.throws(() => {
   job.finish();
 }, /bad length/);
 
+// Multi-chunk 4-bit decode reports codeword positions in the full output.
+{
+  const chunked = encodeMode('4', new Uint8Array([1, 2, 3]));
+  chunked[4] ^= 0x01; // third byte, low nibble codeword 4, bit 1
+  const fixedChunked = runStream('4', 'decode', chunked, [2]);
+  assert.deepEqual(fixedChunked.corrections, [{ codeword: 4, bit: 1 }]);
+  assert.equal(formatCorrections('4', fixedChunked.corrections, 0), ' (byte 2 low position 1)');
+}
+
+// WebAssembly fast path: same results as pure JavaScript.
+assert.equal(wasmReady(), false);
+assert.equal(await initWasm(), true);
+assert.equal(wasmReady(), true);
+{
+  const samples = [new Uint8Array(0), new Uint8Array([0]), text, payload, new Uint8Array(4097)];
+  samples[4].forEach((_, i) => { samples[4][i] = (i * 91 + 3) & 0xff; });
+  for (const sample of samples) {
+    for (const mode of ['4', '64', '64raw']) {
+      const fastEnc = runJob({ mode, action: 'encode', bytes: sample });
+      const jsEnc = encodeMode(mode, sample);
+      assert.deepEqual(Array.from(fastEnc.data), Array.from(jsEnc), `wasm encode ${mode}`);
+      const fastDec = runJob({ mode, action: 'decode', bytes: fastEnc.data });
+      const jsDec = decodeMode(mode, fastEnc.data);
+      assert.deepEqual(Array.from(fastDec.data), Array.from(jsDec.data), `wasm decode ${mode}`);
+      assert.deepEqual(fastDec.stats, jsDec.stats, `wasm stats ${mode}`);
+      const streamed = runStream(mode, 'decode', fastEnc.data, [1, 5, 9, 64, 1000]);
+      assert.deepEqual(Array.from(streamed.data), Array.from(jsDec.data), `wasm stream ${mode}`);
+      assert.equal(streamed.summary.stats.bytes, jsDec.stats.bytes, `wasm stream bytes ${mode}`);
+    }
+  }
+  // Damaged input falls back to JavaScript and keeps correction positions.
+  const damaged = encodeMode('64', payload);
+  damaged[0] ^= 0x10;
+  damaged[damaged.length - 9] ^= 0x01;
+  const repaired = runJob({ mode: '64', action: 'decode', bytes: damaged });
+  assert.deepEqual(Array.from(repaired.data), Array.from(payload));
+  assert.equal(repaired.stats.correctedBits, 2);
+  assert.deepEqual(repaired.corrections, [{ codeword: 38, bit: 1 }, { codeword: 0, bit: 5 }]);
+  const streamDamaged = runStream('64', 'decode', damaged, [17, 100]);
+  assert.deepEqual(Array.from(streamDamaged.data), Array.from(payload));
+  assert.equal(streamDamaged.summary.stats.correctedBits, 2);
+  assert.deepEqual(streamDamaged.corrections, [{ codeword: 0, bit: 5 }, { codeword: 38, bit: 1 }]);
+  // Bad lengths and uncorrectable input keep the JavaScript errors.
+  assert.throws(() => runJob({ mode: '64', action: 'decode', bytes: new Uint8Array(10) }), /bad length/);
+  assert.throws(() => runJob({ mode: '4', action: 'decode', bytes: new Uint8Array([1]) }), /bad length/);
+  const doubleBad = encodeMode('4', new Uint8Array([5]));
+  doubleBad[0] ^= 0x03;
+  assert.throws(() => runJob({ mode: '4', action: 'decode', bytes: doubleBad }), /uncorrectable/);
+  assert.equal(detectMode(encodeMode('64', text)).mode, '64');
+}
+
 // Mode detection.
 assert.equal(detectMode(encodeMode('64', text)).mode, '64');
 assert.equal(detectMode(encodeMode('4', text)).mode, '4');
@@ -129,6 +181,11 @@ const html = readFileSync(join(site, 'index.html'), 'utf8');
 assert.ok(html.includes('rel="manifest"'));
 assert.ok(html.includes('icon-192.png'));
 assert.ok(html.includes('Content-Security-Policy'));
+assert.ok(html.includes("'wasm-unsafe-eval'"), 'CSP allows WebAssembly');
+assert.ok(existsSync(join(site, 'wasm', 'loader.js')), 'missing wasm loader');
+for (let i = 0; i < 7; i++) {
+  assert.ok(existsSync(join(site, 'wasm', 'chunks', `chunk-${i}.js`)), `missing wasm chunk ${i}`);
+}
 assert.ok(!/<script(?![^>]*\bsrc=)/i.test(html), 'inline script in index.html');
 assert.ok(html.includes('id="compareBtn"'));
 assert.ok(html.includes('id="compareBody"'));
@@ -145,14 +202,18 @@ assert.ok(app.includes('correctionSummary'));
 assert.ok(app.includes('compareBtn'));
 assert.ok(app.includes("serviceWorker.register('/sw.js')"));
 assert.ok(app.includes('runStreamFile'));
+assert.ok(app.includes('result.parts'));
 assert.ok(app.includes('detectMode'));
 assert.ok(app.includes('beforeinstallprompt'));
 assert.ok(app.includes('SKIP_WAITING'));
+assert.ok(app.includes('initWasm'));
+assert.ok(app.includes('wasmReady'));
 
 const workerSource = readFileSync(join(site, 'codec-worker.js'), 'utf8');
 assert.ok(workerSource.includes('runJob'));
 assert.ok(workerSource.includes('createStreamJob'));
 assert.ok(workerSource.includes('postMessage'));
+assert.ok(workerSource.includes('initWasm'));
 assert.ok(workerSource.includes("'chunk'"));
 assert.ok(workerSource.includes("'finish'"));
 
@@ -234,11 +295,13 @@ assert.ok(listeners.install && listeners.activate && listeners.fetch);
 let wait;
 listeners.install({ waitUntil(p) { wait = p; } });
 await wait;
-const installed = cacheStore.get('ecc-v3');
+const installed = cacheStore.get('ecc-v6');
 assert.ok(installed, 'cache created on install');
-for (const asset of ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
-  '/codec-jobs.js', '/codec-worker.js', '/manifest.webmanifest',
-  '/icon-192.png', '/icon-512.png']) {
+const SW_ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/ecc.js',
+  '/codec-jobs.js', '/codec-worker.js', '/wasm-codec.js', '/wasm/loader.js',
+  ...Array.from({ length: 7 }, (_, i) => `/wasm/chunks/chunk-${i}.js`),
+  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+for (const asset of SW_ASSETS) {
   assert.ok(installed.has(asset), `asset not cached: ${asset}`);
 }
 
@@ -247,7 +310,7 @@ cacheStore.set('ecc-v1', new Map());
 listeners.activate({ waitUntil(p) { wait = p; } });
 await wait;
 assert.ok(!cacheStore.has('ecc-v1'), 'old cache removed');
-assert.ok(cacheStore.has('ecc-v3'));
+assert.ok(cacheStore.has('ecc-v6'));
 
 // The page can ask a waiting worker to take over.
 assert.ok(listeners.message, 'message listener registered');
