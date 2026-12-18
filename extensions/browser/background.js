@@ -3,26 +3,28 @@ import { normalizeMode } from './codec-utils.js';
 const MAX_SELECTION_BYTES = 1024 * 1024;
 const DEMO_URL = 'https://ecc-web-demo-u98wjf-preview.freebuff.site';
 
+const MENU_ITEMS = [
+  { id: 'ecc-encode', title: 'ECC: encode selection', action: 'encode' },
+  { id: 'ecc-decode', title: 'ECC: decode selection', action: 'decode' },
+  { id: 'ecc-check', title: 'ECC: check selection', action: 'check' },
+  { id: 'ecc-repair', title: 'ECC: repair selection', action: 'repair' },
+];
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: 'ecc-encode',
-      title: 'ECC: encode selection',
-      contexts: ['selection'],
-    });
-    chrome.contextMenus.create({
-      id: 'ecc-decode',
-      title: 'ECC: decode selection',
-      contexts: ['selection'],
-    });
+    for (const item of MENU_ITEMS) {
+      chrome.contextMenus.create({
+        id: item.id,
+        title: item.title,
+        contexts: ['selection'],
+      });
+    }
   });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info) => {
-  const action = info.menuItemId === 'ecc-encode'
-    ? 'encode'
-    : info.menuItemId === 'ecc-decode' ? 'decode' : null;
-  if (!action) return;
+  const item = MENU_ITEMS.find((entry) => entry.id === info.menuItemId);
+  if (!item) return;
 
   const text = info.selectionText || '';
   if (new TextEncoder().encode(text).length > MAX_SELECTION_BYTES) {
@@ -37,7 +39,9 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
     } catch (err) {
       mode = '4';
     }
-    await chrome.storage.session.set({ pending: { text, action, mode } });
+    await chrome.storage.session.set({
+      pending: { text, action: item.action, mode, autoDetect: true },
+    });
   }
   await chrome.tabs.create({ url: chrome.runtime.getURL('result.html') });
 });

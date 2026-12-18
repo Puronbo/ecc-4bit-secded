@@ -13,7 +13,11 @@
   <label>Output
     <textarea id="out" rows="6" readonly></textarea>
   </label>
-  <p id="status"></p>
+  <div class="row">
+    <button id="copy">Copy output</button>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <p class="hint">All data stays on your device. Nothing is uploaded.</p>
   <p class="footer"><a href="https://ecc-web-demo-u98wjf-preview.freebuff.site" target="_blank" rel="noopener noreferrer">Open web demo</a></p>
   <script type="module" src="result.js"></script>
 </body>
