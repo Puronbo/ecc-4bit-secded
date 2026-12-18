@@ -44,3 +44,15 @@ export declare function decode64RawWithStats(input: Uint8Array): DecodeResult;
 
 export declare function encodeStream(): TransformStream<Uint8Array, Uint8Array>;
 export declare function decodeStream(): TransformStream<Uint8Array, Uint8Array>;
+
+export type EccMode = '4' | '64' | '64raw';
+export interface EccHeader {
+  mode: EccMode;
+  version: number;
+  data: Uint8Array;
+}
+
+export declare const HEADER_SIZE: number;
+export declare function headerFor(mode: EccMode): Uint8Array;
+export declare function addHeader(mode: EccMode, input: Uint8Array): Uint8Array;
+export declare function readHeader(input: Uint8Array): EccHeader | null;

@@ -2,6 +2,7 @@ import {
   ECC4_ENCODE, decode4, encode, decode, decodeWithStats, encode64Value,
   decode64Value, encode64, decode64, decode64WithStats, encode64Raw,
   decode64Raw, decode64RawWithStats, encodeStream, decodeStream,
+  HEADER_SIZE, addHeader, readHeader, headerFor,
 } from './ecc.js';
 
 const input: Uint8Array = new Uint8Array([0x68, 0x65, 0x6c, 0x6c, 0x6f]);
@@ -51,3 +52,18 @@ const encStream: TransformStream<Uint8Array, Uint8Array> = encodeStream();
 const decStream: TransformStream<Uint8Array, Uint8Array> = decodeStream();
 void encStream;
 void decStream;
+
+const headerSize: number = HEADER_SIZE;
+const headerBytes: Uint8Array = headerFor('64');
+const withHeader: Uint8Array = addHeader('4', enc4);
+const parsedHeader = readHeader(withHeader);
+if (parsedHeader !== null) {
+  const headerMode: '4' | '64' | '64raw' = parsedHeader.mode;
+  const headerVersion: number = parsedHeader.version;
+  const payload: Uint8Array = parsedHeader.data;
+  void headerMode;
+  void headerVersion;
+  void payload;
+}
+void headerSize;
+void headerBytes;

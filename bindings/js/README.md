@@ -45,6 +45,26 @@ const v = encode64Value(0x0123456789ABCDEFn);
 const got = decode64Value(v);       // same BigInt
 ```
 
+## File header
+
+Encode output can start with a 6-byte header: the magic `ECCF`, version 1, and
+the mode byte (`4`, `6` for 64-bit, or `R` for 64-bit raw):
+
+```js
+import { addHeader, readHeader } from 'ecc-secded';
+
+const wrapped = addHeader('64', encode64(data));
+const info = readHeader(wrapped);
+info.mode;    // '64'
+info.version; // 1
+info.data;    // the encoded payload after the header
+```
+
+`readHeader` returns `null` when the input has no header. A wrong version or
+mode byte throws. The header is not covered by ECC. The `ecc-secded` encode
+commands add the header by default; use `--raw` for the legacy raw format.
+Decode, check, and repair commands read the header and use its mode.
+
 ## Correction details
 
 Use `decodeWithStats`, `decode64WithStats`, or `decode64RawWithStats` to get
@@ -71,6 +91,7 @@ The package installs an `ecc-secded` command:
 npm install -g ecc-secded
 printf 'hello' | ecc-secded encode - - | ecc-secded decode - -
 ecc-secded encode64 input.bin output.e64
+ecc-secded encode --raw input.bin output.raw
 ecc-secded decode64 output.e64 restored.bin
 ecc-secded check64 output.e64
 ecc-secded repair64 damaged.e64 fixed.e64
