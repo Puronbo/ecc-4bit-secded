@@ -27,7 +27,7 @@ test('popup encodes, decodes, checks, repairs, and checks a file', async () => {
     const hex = await page.inputValue('#out');
     const bytes = hex.split(' ').map((b) => parseInt(b, 16));
     expect(bytes).toHaveLength(16);
-    expect(Buffer.from(bytes.subarray(0, 4)).toString('latin1')).toBe('ECCF');
+    expect(Buffer.from(bytes.slice(0, 4)).toString('latin1')).toBe('ECCF');
 
     await page.fill('#in', hex);
     await page.click('#dec');
