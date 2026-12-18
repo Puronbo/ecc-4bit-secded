@@ -22,12 +22,16 @@ jobs:
         run: make test-cpp
 
   js-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22, 24]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node }}
       - name: Install dependencies
         run: cd bindings/js && npm ci || true
       - name: Run JS tests
@@ -40,6 +44,23 @@ jobs:
         run: node site/test_pwa.mjs
       - name: Check binding copies are in sync
         run: sh tools/sync_js_binding.sh --check
+      - name: Check TypeScript types
+        if: matrix.node == 20
+        run: cd bindings/js && npx -y -p typescript@5.6.3 tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext types.test.ts
+
+  package-interop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build C CLI
+        run: make
+      - name: Run cross-tool interop tests
+        run: node tests/test_interop.mjs
+      - name: Test packed npm package
+        run: node tests/test_package.mjs
 
   wasm-test:
     runs-on: ubuntu-latest

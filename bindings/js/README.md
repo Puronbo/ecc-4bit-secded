@@ -84,6 +84,20 @@ Decode, check, and repair commands print a summary to stderr, including the
 corrected bit positions. Repair commands write a valid encoded copy and do
 not write output on an uncorrectable error.
 
+Options:
+
+- `--mode <4|64|64raw|auto>` overrides the command mode. `auto` detects the
+  mode for decode, check, and repair commands. 64-bit files use the length
+  word; 4-bit and raw 64-bit files can share an even length, so raw data is
+  preferred only when its last block has zero padding.
+- `--json` prints a JSON summary to stdout with `command`, `mode`, `detected`,
+  `bytes`, `correctedBits`, `corrections`, `payloadBlocks`, and `output`.
+  The output must be a file, not stdout.
+
+```sh
+ecc-secded decode --mode auto --json input.ecc output.bin
+```
+
 ## Errors
 
 `decode`, `decode64`, `decode64Raw`, and the `*WithStats` decode functions

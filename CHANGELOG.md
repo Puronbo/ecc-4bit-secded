@@ -2,9 +2,28 @@
 
 ## Unreleased
 
-- Web demo: stream large files in 1 MiB chunks with progress and cancel,
-  auto-detect the mode, add drag-and-drop, paste/copy/clear actions, a PWA
-  install button, an update notice, and mobile and accessibility fixes.
+- Add `decodeWithStats`, `decode64WithStats`, and `decode64RawWithStats` to
+  the JavaScript binding. They return corrected bit positions and counts.
+- Add the `ecc-secded` Node.js command-line tool to the npm package.
+- Add shared cross-language test vectors and C, Python, JavaScript, and Go
+  vector tests.
+- Add malformed-input tests for the JavaScript binding.
+- Add npm publish automation with provenance to the release workflow.
+- Fix the browser extension to use the saved default mode for context-menu
+  actions and handle all three code modes in the result page.
+- Add extension icons, keyboard shortcuts, a demo link, strict extension CSP,
+  input validation, and selection/file size limits.
+- Add correction results to the web demo and process files of 256 KiB or more
+  in a Web Worker.
+- Add a size and speed comparison card to the web demo.
+- Add PWA icons, offline fallback, cache cleanup, and a VM-based offline test
+  for the web demo.
+- Add a WebAssembly build script, ES module wrapper, Node test, and CI job.
+- Fix the C++ wrapper test for the current header, fix the Go cgo build on
+  current Go versions, and make the CLI and its tests work on Windows.
+- Stream large files in chunks in the web demo with progress and cancel,
+  add mode auto-detect, drag-and-drop, paste/copy/clear actions, mobile and
+  accessibility fixes, and a PWA update notice and install button.
 - Add `--json` output and `--mode auto` to the npm CLI, add TypeScript type
   tests, a Node 18/20/22/24 CI matrix, cross-tool interop tests, and a packed
   package install test.
@@ -14,7 +33,53 @@
 - Release workflow builds Chrome and Firefox extension zips and attaches them
   to GitHub releases.
 
+## 1.4.0 - 2026-12-17
+
+- Add streaming decode, repair, and 64-bit encode/decode APIs with bounded memory.
+- Add buffer-level repair helpers and machine-readable error codes.
+- Make the 4-bit codec table-driven.
+- Add JavaScript binding and WebAssembly build notes.
+- Add sanitizer and release workflows.
+
+## 1.3.0 - 2026-12-17
+
+- Make the 64-bit codec table-driven. Encoding is about 26 times faster and
+  decoding is about 7 to 10 times faster on the test machine. The bit format
+  is unchanged.
+- Add `repair64raw` for the 64-bit raw format.
+- Add `--version` and the `ECC_VERSION` macro.
+- Extend the fuzz and property tests to cover the raw format, callbacks,
+  and untrusted decoder input. Add a libFuzzer target (`make libfuzzer`).
+- Add a benchmark (`make bench`).
+- Add buffer test vectors to SPEC.md and the test suite.
+- Add a header-only C++ wrapper in `include/ecc.hpp`.
+- Add Python packaging (`pip install .`).
+- Add a `.deb` package builder (`make deb`).
+
+## 1.2.0 - 2026-12-17
+
+- Add `repair` and `repair64` commands. They correct single-bit errors in
+  encoded files and write a valid encoded copy. The input and output may be
+  the same path.
+- Add the 64-bit raw format with no length word: `ecc64_raw_encoded_size`,
+  `ecc64_raw_decoded_capacity`, `ecc64_encode_buffer_raw`,
+  `ecc64_decode_buffer_raw`, `ecc64_decode_buffer_raw_stats`, and
+  `ecc64_decode_buffer_raw_cb`.
+- Add `encode64raw`, `decode64raw`, and `check64raw` commands.
+- Add `encode_bytes64_raw` and `decode_bytes64_raw` to the Python binding.
+
+## 1.1.0 - 2026-12-17
+
+- Add the 64-bit SECDED mode (9-byte codewords) to the library, CLI, and
+  Python binding.
+- Add `check` and `check64` commands. They verify encoded files and write no
+  output.
+- Add `ecc_decode_buffer_cb` and `ecc64_decode_buffer_cb` to report the
+  position of each corrected bit.
+- `decode`, `decode64`, `check`, and `check64` now list corrected bit
+  positions in the summary.
+- Add `make install` with `PREFIX` and `DESTDIR` support.
+
 ## 1.0.0
 
-- Initial release: C library, CLI, 4-bit and 64-bit SECDED codes, JS/WASM
-  bindings, Python and Go bindings, browser extension, and web demo.
+- Initial 4-bit SECDED codec, CLI, tests, CMake package, and Python binding.
