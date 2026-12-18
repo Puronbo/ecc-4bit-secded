@@ -76,8 +76,8 @@ npx playwright test
 The WebAssembly build is in [bindings/wasm](bindings/wasm). It includes an ES
 module wrapper with `encode` and `decode` for all three modes, and a Node
 test. Build with `sh tools/build_wasm.sh` when Emscripten is installed, then
-run `node bindings/wasm/test_wasm.mjs`. The build script also copies the
-generated module into `site/wasm` for the web demo.
+run `node bindings/wasm/test_wasm.mjs`. The build script also packs the
+generated wasm binary into `site/wasm/chunks` for the web demo.
 
 ## Release automation
 

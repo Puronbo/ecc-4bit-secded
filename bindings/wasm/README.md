@@ -2,8 +2,8 @@
 
 The WebAssembly build uses Emscripten. The generated `ecc.mjs` and `ecc.wasm`
 files in this folder are build outputs and are not checked in. Build them
-first with `sh tools/build_wasm.sh`. The script also copies them to `site/wasm`
-for the web demo, where those copies are committed for the static site.
+first with `sh tools/build_wasm.sh`. The script also packs the wasm binary into
+`site/wasm/chunks` for the web demo, where those chunk files are committed.
 
 ## Usage
 
