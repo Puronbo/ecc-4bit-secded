@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define ECC_VERSION "1.4.0"
+#define ECC_VERSION "1.5.0"
 
 #define ECC_DATA_BITS 4
 #define ECC_CODE_BITS 8
