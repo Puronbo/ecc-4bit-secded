@@ -34,6 +34,8 @@ jobs:
         run: cd bindings/js && npm test
       - name: Run shared test vectors (JS)
         run: node tests/test_vectors.mjs
+      - name: Run extension checks
+        run: node tests/test_extension.mjs
       - name: Check binding copies are in sync
         run: sh tools/sync_js_binding.sh --check
 
