@@ -13,6 +13,19 @@ A small C library and command-line tool with two SECDED codes.
 Both codes correct any single-bit error and detect any double-bit error.
 The exact bit order and test vectors are in [SPEC.md](SPEC.md).
 
+## Try it
+
+- **Web demo**: open https://ecc-web-demo-u98wjf-preview.freebuff.site. It
+  works offline after the first load and can be installed as an app. All data
+  stays in your browser; nothing is uploaded.
+- **npm package**: `npm install ecc-secded` gives the ES module, the CommonJS
+  build, TypeScript types, and the `ecc-secded` command-line tool.
+- **Browser extension**: load the unpacked folder
+  [extensions/browser](extensions/browser) in Chrome (Extensions → Developer
+  mode → Load unpacked) or Firefox (`about:debugging` → This Firefox → Load
+  Temporary Add-on → `manifest.json`). It adds context-menu encode and decode
+  actions, a popup, and keyboard shortcuts. It works on local data only.
+
 ## JavaScript and npm
 
 The pure JavaScript binding is in [bindings/js](bindings/js). It includes an
@@ -33,8 +46,8 @@ make shared && python3 tests/test_vectors.py
 
 The browser demo is in [site](site). It includes a service worker with offline
 fallback, installable app manifest with icons, correction results in the UI,
-a size/speed comparison, and a Web Worker for files of 256 KiB or more. The
-browser extension is in
+a size/speed comparison, mode auto-detect, and chunked file processing in a
+Web Worker with progress and cancel. The browser extension is in
 [extensions/browser](extensions/browser). It uses the saved default mode for
 context-menu actions, supports all three code modes, shows corrected bit
 positions, and has keyboard shortcuts (`Alt+Shift+E` for the popup and
