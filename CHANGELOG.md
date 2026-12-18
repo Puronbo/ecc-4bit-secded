@@ -21,6 +21,12 @@
 - Add a WebAssembly build script, ES module wrapper, Node test, and CI job.
 - Fix the C++ wrapper test for the current header, fix the Go cgo build on
   current Go versions, and make the CLI and its tests work on Windows.
+- Stream large files in chunks in the web demo with progress and cancel,
+  add mode auto-detect, drag-and-drop, paste/copy/clear actions, mobile and
+  accessibility fixes, and a PWA update notice and install button.
+- Add `--json` output and `--mode auto` to the npm CLI, add TypeScript type
+  tests, a Node 18/20/22/24 CI matrix, cross-tool interop tests, and a packed
+  package install test.
 
 ## 1.4.0 - 2026-12-17
 
