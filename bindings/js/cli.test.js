@@ -25,7 +25,7 @@ function expect(condition, message) {
 
 try {
   const version = run(['--version']);
-  expect(version.status === 0 && version.stdout.trim() === 'ecc-secded 1.4.0', 'version');
+  expect(version.status === 0 && version.stdout.trim() === 'ecc-secded 1.5.0', 'version');
   const help = run(['--help']);
   expect(help.status === 0 && help.stdout.includes('encode64raw'), 'help');
   expect(run(['bogus']).status === 1, 'unknown command fails');
