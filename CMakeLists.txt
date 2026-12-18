@@ -38,6 +38,11 @@ if(ECC_BUILD_TESTS)
     target_link_libraries(test_stream PRIVATE ecc)
     add_test(NAME test_stream COMMAND test_stream)
 
+    add_executable(test_vectors tests/test_vectors.c)
+    target_link_libraries(test_vectors PRIVATE ecc)
+    target_include_directories(test_vectors PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    add_test(NAME test_vectors COMMAND test_vectors)
+
     add_executable(test_selftest tests/test_selftest.c src/ecc_selftest.c)
     target_link_libraries(test_selftest PRIVATE ecc)
     target_include_directories(test_selftest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
