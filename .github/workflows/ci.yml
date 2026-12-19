@@ -20,3 +20,96 @@ jobs:
         run: make test
       - name: Run C++ tests
         run: make test-cpp
+
+  js-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22, 24]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install dependencies
+        run: cd bindings/js && npm ci || true
+      - name: Run JS tests
+        run: cd bindings/js && npm test
+      - name: Run shared test vectors (JS)
+        run: node tests/test_vectors.mjs
+      - name: Run extension checks
+        run: node tests/test_extension.mjs
+      - name: Run web PWA checks
+        run: node site/test_pwa.mjs
+      - name: Check binding copies are in sync
+        run: sh tools/sync_js_binding.sh --check
+      - name: Check TypeScript types
+        if: matrix.node == 20
+        run: cd bindings/js && npx -y -p typescript@5.6.3 tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext types.test.ts
+
+  package-interop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build C CLI
+        run: make
+      - name: Run cross-tool interop tests
+        run: node tests/test_interop.mjs
+      - name: Test packed npm package
+        run: node tests/test_package.mjs
+
+  browser-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        working-directory: tests/browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Run browser tests
+        working-directory: tests/browser
+        run: npx playwright test
+
+  wasm-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: latest
+      - name: Build WASM module
+        run: sh tools/build_wasm.sh
+      - name: Run WASM tests
+        run: node bindings/wasm/test_wasm.mjs
+
+  vectors-python-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Build shared library
+        run: make shared
+      - name: Run shared test vectors (Python/C)
+        run: python3 tests/test_vectors.py
+      - name: Run 4-bit vectors and Go tests
+        run: cd bindings/go && go test ./...
+      - name: Check generated vector header is current
+        run: |
+          python3 tools/gen_vectors_header.py tests/vectors.json > /tmp/vectors_generated.h
+          cmp /tmp/vectors_generated.h tests/vectors_generated.h

@@ -159,6 +159,94 @@ def main() -> None:
     else:
         raise AssertionError("64-bit raw vector double error not rejected")
 
+    # Stats and repair for all modes.
+    payload = b"hello stats"
+    for mode, encode, decode_stats, repair in (
+        ("4", ecc.encode_bytes, ecc.decode_bytes_stats, ecc.repair_bytes),
+        ("64", ecc.encode_bytes64, ecc.decode_bytes64_stats, ecc.repair_bytes64),
+        ("64raw", ecc.encode_bytes64_raw, ecc.decode_bytes64_raw_stats, ecc.repair_bytes64_raw),
+        ("64rawlen", ecc.encode_bytes64_raw_len, ecc.decode_bytes64_raw_len_stats, ecc.repair_bytes64_raw_len),
+    ):
+        encoded = encode(payload)
+        decoded, stats = decode_stats(encoded)
+        expected = payload if mode not in ("64raw",) else payload + b"\x00" * ((8 - len(payload) % 8) % 8)
+        if mode == "64rawlen":
+            expected = payload
+        assert decoded == expected
+        assert stats["bytes"] == len(expected)
+        assert stats["corrected_bits"] == 0
+        assert stats["uncorrectable"] == 0
+        broken = bytearray(encoded)
+        broken[0] ^= 0x01
+        fixed = repair(bytes(broken))
+        assert fixed == encoded
+        decoded, stats = decode_stats(fixed)
+        assert decoded == expected and stats["corrected_bits"] == 0
+        broken[0] ^= 0x01
+        broken[0] ^= 0x03
+        try:
+            repair(bytes(broken))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"{mode} double-bit repair was not rejected")
+
+    # File header helpers.
+    assert ecc.HEADER_SIZE == 10
+    assert ecc.header_for("4") == bytes([0x45, 0x43, 0x43, 0x46, 0x02, 0x34, 0, 0, 0, 0])
+    assert ecc.header_for("64")[5] == 0x36
+    assert ecc.header_for("64raw")[5] == 0x52
+    try:
+        ecc.header_for("bad")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("bad mode header was not rejected")
+
+    for mode, encode in (
+        ("4", ecc.encode_bytes),
+        ("64", ecc.encode_bytes64),
+        ("64raw", ecc.encode_bytes64_raw),
+        ("64rawlen", ecc.encode_bytes64_raw_len),
+    ):
+        wrapped = ecc.encode_with_header(mode, payload)
+        header = ecc.read_header(wrapped)
+        assert header is not None
+        assert header["mode"] == mode and header["version"] == 2
+        assert header["data"] == encode(payload)
+        assert ecc.decode_with_header(wrapped) == ecc.decode_with_header(ecc.add_header(mode, encode(payload)))
+        if mode not in ("64raw",):
+            assert ecc.decode_with_header(wrapped) == payload
+    assert ecc.read_header(b"hello") is None
+    assert ecc.read_header(b"ECCF") is None
+    assert ecc.decode_with_header(ecc.encode_bytes(payload), "4") == payload
+
+    bad_version = bytearray(ecc.add_header("4", ecc.encode_bytes(payload)))
+    bad_version[4] = 3
+    try:
+        ecc.read_header(bytes(bad_version))
+    except ValueError as exc:
+        assert "version" in str(exc)
+    else:
+        raise AssertionError("bad header version was not rejected")
+    bad_mode = bytearray(ecc.add_header("4", ecc.encode_bytes(payload)))
+    bad_mode[5] = 0x39
+    try:
+        ecc.read_header(bytes(bad_mode))
+    except ValueError as exc:
+        assert "mode" in str(exc)
+    else:
+        raise AssertionError("bad header mode was not rejected")
+
+    bad_hash = bytearray(ecc.encode_with_header("4", payload))
+    bad_hash[6] ^= 0xFF
+    try:
+        ecc.decode_with_header(bytes(bad_hash))
+    except ValueError as exc:
+        assert "hash" in str(exc)
+    else:
+        raise AssertionError("bad content hash was not rejected")
+
     print("PASS: python binding")
 
 

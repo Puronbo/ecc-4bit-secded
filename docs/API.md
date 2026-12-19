@@ -4,7 +4,7 @@ This document describes the public C API declared in `include/ecc.h`.
 
 ## Version
 
-- `ECC_VERSION` is `"1.4.0"`.
+- `ECC_VERSION` is `"1.5.0"`.
 
 ## Constants
 
@@ -62,6 +62,20 @@ This document describes the public C API declared in `include/ecc.h`.
 - `ecc_error_code ecc_repair_buffer(...)`
 - `ecc_error_code ecc64_repair_buffer(...)`
 - `ecc_error_code ecc64_repair_buffer_raw(...)`
+
+## File header
+
+- `ECC_HEADER_SIZE` = 10
+- `ecc_file_mode`: `ECC_FILE_NONE`, `ECC_FILE_4`, `ECC_FILE_64`, `ECC_FILE_64RAW`
+- `int ecc_header_write(uint8_t output[ECC_HEADER_SIZE], ecc_file_mode mode)`
+  Writes the 6-byte ECCF header. Returns `ECC_OK` or `ECC_ERROR_BAD_ARGUMENT`.
+- `int ecc_header_read(const uint8_t *input, size_t input_size)`
+  Returns the header mode, `ECC_FILE_NONE` when there is no header, or a
+  negative error code (`ECC_ERROR_BAD_HEADER_VERSION`,
+  `ECC_ERROR_BAD_HEADER_MODE`).
+
+The header is not covered by ECC. Decode, check, and repair counts and
+corrected positions refer to the payload after the header.
 
 ## Streaming APIs
 

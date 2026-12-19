@@ -1,5 +1,61 @@
 # Changelog
 
+## Unreleased
+
+## 1.5.0 - 2026-12-18
+
+- Add shared ECCF header helpers to the C core (`ecc_header_write`,
+  `ecc_header_read`). The C CLI adds the header with `--header` and reads it
+  automatically on decode, check, and repair. The C++, Python, and Go bindings
+  now provide full encode/decode, stats, repair, and header helpers built on
+  the C core.
+- Add an optional 6-byte file header (magic `ECCF`, version 1, mode byte) to
+  the JavaScript CLI, web demo, and browser extension. Encode adds the header
+  by default, decoders use the header mode and keep it on repair, and `--raw`
+  writes the legacy raw format. Add `addHeader`, `readHeader`, `headerFor`, and
+  `HEADER_SIZE` to the JavaScript binding.
+
+- Use the WebAssembly build of the C codec in the web demo when it loads, with
+  the pure JavaScript binding as the fallback. The benchmark card now compares
+  pure JS and WebAssembly on 1 MB.
+- Fix 4-bit streaming decode to report correct codeword positions across chunk
+  boundaries, and batch 64-bit streaming decode for the WebAssembly path.
+- Fix large file downloads in the web demo: the worker stream now returns its
+  output parts to the page.
+
+- Add `decodeWithStats`, `decode64WithStats`, and `decode64RawWithStats` to
+  the JavaScript binding. They return corrected bit positions and counts.
+- Add the `ecc-secded` Node.js command-line tool to the npm package.
+- Add shared cross-language test vectors and C, Python, JavaScript, and Go
+  vector tests.
+- Add malformed-input tests for the JavaScript binding.
+- Add npm publish automation with provenance to the release workflow.
+- Fix the browser extension to use the saved default mode for context-menu
+  actions and handle all three code modes in the result page.
+- Add extension icons, keyboard shortcuts, a demo link, strict extension CSP,
+  input validation, and selection/file size limits.
+- Add correction results to the web demo and process files of 256 KiB or more
+  in a Web Worker.
+- Add a size and speed comparison card to the web demo.
+- Add PWA icons, offline fallback, cache cleanup, and a VM-based offline test
+  for the web demo.
+- Add a WebAssembly build script, ES module wrapper, Node test, and CI job.
+- Fix the C++ wrapper test for the current header, fix the Go cgo build on
+  current Go versions, and make the CLI and its tests work on Windows.
+- Stream large files in chunks in the web demo with progress and cancel,
+  add mode auto-detect, drag-and-drop, paste/copy/clear actions, mobile and
+  accessibility fixes, and a PWA update notice and install button.
+- Add `--json` output and `--mode auto` to the npm CLI, add TypeScript type
+  tests, a Node 18/20/22/24 CI matrix, cross-tool interop tests, and a packed
+  package install test.
+- Move extension file work to a Web Worker, add check and repair actions,
+  add mode auto-detect, add a Firefox manifest and extension build script,
+  and add store listing and privacy notes.
+- Release workflow builds Chrome and Firefox extension zips and attaches them
+  to GitHub releases.
+- Add Playwright browser tests for the web demo and the extension, and run
+  them in CI.
+
 ## 1.4.0 - 2026-12-17
 
 - Add streaming decode, repair, and 64-bit encode/decode APIs with bounded memory.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecc-secded"
-version = "1.4.0"
+version = "1.5.0"
 description = "4-bit and 64-bit SECDED ECC codec"
 readme = "README.md"
 license = {text = "MIT"}

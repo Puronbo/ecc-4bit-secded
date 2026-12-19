@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define ECC_VERSION "1.4.0"
+#define ECC_VERSION "1.5.0"
 
 #define ECC_DATA_BITS 4
 #define ECC_CODE_BITS 8
@@ -16,6 +16,17 @@ extern "C" {
 #define ECC64_DATA_BITS 64
 #define ECC64_CODE_BITS 72
 #define ECC64_CODE_BYTES 9
+
+#define ECC_HEADER_SIZE 10
+
+/* File header modes (SPEC.md, File header). */
+typedef enum {
+    ECC_FILE_NONE = 0,
+    ECC_FILE_4 = 1,
+    ECC_FILE_64 = 2,
+    ECC_FILE_64RAW = 3,
+    ECC_FILE_64RAWLEN = 4
+} ecc_file_mode;
 
 typedef struct {
     size_t bytes;
@@ -326,7 +337,10 @@ typedef enum {
     ECC_ERROR_UNCORRECTABLE = -1,
     ECC_ERROR_BAD_LENGTH = -2,
     ECC_ERROR_BAD_ARGUMENT = -3,
-    ECC_ERROR_OUTPUT_TOO_SMALL = -4
+    ECC_ERROR_OUTPUT_TOO_SMALL = -4,
+    ECC_ERROR_BAD_HEADER_VERSION = -5,
+    ECC_ERROR_BAD_HEADER_MODE = -6,
+    ECC_ERROR_BAD_HEADER_HASH = -7
 } ecc_error_code;
 
 /* Buffer-level repair helpers. */
@@ -344,6 +358,35 @@ ecc_error_code ecc64_repair_buffer_raw(const uint8_t *input, size_t input_size,
                                       uint8_t *output, size_t *bad_index,
                                       ecc_decode_stats *stats,
                                       ecc_corrected_fn on_corrected, void *context);
+
+/*
+ * File header helpers. The 10-byte header is magic "ECCF", version 2, one
+ * mode byte ('4', '6', 'R', or 'L'), and a 4-byte CRC-32 of the decoded content
+ * (little-endian). It is not covered by ECC.
+ *
+ * Version 1 headers (6 bytes) are still read, with a zero hash.
+ *
+ * ecc_header_write fills output and returns ECC_OK, or
+ * ECC_ERROR_BAD_ARGUMENT for an unknown mode.
+ *
+ * ecc_header_read returns the header mode, ECC_FILE_NONE when the input has
+ * no header (short input or different magic), or a negative error code for
+ * a bad version or mode byte.
+ *
+ * ecc_header_read_hash returns the stored CRC-32 (0 for version 1).
+ * ecc_crc32 computes the CRC-32 of a buffer.
+ */
+uint32_t ecc_crc32(const uint8_t *data, size_t size);
+int ecc_header_write_hash(uint8_t output[ECC_HEADER_SIZE], ecc_file_mode mode,
+                          uint32_t content_hash);
+#define ecc_header_write_2(output, mode) ecc_header_write_hash((output), (mode), 0)
+#define ecc_header_write_3(output, mode, hash) ecc_header_write_hash((output), (mode), (hash))
+#define _ECC_HDR_4TH(_1, _2, _3, _4, ...) _4
+#define _ECC_HDR_MACRO(...) _ECC_HDR_4TH(__VA_ARGS__, ecc_header_write_3, ecc_header_write_2, )
+#define ecc_header_write(...) _ECC_HDR_MACRO(__VA_ARGS__)(__VA_ARGS__)
+int ecc_header_read(const uint8_t *input, size_t input_size);
+uint32_t ecc_header_read_hash(const uint8_t *input, size_t input_size);
+int ecc_header_read_version(const uint8_t *input, size_t input_size);
 
 #ifdef __cplusplus
 }

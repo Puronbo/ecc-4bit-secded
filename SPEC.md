@@ -242,3 +242,32 @@ Error examples for input "hello":
 ## Streaming APIs
 
 Chunk-based streaming is supported for 4-bit and 64-bit modes.
+
+## File header
+
+Encode tools can put a 10-byte header before the encoded data:
+
+| Offset | Size | Value |
+|---|---|---|
+| 0 | 4 | magic `45 43 43 46` (ASCII `ECCF`) |
+| 4 | 1 | version `02` (`01` is the legacy 6-byte header) |
+| 5 | 1 | mode: `34` (`4` = 4-bit), `36` (`6` = 64-bit), `52` (`R` = 64-bit raw) |
+| 6 | 4 | CRC-32 (little-endian) of the decoded content |
+
+The header is not covered by ECC. A wrong version or mode byte is rejected as a
+bad header; a wrong magic means the input has no header. When a header is
+present, decoders use its mode and ignore the selected mode. Correction
+positions, block counts, and data byte counts refer to the encoded payload
+after the header. Repair keeps the header, and check prints the payload size.
+
+The stored CRC-32 lets a decoder detect a 3-bit miscorrection: after decoding,
+it hashes the result and reports a bad content hash on mismatch. Legacy version 1
+headers carry no hash and are still read.
+
+Raw data without a header stays valid. The JavaScript CLI, web demo, browser
+extension, and all language bindings add the header when asked to encode with
+it. The JavaScript CLI adds the header by default and writes raw output with
+`--raw`. The C CLI adds the header with `--header` and writes raw output
+without it. C CLI decode, check, and repair commands read a header
+automatically, use its mode, and keep the header on repair. Decode and check
+summary counts and corrected positions exclude the header.

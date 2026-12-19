@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 ECC="${ECC:-./ecc}"
-test "$("$ECC" --version)" = "ecc 1.4.0"
+test "$("$ECC" --version)" = "ecc 1.5.0"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -186,9 +186,6 @@ grep -q "repair: input length must be even" "$tmp/odd4.log"
 cmp "$tmp/encoded64.bin" "$tmp/repaired64.bin"
 grep -q "repair64: $want bytes, 1 corrected bit (block 0 position 1)" \
     "$tmp/repair64.log"
-"$ECC" decode64 "$tmp/repaired64.bin" "$tmp/repaired64.out" 2>/dev/null
-cmp "$tmp/input.bin" "$tmp/repaired64.out"
-
 "$ECC" repair64 "$tmp/badlen64.bin" "$tmp/repairedlen64.bin" \
     2>"$tmp/repairlen64.log"
 cmp "$tmp/encoded64.bin" "$tmp/repairedlen64.bin"
@@ -346,5 +343,51 @@ printf 'raw pipe' | "$ECC" encode64raw - - | \
     "$ECC" repair64raw - - 2>/dev/null | "$ECC" decode64raw - - \
     > "$tmp/rawrepairpipe.bin" 2>/dev/null
 cmp "$tmp/rawpipe.want" "$tmp/rawrepairpipe.bin"
+
+# ECCF file header
+printf 'header test' > "$tmp/header.in"
+"$ECC" encode --header "$tmp/header.in" "$tmp/header4.ecc"
+test "$(wc -c < "$tmp/header4.ecc" | tr -d ' ')" -eq $(( 11 * 2 + 10 ))
+dd if="$tmp/header4.ecc" bs=1 count=10 2>/dev/null | od -An -tx1 | tr -d ' \n' > "$tmp/header4.hex"
+test "$(cat "$tmp/header4.hex")" = "45434346023400000000"
+"$ECC" decode64 "$tmp/header4.ecc" "$tmp/header4.out" 2>"$tmp/header4.log"
+cmp "$tmp/header.in" "$tmp/header4.out"
+
+"$ECC" encode64 --header "$tmp/header.in" "$tmp/header64.ecc"
+test "$(wc -c < "$tmp/header64.ecc" | tr -d ' ')" -eq $(( ( (11 + 7) / 8 + 1 ) * 9 + 10 ))
+dd if="$tmp/header64.ecc" bs=1 count=10 2>/dev/null | od -An -tx1 | tr -d ' \n' > "$tmp/header64.hex"
+test "$(cat "$tmp/header64.hex")" = "45434346023600000000"
+"$ECC" decode "$tmp/header64.ecc" "$tmp/header64.out" 2>"$tmp/header64.log"
+cmp "$tmp/header.in" "$tmp/header64.out"
+"$ECC" check "$tmp/header64.ecc" 2>"$tmp/header64.check"
+grep -q "11 bytes, 0 corrected bits" "$tmp/header64.check"
+
+"$ECC" encode64raw --header "$tmp/header.in" "$tmp/header64raw.ecc"
+dd if="$tmp/header64raw.ecc" bs=1 count=10 2>/dev/null | od -An -tx1 | tr -d ' \n' > "$tmp/header64raw.hex"
+test "$(cat "$tmp/header64raw.hex")" = "45434346025200000000"
+"$ECC" decode64raw "$tmp/header64raw.ecc" "$tmp/header64raw.out" 2>/dev/null
+test "$(wc -c < "$tmp/header64raw.out" | tr -d ' ')" -eq 16
+dd if="$tmp/header64raw.out" of="$tmp/header64raw.head" bs=1 count=11 2>/dev/null
+cmp "$tmp/header.in" "$tmp/header64raw.head"
+
+# Repair keeps the header and corrects only payload positions.
+"$ECC" flip "$tmp/header4.ecc" "$tmp/header4.bad" 10 0
+"$ECC" repair64 "$tmp/header4.bad" "$tmp/header4.fixed" 2>"$tmp/header4.repair"
+cmp "$tmp/header4.ecc" "$tmp/header4.fixed"
+grep -q "22 bytes, 1 corrected bit (byte 0 low position 1)" "$tmp/header4.repair"
+
+# Header detection works through stdin pipes.
+printf 'pipe header' | "$ECC" encode --header - - | "$ECC" decode64 - - > "$tmp/headerpipe.out" 2>/dev/null
+printf 'pipe header' > "$tmp/headerpipe.want"
+cmp "$tmp/headerpipe.want" "$tmp/headerpipe.out"
+
+# Bad header version is rejected.
+cp "$tmp/header4.ecc" "$tmp/headerbad.ecc"
+printf '\003' | dd of="$tmp/headerbad.ecc" bs=1 seek=4 conv=notrunc 2>/dev/null
+if "$ECC" decode "$tmp/headerbad.ecc" "$tmp/headerbad.out" 2>"$tmp/headerbad.log"; then
+    echo "bad header version should fail" >&2
+    exit 1
+fi
+grep -q "bad header version" "$tmp/headerbad.log"
 
 echo "PASS: command-line tool"

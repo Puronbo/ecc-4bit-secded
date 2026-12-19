@@ -1,0 +1,258 @@
+{
+  "ecc4": [
+    {
+      "data": 0,
+      "code": 0
+    },
+    {
+      "data": 1,
+      "code": 135
+    },
+    {
+      "data": 2,
+      "code": 153
+    },
+    {
+      "data": 3,
+      "code": 30
+    },
+    {
+      "data": 4,
+      "code": 170
+    },
+    {
+      "data": 5,
+      "code": 45
+    },
+    {
+      "data": 6,
+      "code": 51
+    },
+    {
+      "data": 7,
+      "code": 180
+    },
+    {
+      "data": 8,
+      "code": 75
+    },
+    {
+      "data": 9,
+      "code": 204
+    },
+    {
+      "data": 10,
+      "code": 210
+    },
+    {
+      "data": 11,
+      "code": 85
+    },
+    {
+      "data": 12,
+      "code": 225
+    },
+    {
+      "data": 13,
+      "code": 102
+    },
+    {
+      "data": 14,
+      "code": 120
+    },
+    {
+      "data": 15,
+      "code": 255
+    }
+  ],
+  "ecc64": [
+    {
+      "value": "0x0000000000000000",
+      "code": "000000000000000000"
+    },
+    {
+      "value": "0x0000000000000001",
+      "code": "070000000000000080"
+    },
+    {
+      "value": "0x0000000000000005",
+      "code": "2d0000000000000000"
+    },
+    {
+      "value": "0x0123456789abcdef",
+      "code": "fcde7935e259d14880"
+    },
+    {
+      "value": "0xaaaaaaaaaaaaaaaa",
+      "code": "d22a55d5aaaaaa2ad5"
+    },
+    {
+      "value": "0xffffffffffffffff",
+      "code": "ffffffffffffffffff"
+    }
+  ],
+  "corruption4": {
+    "data": 5,
+    "code": 45,
+    "bit": 3,
+    "corrupted": 37,
+    "position": 4
+  },
+  "corruption64": {
+    "value": "0x0123456789abcdef",
+    "code": "fcde7935e259d14880",
+    "byte": 0,
+    "mask": 16,
+    "position": 5
+  },
+  "buffers": {
+    "ecc4": [
+      {
+        "name": "spec",
+        "input": "000fa55aff12",
+        "encoded": "0000ff002dd2d22dffff9987"
+      },
+      {
+        "name": "empty",
+        "input": "",
+        "encoded": ""
+      }
+    ],
+    "ecc64": [
+      {
+        "name": "hello",
+        "input": "68656c6c6f",
+        "encoded": "c2568c0ddb1b0000802d0000000000000000"
+      },
+      {
+        "name": "empty",
+        "input": "",
+        "encoded": "000000000000000000"
+      }
+    ],
+    "ecc64raw": [
+      {
+        "name": "hello",
+        "input": "68656c6c6f",
+        "encoded": "c2568c0ddb1b000080",
+        "decoded": "68656c6c6f000000"
+      },
+      {
+        "name": "empty",
+        "input": "",
+        "encoded": "",
+        "decoded": ""
+      }
+    ]
+  },
+  "headers": [
+    {
+      "mode": "4",
+      "input": "",
+      "encoded": "",
+      "hash": 0,
+      "header": "45434346023400000000",
+      "wrapped": "45434346023400000000",
+      "decoded": ""
+    },
+    {
+      "mode": "4",
+      "input": "68656c6c6f",
+      "encoded": "4b332d33e133e133ff33",
+      "hash": 907060870,
+      "header": "45434346023486a61036",
+      "wrapped": "45434346023486a610364b332d33e133e133ff33",
+      "decoded": "68656c6c6f"
+    },
+    {
+      "mode": "4",
+      "input": "68656c6c6f20686173682074657374",
+      "encoded": "4b332d33e133e133ff3300994b3387331eb44b330099aab42d331eb4aab4",
+      "hash": 2640118473,
+      "header": "454343460234c9025d9d",
+      "wrapped": "454343460234c9025d9d4b332d33e133e133ff3300994b3387331eb44b330099aab42d331eb4aab4",
+      "decoded": "68656c6c6f20686173682074657374"
+    },
+    {
+      "mode": "4",
+      "input": "000102",
+      "encoded": "000087009900",
+      "hash": 139757951,
+      "header": "4543434602347f895408",
+      "wrapped": "4543434602347f895408000087009900",
+      "decoded": "000102"
+    },
+    {
+      "mode": "64",
+      "input": "",
+      "encoded": "000000000000000000",
+      "hash": 0,
+      "header": "45434346023600000000",
+      "wrapped": "45434346023600000000000000000000000000",
+      "decoded": ""
+    },
+    {
+      "mode": "64",
+      "input": "68656c6c6f",
+      "encoded": "c2568c0ddb1b0000802d0000000000000000",
+      "hash": 907060870,
+      "header": "45434346023686a61036",
+      "wrapped": "45434346023686a61036c2568c0ddb1b0000802d0000000000000000",
+      "decoded": "68656c6c6f"
+    },
+    {
+      "mode": "64",
+      "input": "68656c6c6f20686173682074657374",
+      "encoded": "c1d68c8ddb1b085a3015070d845dd91c1d007f0000000000000080",
+      "hash": 2640118473,
+      "header": "454343460236c9025d9d",
+      "wrapped": "454343460236c9025d9dc1d68c8ddb1b085a3015070d845dd91c1d007f0000000000000080",
+      "decoded": "68656c6c6f20686173682074657374"
+    },
+    {
+      "mode": "64",
+      "input": "000102",
+      "encoded": "8290400000000000801e0000000000000000",
+      "hash": 139757951,
+      "header": "4543434602367f895408",
+      "wrapped": "4543434602367f8954088290400000000000801e0000000000000000",
+      "decoded": "000102"
+    },
+    {
+      "mode": "64raw",
+      "input": "",
+      "encoded": "",
+      "hash": 0,
+      "header": "45434346025200000000",
+      "wrapped": "45434346025200000000",
+      "decoded": ""
+    },
+    {
+      "mode": "64raw",
+      "input": "68656c6c6f",
+      "encoded": "c2568c0ddb1b000080",
+      "hash": 4279481629,
+      "header": "4543434602521db513ff",
+      "wrapped": "4543434602521db513ffc2568c0ddb1b000080",
+      "decoded": "68656c6c6f000000"
+    },
+    {
+      "mode": "64raw",
+      "input": "68656c6c6f20686173682074657374",
+      "encoded": "c1d68c8ddb1b085a3015070d845dd91c1d00",
+      "hash": 807913627,
+      "header": "4543434602529bc82730",
+      "wrapped": "4543434602529bc82730c1d68c8ddb1b085a3015070d845dd91c1d00",
+      "decoded": "68656c6c6f2068617368207465737400"
+    },
+    {
+      "mode": "64raw",
+      "input": "000102",
+      "encoded": "829040000000000080",
+      "hash": 2392683990,
+      "header": "454343460252d6759d8e",
+      "wrapped": "454343460252d6759d8e829040000000000080",
+      "decoded": "0001020000000000"
+    }
+  ]
+}

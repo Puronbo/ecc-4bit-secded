@@ -598,11 +598,41 @@ int main(void) {
         encoded[0] ^= 0x11;
     }
 
+    /* File header helpers. */
+    {
+        uint8_t header[ECC_HEADER_SIZE];
+        check(ecc_header_write(header, ECC_FILE_4) == ECC_OK,
+              "header write 4-bit");
+        check(header[0] == 0x45 && header[1] == 0x43 && header[2] == 0x43 &&
+              header[3] == 0x46 && header[4] == 0x02 && header[5] == 0x34,
+              "header bytes 4-bit");
+        check(ecc_header_write(header, ECC_FILE_64) == ECC_OK &&
+              header[5] == 0x36, "header bytes 64-bit");
+        check(ecc_header_write(header, ECC_FILE_64RAW) == ECC_OK &&
+              header[5] == 0x52, "header bytes 64-bit raw");
+        check(ecc_header_write(header, ECC_FILE_NONE) ==
+              ECC_ERROR_BAD_ARGUMENT, "header write rejects no mode");
+        check(ecc_header_read(header, ECC_HEADER_SIZE) == ECC_FILE_64RAW,
+              "header read 64-bit raw");
+        header[5] = 0x39;
+        check(ecc_header_read(header, ECC_HEADER_SIZE) ==
+              ECC_ERROR_BAD_HEADER_MODE, "header read bad mode");
+        header[5] = 0x34;
+        header[4] = 0x03;
+        check(ecc_header_read(header, ECC_HEADER_SIZE) ==
+              ECC_ERROR_BAD_HEADER_VERSION, "header read bad version");
+        header[0] = 0x00;
+        check(ecc_header_read(header, ECC_HEADER_SIZE) == ECC_FILE_NONE,
+              "header read no magic");
+        check(ecc_header_read(header, 3) == ECC_FILE_NONE,
+              "header read short input");
+    }
+
     if (failures != 0) {
         printf("FAIL: %d checks\n", failures);
         return 1;
     }
     printf("PASS: known vectors, all single-bit errors, all double-bit errors, "
-           "64-bit mode, raw mode, buffers, stats, invalid arguments\n");
+           "64-bit mode, raw mode, buffers, stats, invalid arguments, header\n");
     return 0;
 }

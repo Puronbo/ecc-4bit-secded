@@ -9,25 +9,27 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (size == 0) {
         return 0;
     }
-    uint8_t *encoded = malloc(size * 2u);
+    /* Fuzz the header parser with arbitrary bytes. */
+    ecc_header_read(data, size);
+    if (size >= 6) {
+        ecc_header_read_hash(data, size);
+    }
+
+    /* 4-bit buffer round trip. */
+    uint8_t *encoded = malloc(size * 2u + 16u);
     if (encoded == NULL) {
         return 0;
     }
-    if (ecc_encode_buffer(data, size, encoded) != 0) {
-        free(encoded);
-        return 0;
+    if (ecc_encode_buffer(data, size, encoded) == 0) {
+        uint8_t *decoded = malloc(size + 16u);
+        if (decoded != NULL) {
+            size_t bad_index = 0;
+            ecc_decode_buffer(encoded, size * 2u, decoded, &bad_index);
+            free(decoded);
+        }
     }
-    uint8_t *decoded = malloc(size);
-    if (decoded == NULL) {
-        free(encoded);
-        return 0;
-    }
-    size_t bad_index = 0;
-    if (ecc_decode_buffer(encoded, size * 2u, decoded, &bad_index) != 0) {
-        /* Single-bit flips are expected to fail; ignore the result. */
-    }
-    free(decoded);
     free(encoded);
+
     return 0;
 }
 

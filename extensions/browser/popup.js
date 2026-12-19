@@ -1,84 +1,146 @@
-import { encode, decode, encode64, decode64, encode64Raw, decode64Raw } from './ecc.js';
+import {
+  correctionSummary, fromHex, modeLabel, normalizeMode, toHex,
+} from './codec-utils.js';
 
+const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const $ = (id) => document.getElementById(id);
-function toBytes(s) { return new TextEncoder().encode(s); }
-function fromBytes(b) { return new TextDecoder().decode(b); }
-function toHex(b) { return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join(' '); }
-function fromHex(s) {
-  const parts = s.trim().split(/[\s,]+/).filter(Boolean);
-  const out = new Uint8Array(parts.length);
-  for (let i = 0; i < parts.length; i++) out[i] = parseInt(parts[i], 16);
-  return out;
+
+function setStatus(message, ok = true) {
+  $('status').textContent = message;
+  $('status').className = ok ? 'ok' : 'err';
 }
-function run(fn) {
+
+function currentMode() {
+  return normalizeMode($('mode').value);
+}
+
+function actionMode(action) {
+  if (action !== 'encode' && $('autoDetect').checked) return 'auto';
+  return currentMode();
+}
+
+let worker = null;
+let nextId = 1;
+const pending = new Map();
+
+function getWorker() {
+  if (!worker) {
+    worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (event) => {
+      const { id, ok, ...rest } = event.data;
+      const job = pending.get(id);
+      if (!job) return;
+      pending.delete(id);
+      if (ok) job.resolve(rest);
+      else job.reject(new Error(rest.error));
+    };
+    worker.onerror = (event) => {
+      for (const job of pending.values()) job.reject(new Error(event.message || 'worker error'));
+      pending.clear();
+      worker = null;
+    };
+  }
+  return worker;
+}
+
+function runWorker(action, mode, bytes) {
+  return new Promise((resolve, reject) => {
+    const w = getWorker();
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    w.postMessage({ id, action, mode, bytes }, [bytes.buffer]);
+  });
+}
+
+function summaryText(action, result) {
+  const label = modeLabel(result.mode);
+  const detected = result.detected ? ' (detected)' : '';
+  const positions = correctionSummary(result.mode, result);
+  if (action === 'encode') return `Encoded ${result.stats.bytes} bytes (${label}).`;
+  if (action === 'check') return `Checked ${result.stats.bytes} bytes (${label}${detected}), ${positions}.`;
+  if (action === 'repair') return `Repaired ${result.stats.bytes} bytes (${label}${detected}), ${positions}.`;
+  return `Decoded ${result.stats.bytes} bytes (${label}${detected}), ${positions}.`;
+}
+
+(async () => {
   try {
-    const enc = fn(new TextEncoder().encode($('in').value));
-    // encode path: input text -> encoded hex
-    $('out').value = toHex(enc);
-    $('status').textContent = `Encoded ${$('in').value.length} chars -> ${enc.length} bytes.`;
-    $('status').className = 'ok';
-  } catch (e) {
-    $('status').textContent = e.message; $('status').className = 'err';
+    const { mode } = await chrome.storage.sync.get('mode');
+    $('mode').value = normalizeMode(mode);
+  } catch (err) {
+    // Keep the default 4-bit mode if storage is unavailable.
+  }
+})();
+
+async function runText(action) {
+  try {
+    const mode = actionMode(action);
+    const input = action === 'encode'
+      ? new TextEncoder().encode($('in').value)
+      : fromHex($('in').value || $('out').value);
+    const result = await runWorker(action, mode, input);
+    if (action === 'encode' || action === 'repair') {
+      $('out').value = toHex(result.data);
+    } else if (action === 'decode') {
+      $('out').value = new TextDecoder().decode(result.data);
+    }
+    setStatus(summaryText(action, result));
+  } catch (err) {
+    setStatus(err.message, false);
   }
 }
 
-function encMode(b) {
-  const m = $('mode').value;
-  if (m === '4') return encode(b);
-  if (m === '64') return encode64(b);
-  return encode64Raw(b);
-}
-function decMode(b) {
-  const m = $('mode').value;
-  if (m === '4') return decode(b);
-  if (m === '64') return decode64(b);
-  return decode64Raw(b);
-}
+$('enc').addEventListener('click', () => runText('encode'));
+$('dec').addEventListener('click', () => runText('decode'));
+$('check').addEventListener('click', () => runText('check'));
+$('repair').addEventListener('click', () => runText('repair'));
 
-$('enc').addEventListener('click', () => {
-  try {
-    const b = toBytes($('in').value);
-    const enc = encMode(b);
-    $('out').value = toHex(enc);
-    $('status').textContent = `Encoded ${b.length} -> ${enc.length} bytes.`;
-    $('status').className = 'ok';
-  } catch (e) { $('status').textContent = e.message; $('status').className = 'err'; }
-});
-$('dec').addEventListener('click', () => {
-  try {
-    const b = fromHex($('in').value || $('out').value);
-    const dec = decMode(b);
-    $('out').value = fromBytes(dec);
-    $('status').textContent = `Decoded ${b.length} -> ${dec.length} bytes.`;
-    $('status').className = 'ok';
-  } catch (e) { $('status').textContent = e.message; $('status').className = 'err'; }
-});
 $('copy').addEventListener('click', async () => {
-  await navigator.clipboard.writeText($('out').value);
-  $('status').textContent = 'Copied.'; $('status').className = 'ok';
+  try {
+    await navigator.clipboard.writeText($('out').value);
+    setStatus('Copied.');
+  } catch (err) {
+    setStatus(`Copy failed: ${err.message}`, false);
+  }
 });
 
-$('encFile').addEventListener('click', async () => {
-  const f = $('file').files[0];
-  if (!f) { $('status').textContent = 'Pick a file.'; $('status').className='err'; return; }
-  const buf = new Uint8Array(await f.arrayBuffer());
-  const enc = encMode(buf);
-  download(enc, f.name + '.ecc');
-  $('status').textContent = `Encoded ${buf.length} -> ${enc.length} bytes.`; $('status').className='ok';
-});
-$('decFile').addEventListener('click', async () => {
-  const f = $('file').files[0];
-  if (!f) { $('status').textContent = 'Pick a file.'; $('status').className='err'; return; }
-  const buf = new Uint8Array(await f.arrayBuffer());
+async function readFile() {
+  const file = $('file').files[0];
+  if (!file) throw new Error('Pick a file.');
+  if (file.size > MAX_FILE_BYTES) throw new Error('File is too large (limit 64 MB).');
+  return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+}
+
+async function runFile(action) {
   try {
-    const dec = decMode(buf);
-    download(dec, f.name.replace(/\.ecc$/, '') || 'decoded.bin');
-    $('status').textContent = `Decoded ${buf.length} -> ${dec.length} bytes.`; $('status').className='ok';
-  } catch (e) { $('status').textContent = e.message; $('status').className='err'; }
-});
+    const { name, bytes } = await readFile();
+    const mode = actionMode(action);
+    setStatus(`Working on ${name}...`);
+    const result = await runWorker(action, mode, bytes);
+    if (action === 'encode') {
+      download(result.data, `${name}.ecc`);
+    } else if (action === 'decode') {
+      download(result.data, name.replace(/\.ecc$/, '') || 'decoded.bin');
+    } else if (action === 'repair') {
+      download(result.data, `${name}.repaired`);
+    }
+    setStatus(summaryText(action, result));
+  } catch (err) {
+    setStatus(err.message, false);
+  }
+}
+
+$('encFile').addEventListener('click', () => runFile('encode'));
+$('decFile').addEventListener('click', () => runFile('decode'));
+$('checkFile').addEventListener('click', () => runFile('check'));
+$('repairFile').addEventListener('click', () => runFile('repair'));
+
 function download(bytes, name) {
   const url = URL.createObjectURL(new Blob([bytes]));
   const a = document.createElement('a');
-  a.href = url; a.download = name; a.click();
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

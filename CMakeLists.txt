@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(ecc VERSION 1.4.0 LANGUAGES C)
+project(ecc VERSION 1.5.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 
@@ -18,7 +18,7 @@ set_target_properties(ecc PROPERTIES
     C_EXTENSIONS NO)
 
 if(ECC_BUILD_CLI)
-    add_executable(ecc_cli src/ecc_cli.c)
+    add_executable(ecc_cli src/ecc_cli.c src/ecc_cli_win.c)
     target_link_libraries(ecc_cli PRIVATE ecc)
     set_target_properties(ecc_cli PROPERTIES OUTPUT_NAME ecc)
 endif()
@@ -37,6 +37,11 @@ if(ECC_BUILD_TESTS)
     add_executable(test_stream tests/test_stream.c)
     target_link_libraries(test_stream PRIVATE ecc)
     add_test(NAME test_stream COMMAND test_stream)
+
+    add_executable(test_vectors tests/test_vectors.c)
+    target_link_libraries(test_vectors PRIVATE ecc)
+    target_include_directories(test_vectors PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    add_test(NAME test_vectors COMMAND test_vectors)
 
     add_executable(test_selftest tests/test_selftest.c src/ecc_selftest.c)
     target_link_libraries(test_selftest PRIVATE ecc)

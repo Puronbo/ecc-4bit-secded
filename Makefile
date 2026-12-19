@@ -20,8 +20,8 @@ $(OBJ): src/ecc.c include/ecc.h src/ecc4_tables.h src/ecc64_tables.h
 $(LIB): $(OBJ)
 	$(AR) rcs $@ $^
 
-$(TARGET): src/ecc_cli.c $(LIB) include/ecc.h
-	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ src/ecc_cli.c $(LIB)
+$(TARGET): src/ecc_cli.c src/ecc_cli_win.c $(LIB) include/ecc.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ src/ecc_cli.c src/ecc_cli_win.c $(LIB)
 
 tests/test_selftest: tests/test_selftest.c src/ecc_selftest.c $(LIB) include/ecc.h include/ecc_selftest.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/test_selftest.c src/ecc_selftest.c $(LIB)
@@ -35,6 +35,9 @@ tests/fuzz_ecc: tests/fuzz_ecc.c $(LIB) include/ecc.h
 tests/test_stream: tests/test_stream.c $(LIB) include/ecc.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/test_stream.c $(LIB)
 
+tests/test_vectors: tests/test_vectors.c tests/vectors_generated.h $(LIB) include/ecc.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tests/test_vectors.c $(LIB)
+
 tests/fuzz_libfuzzer: tests/fuzz_ecc.c src/ecc.c include/ecc.h src/ecc64_tables.h
 	clang -g -O1 -std=c11 -Wall -Wextra -Wpedantic \
 		-fsanitize=fuzzer,address,undefined -DECC_LIBFUZZER \
@@ -47,12 +50,22 @@ tests/test_cpp: tests/test_cpp.cpp $(LIB) include/ecc.h include/ecc.hpp
 tools/bench_ecc: tools/bench_ecc.c $(LIB) include/ecc.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ tools/bench_ecc.c $(LIB)
 
-test: tests/test_ecc tests/test_stream tests/test_selftest tests/fuzz_ecc $(TARGET)
+test: tests/test_ecc tests/test_stream tests/test_selftest tests/fuzz_ecc tests/test_vectors $(TARGET)
 	./tests/test_ecc
 	./tests/test_stream
 	./tests/test_selftest
 	./tests/fuzz_ecc
+	./tests/test_vectors
 	sh ./tests/test_cli.sh
+
+test-vectors: tests/test_vectors
+	./tests/test_vectors
+
+test-vectors-js:
+	node tests/test_vectors.mjs
+
+vectors-header:
+	python3 tools/gen_vectors_header.py tests/vectors.json > tests/vectors_generated.h
 
 test-cpp: tests/test_cpp
 	./tests/test_cpp
@@ -95,7 +108,7 @@ deb: $(TARGET)
 clean:
 	rm -f $(TARGET) $(LIB) $(OBJ) libecc.so \
 		tests/test_ecc tests/test_selftest tests/fuzz_ecc tests/test_ecc_san tests/fuzz_ecc_san \
-		tests/fuzz_libfuzzer tests/test_cpp tools/bench_ecc
+		tests/test_stream tests/test_vectors tests/fuzz_libfuzzer tests/test_cpp tools/bench_ecc
 	rm -rf dist
 
-.PHONY: all test test-cpp fuzz libfuzzer bench sanitize install shared deb clean
+.PHONY: all test test-cpp test-vectors test-vectors-js vectors-header fuzz libfuzzer bench sanitize install shared deb clean

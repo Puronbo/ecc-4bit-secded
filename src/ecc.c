@@ -1,4 +1,5 @@
 #include "ecc.h"
+#undef ecc_header_write
 #include "ecc4_tables.h"
 #include "ecc64_tables.h"
 
@@ -1390,4 +1391,99 @@ ecc_error_code ecc64_repair_buffer_raw(const uint8_t *input, size_t input_size,
         ecc64_encode(value, output + i * ECC64_CODE_BYTES);
     }
     return ECC_OK;
+}
+
+uint32_t ecc_crc32(const uint8_t *data, size_t size) {
+    uint32_t crc = 0xFFFFFFFFu;
+    if (data == NULL) return 0;
+    for (size_t i = 0; i < size; i++) {
+        crc ^= data[i];
+        for (int k = 0; k < 8; k++) {
+            if (crc & 1) crc = (crc >> 1) ^ 0xEDB88320u;
+            else crc >>= 1;
+        }
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+int ecc_header_write(uint8_t output[ECC_HEADER_SIZE], ecc_file_mode mode) {
+    return ecc_header_write_hash(output, mode, 0);
+}
+
+int ecc_header_write_hash(uint8_t output[ECC_HEADER_SIZE], ecc_file_mode mode,
+                          uint32_t content_hash) {
+    if (output == NULL) {
+        return ECC_ERROR_BAD_ARGUMENT;
+    }
+    uint8_t mode_code = 0;
+    switch (mode) {
+    case ECC_FILE_4: mode_code = 0x34; break;
+    case ECC_FILE_64: mode_code = 0x36; break;
+    case ECC_FILE_64RAW: mode_code = 0x52; break;
+    case ECC_FILE_64RAWLEN: mode_code = 0x4C; break;
+    default: return ECC_ERROR_BAD_ARGUMENT;
+    }
+    output[0] = 0x45;
+    output[1] = 0x43;
+    output[2] = 0x43;
+    output[3] = 0x46;
+    output[4] = 0x02;
+    output[5] = mode_code;
+    output[6] = (uint8_t)(content_hash & 0xFFu);
+    output[7] = (uint8_t)((content_hash >> 8) & 0xFFu);
+    output[8] = (uint8_t)((content_hash >> 16) & 0xFFu);
+    output[9] = (uint8_t)((content_hash >> 24) & 0xFFu);
+    return ECC_OK;
+}
+
+int ecc_header_read(const uint8_t *input, size_t input_size) {
+    if (input == NULL) {
+        return ECC_ERROR_BAD_ARGUMENT;
+    }
+    if (input_size < 6 || input[0] != 0x45 ||
+        input[1] != 0x43 || input[2] != 0x43 || input[3] != 0x46) {
+        return ECC_FILE_NONE;
+    }
+    if (input[4] == 0x01) {
+        /* Version 1: 6-byte header, no hash. */
+        switch (input[5]) {
+        case 0x34: return ECC_FILE_4;
+        case 0x36: return ECC_FILE_64;
+        case 0x52: return ECC_FILE_64RAW;
+        case 0x4C: return ECC_FILE_64RAWLEN;
+        default: return ECC_ERROR_BAD_HEADER_MODE;
+        }
+    }
+    if (input[4] != 0x02) {
+        return ECC_ERROR_BAD_HEADER_VERSION;
+    }
+    if (input_size < ECC_HEADER_SIZE) {
+        return ECC_ERROR_BAD_HEADER_VERSION;
+    }
+    switch (input[5]) {
+    case 0x34: return ECC_FILE_4;
+    case 0x36: return ECC_FILE_64;
+    case 0x52: return ECC_FILE_64RAW;
+    case 0x4C: return ECC_FILE_64RAWLEN;
+    default: return ECC_ERROR_BAD_HEADER_MODE;
+    }
+}
+
+uint32_t ecc_header_read_hash(const uint8_t *input, size_t input_size) {
+    if (input == NULL || input_size < ECC_HEADER_SIZE ||
+        input[0] != 0x45 || input[1] != 0x43 ||
+        input[2] != 0x43 || input[3] != 0x46 || input[4] != 0x02) {
+        return 0;
+    }
+    return (uint32_t)input[6] | ((uint32_t)input[7] << 8) |
+           ((uint32_t)input[8] << 16) | ((uint32_t)input[9] << 24);
+}
+
+int ecc_header_read_version(const uint8_t *input, size_t input_size) {
+    if (input == NULL || input_size < 6 ||
+        input[0] != 0x45 || input[1] != 0x43 ||
+        input[2] != 0x43 || input[3] != 0x46) {
+        return 0;
+    }
+    return input[4];
 }
