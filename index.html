@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self'">
+<title>ECC Web Demo — SECDED encode / decode</title>
+<meta name="description" content="Encode and decode text or files with SECDED error-correcting codes, in the browser.">
+<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>ECC Web Demo</h1>
+      <p class="lead">SECDED error-correcting codes, running in your browser. Corrects one bit, detects two bits. Files never leave your device.</p>
+    </div>
+    <button id="installBtn" class="secondary" hidden>Install app</button>
+  </header>
+
+  <div id="updateNotice" class="notice" role="status" hidden>
+    <span>A new version is ready.</span>
+    <button id="reloadBtn" class="secondary">Reload</button>
+  </div>
+
+  <section class="card">
+    <h2>Mode</h2>
+    <label>Code
+      <select id="mode">
+        <option value="4">4-bit (extended Hamming [8,4], 2x size)</option>
+        <option value="64">64-bit (9 bytes per 8 data bytes)</option>
+        <option value="64raw">64-bit raw (no length word)</option>
+        <option value="64rawlen">64-bit raw (length-prefixed)</option>
+      </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" id="autoDetect" checked>
+      Detect the mode when decoding
+    </label>
+    <label class="check">
+      <input type="checkbox" id="useHeader" checked>
+      Add a mode header when encoding
+    </label>
+  </section>
+
+  <section class="card">
+    <h2>Text</h2>
+    <label>Input text
+      <textarea id="textIn" rows="4" placeholder="hello"></textarea>
+    </label>
+    <div class="row">
+      <button id="encText">Encode</button>
+      <button id="decText">Decode</button>
+      <button id="pasteText" class="secondary">Paste</button>
+      <button id="copyOut" class="secondary">Copy output</button>
+      <button id="clearText" class="secondary">Clear</button>
+    </div>
+    <label>Output (hex / text)
+      <textarea id="textOut" rows="4" readonly></textarea>
+    </label>
+    <p class="status" id="textStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>Files</h2>
+    <div id="dropZone" class="drop" tabindex="0">Drop a file here or pick one below</div>
+    <label>Input file <input type="file" id="fileIn"></label>
+    <div class="row">
+      <button id="encFile">Encode file</button>
+      <button id="decFile">Decode file</button>
+      <button id="cancelFile" class="secondary" hidden>Cancel</button>
+    </div>
+    <progress id="fileProgress" max="100" value="0" aria-label="File progress"></progress>
+    <p class="status" id="fileStatus" role="status" aria-live="polite"></p>
+    <p class="hint">Files of 256 KiB or more are processed in chunks in a Web Worker. You can cancel at any time. A WebAssembly build of the C library is used when it loads; pure JavaScript is the fallback.</p>
+  </section>
+
+  <section class="card">
+    <h2>Bit flip tester (4-bit single codeword)</h2>
+    <label>Data nibble (0-15)
+      <input type="number" id="nibble" min="0" max="15" value="5">
+    </label>
+    <label>Flip bit (0-7)
+      <input type="number" id="flipBit" min="0" max="7" value="3">
+    </label>
+    <button id="flipBtn">Flip and decode</button>
+    <p class="status" id="flipStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>Size and speed comparison</h2>
+    <button id="compareBtn">Compare modes on 256 KiB</button>
+    <div class="table-wrap">
+      <table class="compare">
+        <thead>
+          <tr><th>Mode</th><th>Encoded size</th><th>Overhead</th><th>Encode</th><th>Decode</th><th>Round trip</th></tr>
+        </thead>
+        <tbody id="compareBody"></tbody>
+      </table>
+    </div>
+    <p class="status" id="compareStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>Benchmark (64-bit, pure JS vs WebAssembly)</h2>
+    <button id="benchBtn">Run on 1 MB</button>
+    <p class="status" id="benchStatus" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
