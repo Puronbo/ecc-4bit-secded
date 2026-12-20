@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add the `64rawlen` mode to the C CLI, Go, Python, C++, JavaScript, and
+  WebAssembly bindings, and the web demo. It applies the 64-bit raw code to an
+  8-byte little-endian length prefix plus the input, with header mode `4C`.
+- Document `64rawlen` in `SPEC.md`, `README.md`, and `docs/API.md`. Add
+  `docs/quantum-suicide-link.md`, a ranked note on the link between the code
+  and the quantum-suicide thought experiment.
+
 ## 1.5.0 - 2026-12-18
 
 - Add shared ECCF header helpers to the C core (`ecc_header_write`,

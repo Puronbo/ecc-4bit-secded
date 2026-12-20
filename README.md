@@ -11,7 +11,8 @@ A small C library and command-line tool with two SECDED codes.
   word per buffer.
 
 Both codes correct any single-bit error and detect any double-bit error.
-The exact bit order and test vectors are in [SPEC.md](SPEC.md).
+A third format, `64rawlen`, adds an 8-byte length prefix inside the 64-bit raw
+code. The exact bit order and test vectors are in [SPEC.md](SPEC.md).
 
 ## Try it
 
@@ -58,8 +59,8 @@ codec when available and falls back to pure JavaScript. On 1 MB of 64-bit
 data, decode is about 130 times faster than the pure JavaScript binding in a
 local benchmark. The browser extension is in
 [extensions/browser](extensions/browser). It uses the saved default mode for
-context-menu actions, supports all three code modes, shows corrected bit
-positions, and has keyboard shortcuts (`Alt+Shift+E` for the popup and
+context-menu actions, supports all four code modes (including `64rawlen`),
+shows corrected bit positions, and has keyboard shortcuts (`Alt+Shift+E` for the popup and
 `Alt+Shift+D` for the demo). Its manifest uses a strict extension CSP and
 minimal permissions.
 

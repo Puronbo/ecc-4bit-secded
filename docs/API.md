@@ -57,6 +57,13 @@ This document describes the public C API declared in `include/ecc.h`.
 - `int ecc64_decode_buffer_raw_stats(...)`
 - `int ecc64_decode_buffer_raw_cb(...)`
 
+## 64-bit raw length-prefixed mode
+
+This mode has no separate C functions. Encode an 8-byte little-endian length
+prefix followed by the input with the raw buffer functions; decode the raw
+buffer, read the prefix, and keep that many data bytes. The header mode is
+`ECC_FILE_64RAWLEN` (code `4C`, ASCII `L`).
+
 ## Repair helpers
 
 - `ecc_error_code ecc_repair_buffer(...)`
@@ -66,9 +73,9 @@ This document describes the public C API declared in `include/ecc.h`.
 ## File header
 
 - `ECC_HEADER_SIZE` = 10
-- `ecc_file_mode`: `ECC_FILE_NONE`, `ECC_FILE_4`, `ECC_FILE_64`, `ECC_FILE_64RAW`
+- `ecc_file_mode`: `ECC_FILE_NONE`, `ECC_FILE_4`, `ECC_FILE_64`, `ECC_FILE_64RAW`, `ECC_FILE_64RAWLEN`
 - `int ecc_header_write(uint8_t output[ECC_HEADER_SIZE], ecc_file_mode mode)`
-  Writes the 6-byte ECCF header. Returns `ECC_OK` or `ECC_ERROR_BAD_ARGUMENT`.
+  Writes the ECCF header. Returns `ECC_OK` or `ECC_ERROR_BAD_ARGUMENT`.
 - `int ecc_header_read(const uint8_t *input, size_t input_size)`
   Returns the header mode, `ECC_FILE_NONE` when there is no header, or a
   negative error code (`ECC_ERROR_BAD_HEADER_VERSION`,
