@@ -139,3 +139,67 @@ another model.
   decided. That is the real gap, not the geometry.
 - The geometry makes the zero sharp. It does not create a datum where none
   exists.
+
+## Further exploration
+
+Five directions that extend the metric and the model mapping. Each has a label.
+
+### 1. The zero is a fixed point across scales — `exact`
+
+Use radius `r_k = 2^k` for scale `k`. On each circle the distance is
+`δ_k(c) = 2π·r_k·Δ/2^64`. Here `Δ` is the circular difference:
+`Δ = min(|v(c) − v(d)|, 2^64 − |v(c) − v(d)|)`.
+The wrap term matters. Without it, a codeword opposite the datum shows the
+maximum distance. `δ_k(c) = 0` gives `Δ = 0`, for every `k`. So the datum is the
+same single point at all scales. That is what "scale-invariant zero" means.
+
+### 2. Zero error after repair is decidable — `exact`
+
+SECDED has minimum distance 4. Balls of radius 1 around each codeword do not
+overlap. For a received word `r` and nearest codeword `c`:
+
+- `d_H(r, c) = 0` → no error, `E = 0`.
+- `d_H(r, c) = 1` → repaired, `E = 0` against the datum.
+- `d_H(r, c) = 2` → detected, no repair reported. `E` is never claimed as zero.
+
+The metric makes "zero error" a statement you can test.
+
+### 3. Where a model does have a datum — `exact` for formal checks
+
+The datum for model output is not the intended answer; that answer is not
+stored. A datum exists when a formal checker exists: a JSON schema, unit
+tests, a compiler, or a proof checker. Then the error is the count of failed
+checks, and zero is decidable. Label: `exact` for those checks only. Label:
+`reformulation` for "the model self-corrects", because the learned prior is not
+a distance bound.
+
+### 4. The measure problem in the toy model — `exact` for the toy
+
+Post-selection needs a measure. For a filter with an explicit scorer, the
+measure is the scorer's output distribution. It is normalizable and
+computable. Then `P(pass)` is the sum of scores of passing outputs. That
+solves the measure problem for the toy model. It does not touch the quantum
+branch measure. Label: `exact` for the toy, `rhyme` for applying it to quantum
+suicide.
+
+### 5. Testable predictions in this repo — `exact`
+
+The codec can check the formulas directly:
+
+- Flip 1 bit in a `64rawlen` block: decode returns the datum, `E = 0`.
+- Flip 2 bits in one block: decode detects and refuses.
+- Flip each bit with probability `p`: measured repair rate matches
+  `P = (1−p)^n + n·p·(1−p)^(n−1)`.
+
+These checks are in `bindings/python/test_ecc.py`. They turn the metric and the
+probability claim into checked facts.
+
+### Open questions
+
+- Is there a natural datum for a model's latent state, such as a fixed
+  checkpoint? Then bit rot in storage is a channel with a true datum.
+  Inference noise is not, because it is part of the calculation, not a copy
+  error.
+- Can multi-scale `π` geometry add anything beyond Hamming distance? It is
+  Hamming distance times a scale factor. So the geometry is a presentation,
+  not new information.

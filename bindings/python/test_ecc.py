@@ -247,6 +247,61 @@ def main() -> None:
     else:
         raise AssertionError("bad content hash was not rejected")
 
+    # Zero-error metric and repair probability on one 64rawlen block.
+    # Datum: the empty payload. Its encoding is one 72-bit block.
+    datum = b""
+    encoded_datum = ecc.encode_bytes64_raw_len(datum)
+    assert len(encoded_datum) == 9
+    assert ecc.decode_bytes64_raw_len(encoded_datum) == datum
+
+    # One-bit flip at each of the 72 positions: datum is recovered, E = 0.
+    for bit in range(72):
+        broken = bytearray(encoded_datum)
+        broken[bit // 8] ^= 1 << (bit % 8)
+        decoded, stats = ecc.decode_bytes64_raw_len_stats(bytes(broken))
+        assert decoded == datum
+        assert stats["corrected_bits"] == 1
+        assert stats["uncorrectable"] == 0
+
+    # Two-bit flip inside the block: detected and refused.
+    for first in range(72):
+        for second in range(first + 1, 72):
+            broken = bytearray(encoded_datum)
+            broken[first // 8] ^= 1 << (first % 8)
+            broken[second // 8] ^= 1 << (second % 8)
+            try:
+                ecc.decode_bytes64_raw_len_stats(bytes(broken))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(
+                    f"64rawlen double-bit error not rejected at {first},{second}"
+                )
+
+    # Random bit flips: measured repair rate matches the SECDED formula
+    # P = (1-p)^n + n*p*(1-p)^(n-1), with n = 72 bits per block.
+    import random
+
+    rng = random.Random(0)
+    n_bits = 72
+    p = 0.01
+    trials = 20000
+    repaired = 0
+    for _ in range(trials):
+        broken = bytearray(encoded_datum)
+        for bit in range(n_bits):
+            if rng.random() < p:
+                broken[bit // 8] ^= 1 << (bit % 8)
+        try:
+            decoded, stats = ecc.decode_bytes64_raw_len_stats(bytes(broken))
+        except ValueError:
+            continue
+        if decoded == datum and stats["uncorrectable"] == 0:
+            repaired += 1
+    measured = repaired / trials
+    expected = (1 - p) ** n_bits + n_bits * p * (1 - p) ** (n_bits - 1)
+    assert abs(measured - expected) < 0.02, (measured, expected)
+
     print("PASS: python binding")
 
 
