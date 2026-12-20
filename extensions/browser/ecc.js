@@ -332,8 +332,9 @@ export function decodeStream() {
 }
 
 // Optional file header: 10 bytes with the magic "ECCF", version 2, one
-// mode byte ('4', '6' for 64-bit, 'R' for 64-bit raw, or 'L' for length-prefixed), and a 4-byte
-// CRC-32 (little-endian) of the decoded content. Version 1 headers are
+// mode byte ('4', '6' for 64-bit, 'R' for 64-bit raw, or 'L' for
+// 64-bit raw length-prefixed), and a 4-byte CRC-32 (little-endian) of the
+// decoded content. Version 1 headers are
 // 6 bytes and carry no hash.
 export const HEADER_SIZE = 10;
 const HEADER_MAGIC = [0x45, 0x43, 0x43, 0x46];
