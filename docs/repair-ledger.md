@@ -130,30 +130,39 @@ same mutant.
 - `C1` is the syntax check alone.
 - `C2` is the syntax check plus a stored datum: the SHA-256 of the compiled
   code object. This is the ledger rule again, applied to a checker.
+- `C3` is the same datum with the line and column tables removed. A program
+  on a new line is the same program.
 
 `selftest` proves the fixed cases: `C1` accepts a semantic change
-(`y = x + 3` after `y = x + 2`) and `C2` refuses it. `C2` accepts a trailing
-comment, which keeps the code object equal, and refuses a comment on a new
-line, which shifts the line numbers.
+(`y = x + 3` after `y = x + 2`), and `C2` and `C3` refuse it. `C2` accepts a
+trailing comment, which keeps the code object equal. A comment on its own line
+shifts the line numbers: `C2` refuses it, `C3` accepts it. Every checker
+refuses broken syntax.
 
-`run FILE [n] [seed]` with 4,000 mutants per file:
+`run FILE [n] [seed]` with 4,000 mutants per file. "Same program" ignores line
+numbers, so a flip in a comment counts as the same program.
 
-| File | Checker | Passes | Text only | Other program |
+| File | Checker | Passes | Same program | New program |
 | --- | --- | --- | --- | --- |
-| `bindings/python/ecc.py` (19,898 B) | `C1` syntax | 1,933 | 11 | 1,922 |
+| `bindings/python/ecc.py` (19,898 B) | `C1` syntax | 1,933 | 12 | 1,921 |
 | | `C2` syntax + datum | 11 | 11 | 0 |
+| | `C3` datum, line-blind | 12 | 12 | 0 |
 | `bindings/python/test_ecc.py` (10,794 B) | `C1` syntax | 1,759 | 137 | 1,622 |
 | | `C2` syntax + datum | 137 | 137 | 0 |
+| | `C3` datum, line-blind | 137 | 137 | 0 |
 
-`Text only` means the mutant passes and the code object is equal: a flip in a
-comment, in spacing, or in a name that does not reach the bytecode. These are
-not errors. `Other program` is the false pass: the checker says yes to a
-different program. `C1` does that in about half of all one-bit mutants. `C2`
-does it zero times.
+`New program` is the false pass: the checker says yes to a different program.
+`C1` does that in about half of all one-bit mutants. `C2` and `C3` do it zero
+times. `C2` and `C3` agree on these runs because a one-bit flip almost never
+moves a line; the self-test shows where they differ.
 
-The negative is exact for both. `C1` refuses 2,067 of 4,000 on `ecc.py`, and
-every refusal is a real break. The positive is exact only where a datum is
+The negative is exact for all three. `C1` refuses 2,067 of 4,000 on `ecc.py`,
+and every refusal is a real break. The positive is exact only where a datum is
 stored. A green compile is not a green program.
+
+The datum sets what zero means. `C2` says a moved comment is an error. `C3`
+says it is not. Neither is wrong; they are different zeros. A stricter datum
+is not a better zero.
 
 This is the AI case in one table. A failed test is an exact negative that you
 can trust. A passed test is exact only for the property that the test holds a

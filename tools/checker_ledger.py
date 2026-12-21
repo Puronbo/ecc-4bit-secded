@@ -42,6 +42,24 @@ def digest(code):
     return hashlib.sha256(marshal.dumps(code)).hexdigest()
 
 
+def normalize(code):
+    """Drop the line and column tables from a code object, and from the
+    code objects nested in it. Line numbers are position data, not program
+    data. A comment on its own line moves them, but changes nothing else."""
+    consts = tuple(
+        normalize(c) if hasattr(c, "co_code") else c for c in code.co_consts
+    )
+    kwargs = {"co_consts": consts, "co_firstlineno": 0}
+    for name in ("co_linetable", "co_columntable"):
+        if hasattr(code, name):
+            kwargs[name] = b""
+    return code.replace(**kwargs)
+
+
+def line_blind_digest(code):
+    return hashlib.sha256(marshal.dumps(normalize(code))).hexdigest()
+
+
 def check_syntax(src, name, datum):
     """C1: passes when the source compiles."""
     code, _err = compile_bytes(src, name)
@@ -52,6 +70,13 @@ def check_datum(src, name, datum):
     """C2: passes only when the compiled program equals the datum."""
     code, _err = compile_bytes(src, name)
     return code is not None and digest(code) == datum
+
+
+def check_line_blind(src, name, datum):
+    """C3: passes when the program equals the datum after line numbers are
+    removed. The datum of C3 is line_blind_digest, not digest."""
+    code, _err = compile_bytes(src, name)
+    return code is not None and line_blind_digest(code) == datum
 
 
 def mutate(src, rng):
@@ -70,41 +95,61 @@ def run(path, n, rng):
         print("the original file does not compile: %s" % err)
         return 1
     datum = digest(code)
+    blind = line_blind_digest(code)
 
     # Per checker: [passes, passes with new text but the same code, passes with new code]
-    rows = {"C1": [0, 0, 0], "C2": [0, 0, 0]}
+    rows = {"C1": [0, 0, 0], "C2": [0, 0, 0], "C3": [0, 0, 0]}
     for _ in range(n):
         m = mutate(src, rng)
         text_changed = m != src
-        for label, fn in (("C1", check_syntax), ("C2", check_datum)):
-            if not fn(m, name, datum):
+        for label, fn, d in (
+            ("C1", check_syntax, datum),
+            ("C2", check_datum, datum),
+            ("C3", check_line_blind, blind),
+        ):
+            if not fn(m, name, d):
                 continue
             rows[label][0] += 1
             code, _err = compile_bytes(m, name)
-            same_code = code is not None and digest(code) == datum
-            if text_changed and same_code:
+            # "Same program" ignores line numbers, so a moved comment counts
+            # as the same program. Every checker is judged by that rule.
+            same_code = code is not None and line_blind_digest(code) == blind
+            if same_code:
                 rows[label][1] += 1
-            elif not same_code:
+            else:
                 rows[label][2] += 1
 
     print("file      %s" % path)
     print("bytes     %d (one flipped bit per mutant)" % len(src))
     print("mutants   %d" % n)
     print("")
-    print("%-3s %-16s %8s %10s %14s" % ("", "checker", "passes", "text only", "other program"))
-    for label, what in (("C1", "syntax only"), ("C2", "syntax + datum")):
-        passes, text_only, other = rows[label]
-        print("%-3s %-16s %8d %10d %14d" % (label, what, passes, text_only, other))
+    print("%-3s %-18s %8s %9s %13s" % ("", "checker", "passes", "same prog", "new program"))
+    for label, what in (
+        ("C1", "syntax only"),
+        ("C2", "syntax + datum"),
+        ("C3", "datum, line-blind"),
+    ):
+        passes, same, other = rows[label]
+        print("%-3s %-18s %8d %9d %13d" % (label, what, passes, same, other))
     print("")
-    print("'text only'  the mutant passes and the code object is unchanged.")
-    print("             Example: a bit flip in a comment or in spacing.")
-    print("'other'      the mutant passes and the code object is different.")
-    print("             This is the false pass: the checker says yes to a new")
-    print("             program. For C2 it must be 0, by construction.")
+    print("'same prog'  the mutant passes and the program is unchanged, with")
+    print("             line numbers ignored. A flip in a comment is an example.")
+    print("'new program' the mutant passes and the program is different. This is")
+    print("             the false pass: the checker says yes to a new program.")
+    print("             For C2 and C3 it must be 0, by construction.")
+    print("")
+    print("One-bit flips never shift a statement to a new line, so C3 and C2 agree")
+    print("on this run. The selftest shows where they differ: a comment on its own")
+    print("line moves the line numbers.")
     print("")
     print("C1 says yes to a new program often. C2 never does, because it holds a")
     print("stored datum. So a checker is an exact negative. Its positive is exact")
     print("only for the property that stores a datum.")
+    print("")
+    print("C3 holds a coarser datum: the program without line numbers. It accepts")
+    print("a moved comment, which C2 refuses, and refuses a new program. The datum")
+    print("sets what zero means. A stricter datum is not a better zero; it is a")
+    print("different one.")
     return 0
 
 
@@ -114,10 +159,12 @@ def selftest():
     code, err = compile_bytes(src, "s")
     assert err is None, err
     datum = digest(code)
+    blind = line_blind_digest(code)
 
-    # The original passes both checkers, with no false pass.
+    # The original passes every checker, with no false pass.
     assert check_syntax(src, "s", datum)
     assert check_datum(src, "s", datum)
+    assert check_line_blind(src, "s", blind)
 
     # A semantic change that still parses: C1 passes, C2 does not.
     changed = b"x = 1\ny = x + 3\n"
@@ -132,20 +179,26 @@ def selftest():
     shifted = b"# note\nx = 1\ny = x + 2\n"
     assert check_syntax(shifted, "s", datum)
     assert not check_datum(shifted, "s", datum), "a line shift must change the datum"
+    assert check_line_blind(shifted, "s", blind), "C3 must accept a line shift"
 
-    # Broken syntax: both refuse.
+    # Broken syntax: every checker refuses it, C3 included.
     broken = b"x = (\n"
     assert not check_syntax(broken, "s", datum)
     assert not check_datum(broken, "s", datum)
+    assert not check_line_blind(broken, "s", blind), "C3 must refuse broken syntax"
+
+    # C3 still refuses a new program.
+    assert not check_line_blind(changed, "s", blind), "C3 must refuse a semantic change"
 
     # The mutator always changes the input.
     for _ in range(200):
         assert mutate(src, rng) != src
 
     print("selftest PASS")
-    print("  C1 accepts a semantic change, C2 refuses it")
+    print("  C1 accepts a semantic change, C2 and C3 refuse it")
     print("  C2 accepts a trailing comment, and refuses a line shift")
-    print("  both refuse broken syntax")
+    print("  C3 accepts that line shift and still refuses a new program")
+    print("  every checker refuses broken syntax")
     return 0
 
 
