@@ -1,13 +1,14 @@
 import {
   encode, decode, encode64, decode64, encode64Raw, decode64Raw,
+  encode64RawLen, decode64RawLen, decode64RawLenWithStats,
   decodeWithStats, decode64WithStats, decode64RawWithStats,
-  addHeader, headerFor, readHeader, HEADER_SIZE,
+  addHeader, headerFor, readHeader, HEADER_SIZE, crc32,
 } from './ecc.js';
 import { initWasm, wasmDecode, wasmEncode, wasmReady } from './wasm-codec.js';
 
 export { initWasm, wasmReady, addHeader, headerFor, readHeader, HEADER_SIZE };
 
-export const MODES = ['4', '64', '64raw'];
+export const MODES = ['4', '64', '64raw', '64rawlen'];
 
 export function normalizeMode(mode) {
   if (!MODES.includes(mode)) throw new Error('unknown mode');
@@ -17,30 +18,40 @@ export function normalizeMode(mode) {
 export function modeLabel(mode) {
   if (mode === '64') return '64-bit';
   if (mode === '64raw') return '64-bit raw';
+  if (mode === '64rawlen') return '64-bit raw (length-prefixed)';
   return '4-bit';
 }
 
 export function encodeMode(mode, bytes) {
   if (mode === '64') return encode64(bytes);
   if (mode === '64raw') return encode64Raw(bytes);
+  if (mode === '64rawlen') return encode64RawLen(bytes);
   return encode(bytes);
 }
 
 export function decodeMode(mode, bytes) {
   const header = readHeader(bytes);
+  let expectedHash = 0;
   if (header !== null) {
     mode = header.mode;
     bytes = header.data;
+    expectedHash = header.hash || 0;
   }
+  let result;
   if (mode === '64') {
-    const result = decode64WithStats(bytes);
-    return { ...result, payloadBlocks: bytes.length / 9 - 1 };
+    result = { ...decode64WithStats(bytes), payloadBlocks: bytes.length / 9 - 1 };
+  } else if (mode === '64raw') {
+    result = { ...decode64RawWithStats(bytes), payloadBlocks: bytes.length / 9 };
+  } else if (mode === '64rawlen') {
+    result = { ...decode64RawLenWithStats(bytes), payloadBlocks: bytes.length / 9 };
+  } else {
+    result = { ...decodeWithStats(bytes), payloadBlocks: 0 };
   }
-  if (mode === '64raw') {
-    const result = decode64RawWithStats(bytes);
-    return { ...result, payloadBlocks: bytes.length / 9 };
+  if (expectedHash) {
+    const calc = crc32(result.data);
+    if (calc !== expectedHash) throw new Error('bad content hash');
   }
-  return { ...decodeWithStats(bytes), payloadBlocks: 0 };
+  return result;
 }
 
 // Use the WebAssembly build when it is loaded, and the pure JavaScript code
@@ -48,7 +59,7 @@ export function decodeMode(mode, bytes) {
 // exact bit positions and error messages stay available.
 export function encodeFast(mode, bytes) {
   const m = normalizeMode(mode);
-  if (wasmReady()) {
+  if (wasmReady() && m !== '64rawlen') {
     try { return wasmEncode(m, bytes); } catch (err) { /* use JS fallback */ }
   }
   return encodeMode(m, bytes);
@@ -56,16 +67,19 @@ export function encodeFast(mode, bytes) {
 
 export function decodeFast(mode, bytes) {
   const header = readHeader(bytes);
+  let expectedHash = 0;
   if (header !== null) {
     mode = header.mode;
     bytes = header.data;
+    expectedHash = header.hash || 0;
   }
   const m = normalizeMode(mode);
-  if (wasmReady()) {
+  if (wasmReady() && m !== '64rawlen') {
     try {
       const result = wasmDecode(m, bytes);
       if (result.stats.correctedBits === 0) {
-        const payloadBlocks = m === '64' ? bytes.length / 9 - 1 : m === '64raw' ? bytes.length / 9 : 0;
+        const payloadBlocks = m === '64' ? bytes.length / 9 - 1 : (m === '64raw' || m === '64rawlen') ? bytes.length / 9 : 0;
+        if (expectedHash && crc32(result.data) !== expectedHash) throw new Error('bad content hash');
         return {
           data: result.data,
           stats: { bytes: result.data.length, correctedBits: 0, uncorrectable: 0 },
@@ -217,6 +231,15 @@ function createEncodeStream(mode, withHeader = false) {
     push(bytes) {
       const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       totalIn += input.length;
+      if (mode === '64rawlen') {
+        carry = concat(carry, input);
+        if (headerPending) {
+          headerPending = false;
+          totalOut += header.length;
+          return { data: header, corrections: [] };
+        }
+        return { data: new Uint8Array(0), corrections: [] };
+      }
       if (mode === '4') {
         const data = encodeFast('4', input);
         totalOut += data.length;
@@ -233,6 +256,17 @@ function createEncodeStream(mode, withHeader = false) {
       return { data: emitHeader(data), corrections: [] };
     },
     finish() {
+      if (mode === '64rawlen') {
+        let out = encodeFast('64rawlen', carry);
+        carry = new Uint8Array(0);
+        totalOut += out.length;
+        if (headerPending) {
+          headerPending = false;
+          totalOut += header.length;
+          out = concat(header, out);
+        }
+        return { data: out, corrections: [] };
+      }
       const parts = [];
       if (mode !== '4' && carry.length > 0) {
         const padded = new Uint8Array(8);
@@ -273,6 +307,17 @@ function createDecodeStream(mode) {
   let headerResolved = false;
   let hasHeader = false;
   let headerBuffer = new Uint8Array(0);
+  let headerHash = 0;
+  let crc = 0xFFFFFFFF;
+  function updateCrc(bytes) {
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (let k = 0; k < 8; k++) {
+        crc = (crc & 1) ? (crc >>> 1) ^ 0xEDB88320 : (crc >>> 1);
+      }
+    }
+  }
+  function finalCrc() { return (crc ^ 0xFFFFFFFF) >>> 0; }
 
   function addCorrections(list, offset) {
     const added = [];
@@ -348,16 +393,30 @@ function createDecodeStream(mode) {
         if (info !== null) {
           effectiveMode = info.mode;
           hasHeader = true;
+          headerHash = (info.hash || 0) >>> 0;
           headerBuffer = headerBuffer.subarray(HEADER_SIZE);
         }
         const rest = headerBuffer;
         headerBuffer = new Uint8Array(0);
-        return processInput(rest);
+        if (effectiveMode === '64rawlen') {
+          carry = concat(carry, rest);
+          return { data: new Uint8Array(0), corrections: [] };
+        }
+        const processed = processInput(rest);
+        updateCrc(processed.data);
+        return processed;
       }
-      return processInput(input);
+      if (effectiveMode === '64rawlen') {
+        carry = concat(carry, input);
+        return { data: new Uint8Array(0), corrections: [] };
+      }
+      const processed = processInput(input);
+      updateCrc(processed.data);
+      return processed;
     },
     finish() {
       let finalData = new Uint8Array(0);
+      let finalCorrections = [];
       if (!headerResolved) {
         headerResolved = true;
         const info = readHeader(headerBuffer);
@@ -365,18 +424,47 @@ function createDecodeStream(mode) {
         if (info !== null) {
           effectiveMode = info.mode;
           hasHeader = true;
+          headerHash = (info.hash || 0) >>> 0;
           rest = headerBuffer.subarray(HEADER_SIZE);
         }
         headerBuffer = new Uint8Array(0);
-        finalData = processInput(rest).data;
+        if (effectiveMode === '64rawlen') {
+          carry = concat(carry, rest);
+        } else {
+          const processed = processInput(rest);
+          finalData = processed.data;
+          finalCorrections = processed.corrections || [];
+          updateCrc(finalData);
+        }
       }
       if (effectiveMode === '4') {
         if (carry.length !== 0) throw new Error('bad length');
-        return { data: finalData, corrections: [] };
+        if (hasHeader && headerHash !== 0 && finalCrc() !== headerHash) throw new Error('bad content hash');
+        return { data: finalData, corrections: finalCorrections };
+      }
+      if (effectiveMode === '64rawlen') {
+        let result;
+        if (carry.length === 0) {
+          result = { data: new Uint8Array(0), stats: { bytes: 0, correctedBits: 0, uncorrectable: 0 }, corrections: [] };
+        } else {
+          result = decode64RawLenWithStats(carry);
+        }
+        carry = new Uint8Array(0);
+        if (hasHeader && headerHash !== 0) {
+          const calc = crc32(result.data);
+          if (calc !== headerHash) throw new Error('bad content hash');
+        }
+        correctedBits += result.stats.correctedBits;
+        corrections.push(...(result.corrections || []));
+        outBytes += result.data.length;
+        const combined = concat(finalData, result.data);
+        updateCrc(result.data);
+        return { data: combined, corrections: [...finalCorrections, ...(result.corrections || [])] };
       }
       if (carry.length !== 0) throw new Error('bad length');
       if (effectiveMode === '64raw') {
-        return { data: finalData, corrections: [] };
+        if (hasHeader && headerHash !== 0 && finalCrc() !== headerHash) throw new Error('bad content hash');
+        return { data: finalData, corrections: finalCorrections };
       }
       if (held === null) throw new Error('bad length');
       const lengthResult = decodeRawChunk(held);
@@ -401,7 +489,9 @@ function createDecodeStream(mode) {
         data = pendingResult.data.slice(0, tail);
         outBytes += tail;
       }
-      return { data: concat(finalData, data), corrections: added };
+      updateCrc(data);
+      if (hasHeader && headerHash !== 0 && finalCrc() !== headerHash) throw new Error('bad content hash');
+      return { data: concat(finalData, data), corrections: [...finalCorrections, ...added] };
     },
     summary() {
       return {

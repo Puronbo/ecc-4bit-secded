@@ -169,7 +169,7 @@ for (const mode of ['4', '64', '64raw']) {
   assert.equal(header.mode, mode, `header mode ${mode}`);
   assert.deepEqual(Array.from(wrapped.data.subarray(0, 4)), [0x45, 0x43, 0x43, 0x46]);
   const payloadLen = mode === '4' ? text.length * 2 : (mode === '64' ? Math.ceil(text.length / 8) + 1 : Math.ceil(text.length / 8)) * 9;
-  assert.equal(wrapped.data.length, payloadLen + 6);
+  assert.equal(wrapped.data.length, payloadLen + 10);
   const wrongMode = mode === '4' ? '64' : '4';
   const decoded = runJob({ mode: wrongMode, action: 'decode', bytes: wrapped.data });
   assert.equal(decoded.mode, mode, `decode uses header mode ${mode}`);

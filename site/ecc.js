@@ -280,6 +280,32 @@ export function decode64RawWithStats(input) {
     };
 }
 
+export function encode64RawLen(input) {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    const prefix = new Uint8Array(8);
+    let v = bytes.length;
+    for (let i = 0; i < 8; i++) { prefix[i] = v & 0xff; v = Math.floor(v / 256); }
+    const combined = new Uint8Array(8 + bytes.length);
+    combined.set(prefix, 0);
+    combined.set(bytes, 8);
+    return encode64Raw(combined);
+}
+
+export function decode64RawLen(input) {
+    return decode64RawLenWithStats(input).data;
+}
+
+export function decode64RawLenWithStats(input) {
+    const raw = decode64RawWithStats(input);
+    const combined = raw.data;
+    if (combined.length < 8) throw new Error('bad length');
+    let L = 0;
+    for (let i = 7; i >= 0; i--) L = L * 256 + combined[i];
+    if (L > combined.length - 8) throw new Error('bad length');
+    const out = combined.slice(8, 8 + L);
+    return { data: out, stats: { bytes: out.length, correctedBits: raw.stats.correctedBits, uncorrectable: 0 }, corrections: raw.corrections };
+}
+
 // Streaming helpers (4-bit mode). Each input byte becomes two output bytes.
 export function encodeStream() {
     return new TransformStream({
@@ -305,38 +331,122 @@ export function decodeStream() {
     });
 }
 
-// Optional file header: 6 bytes with the magic "ECCF", version 1, and one
-// mode byte ('4', '6' for 64-bit, or 'R' for 64-bit raw).
-export const HEADER_SIZE = 6;
+// Optional file header: 10 bytes with the magic "ECCF", version 2, one
+// mode byte ('4', '6' for 64-bit, 'R' for 64-bit raw, or 'L' for
+// 64-bit raw length-prefixed), and a 4-byte CRC-32 (little-endian) of the
+// decoded content. Version 1 headers are
+// 6 bytes and carry no hash.
+export const HEADER_SIZE = 10;
 const HEADER_MAGIC = [0x45, 0x43, 0x43, 0x46];
-const HEADER_VERSION = 1;
-const MODE_CODES = { '4': 0x34, '64': 0x36, '64raw': 0x52 };
-const CODE_MODES = { 0x34: '4', 0x36: '64', 0x52: '64raw' };
+const HEADER_VERSION = 2;
+const LEGACY_VERSION = 1;
+const MODE_CODES = { '4': 0x34, '64': 0x36, '64raw': 0x52, '64rawlen': 0x4C };
+const CODE_MODES = { 0x34: '4', 0x36: '64', 0x52: '64raw', 0x4C: '64rawlen' };
 
-export function headerFor(mode) {
+export function crc32(data) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < data.length; i++) {
+        crc ^= data[i];
+        for (let k = 0; k < 8; k++) {
+            crc = (crc & 1) ? (crc >>> 1) ^ 0xEDB88320 : (crc >>> 1);
+        }
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+export function headerFor(mode, hash = 0) {
     if (!Object.prototype.hasOwnProperty.call(MODE_CODES, mode)) {
         throw new Error('unknown mode');
     }
-    return new Uint8Array([...HEADER_MAGIC, HEADER_VERSION, MODE_CODES[mode]]);
+    const h = new Uint8Array(HEADER_SIZE);
+    h[0] = HEADER_MAGIC[0]; h[1] = HEADER_MAGIC[1];
+    h[2] = HEADER_MAGIC[2]; h[3] = HEADER_MAGIC[3];
+    h[4] = HEADER_VERSION;
+    h[5] = MODE_CODES[mode];
+    h[6] = hash & 0xFF;
+    h[7] = (hash >>> 8) & 0xFF;
+    h[8] = (hash >>> 16) & 0xFF;
+    h[9] = (hash >>> 24) & 0xFF;
+    return h;
 }
 
 export function addHeader(mode, input) {
-    const header = headerFor(mode);
+    const header = headerFor(mode, 0);
     const out = new Uint8Array(HEADER_SIZE + input.length);
     out.set(header, 0);
     out.set(input, HEADER_SIZE);
     return out;
 }
 
+export function encodeWithHeader(mode, input) {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    let encoded;
+    if (mode === '4') encoded = encode(bytes);
+    else if (mode === '64') encoded = encode64(bytes);
+    else if (mode === '64raw') encoded = encode64Raw(bytes);
+    else if (mode === '64rawlen') encoded = encode64RawLen(bytes);
+    else throw new Error('unknown mode');
+    let hashInput = bytes;
+    if (mode === '64raw') {
+        const pad = (8 - (bytes.length % 8)) % 8;
+        const padded = new Uint8Array(bytes.length + pad);
+        padded.set(bytes);
+        hashInput = padded;
+    }
+    const hash = crc32(hashInput);
+    const header = headerFor(mode, hash);
+    const out = new Uint8Array(header.length + encoded.length);
+    out.set(header, 0);
+    out.set(encoded, header.length);
+    return out;
+}
+
+export function decodeWithHeader(input, mode) {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    const header = readHeader(bytes);
+    let expectedHash = 0;
+    let payload = bytes;
+    let actualMode = mode;
+    if (header !== null) {
+        actualMode = header.mode;
+        payload = header.data;
+        expectedHash = header.hash || 0;
+    }
+    if (!['4', '64', '64raw', '64rawlen'].includes(actualMode)) {
+        throw new Error('mode required when there is no header');
+    }
+    let decoded;
+    if (actualMode === '4') decoded = decode(payload);
+    else if (actualMode === '64') decoded = decode64(payload);
+    else if (actualMode === '64raw') decoded = decode64Raw(payload);
+    else decoded = decode64RawLen(payload);
+    if (expectedHash) {
+        const calc = crc32(decoded);
+        if (calc !== expectedHash) throw new Error('bad content hash');
+    }
+    return decoded;
+}
+
 export function readHeader(input) {
     if (!(input instanceof Uint8Array)) input = new Uint8Array(input);
-    if (input.length < HEADER_SIZE
+    if (input.length < 6
         || input[0] !== HEADER_MAGIC[0] || input[1] !== HEADER_MAGIC[1]
         || input[2] !== HEADER_MAGIC[2] || input[3] !== HEADER_MAGIC[3]) {
         return null;
     }
-    if (input[4] !== HEADER_VERSION) throw new Error('bad header version');
+    const version = input[4];
+    if (version !== LEGACY_VERSION && version !== HEADER_VERSION) {
+        throw new Error('bad header version');
+    }
     const mode = CODE_MODES[input[5]];
     if (!mode) throw new Error('bad header mode');
-    return { mode, version: input[4], data: input.subarray(HEADER_SIZE) };
+    let offset = 6;
+    let hash = 0;
+    if (version === HEADER_VERSION) {
+        if (input.length < HEADER_SIZE) throw new Error('bad header');
+        offset = HEADER_SIZE;
+        hash = (input[6] | (input[7] << 8) | (input[8] << 16) | (input[9] << 24)) >>> 0;
+    }
+    return { mode, version, hash, data: input.subarray(offset) };
 }
+
