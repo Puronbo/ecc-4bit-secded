@@ -81,6 +81,19 @@ right". For model output there is no stored datum, so the ledger cannot open.
 That gap is not a geometry problem. It is a missing datum.
 
 The circle metric in the other note is a scaled Lee distance on `Z_2^64`.
-It does not match bit flips: `0` and `2^64 − 1` are one step apart on the
-circle but 64 bit flips apart. The ledger uses SHA-256 and the Hamming
-distance of the code, not the circle. That keeps the zero honest.
+It does not match bit flips. `metric` prints the measured pairs:
+
+| Pair | Hamming | Circle (Lee) |
+| --- | --- | --- |
+| `0` vs `2^64 − 1` | 64 | 1 |
+| `0` vs `2^63` | 1 | `2^63` |
+
+The rows disagree both ways. The ledger uses SHA-256 and the Hamming distance
+of the code, not the circle. That keeps the zero honest.
+
+## Real-file trial
+
+`trial FILE [p] [n]` measures the formula on a real file. On `libecc.so`
+(42,696 bytes, 5,338 blocks) at `p = 10⁻⁵` and 100 trials, all 100 decoded to
+the exact datum. The formula predicts 0.9986 for all blocks, so the result is
+in range. The sample is small; the tool prints both numbers.

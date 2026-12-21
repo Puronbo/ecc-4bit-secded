@@ -16,6 +16,10 @@ Commands:
                      and the repair rate matches the formula.
   limits             Measure 1, 2, and 3-bit flips in one block, sample
                      larger patterns, and show the per-block limit.
+  metric             Compare the circle (Lee) distance with the Hamming
+                     distance. Shows why the circle is the wrong picture
+                     for bit-flip repair.
+  trial FILE [p] [n] Measure the repair rate on a real sealed file.
   show FILE.ecc      Print the ledger record as JSON.
 
 Exit codes: 0 exact zero, 1 mismatch, 2 refused (detected but not repaired).
@@ -173,6 +177,53 @@ def selftest() -> int:
     return 0
 
 
+def metric() -> int:
+    m = 1 << 64
+    print("pair                 Hamming  Lee    note")
+    for a, b, note in (
+        (0, m - 1, "1 circle step, 64 flips"),
+        (0, 1 << 63, "half circle, 1 flip"),
+        (0, 1, "1 step, 1 flip"),
+    ):
+        hamming = (a ^ b).bit_count()
+        lee = min(abs(a - b), m - abs(a - b))
+        print(f"{a:>5} vs {b:<12} {hamming:>7}  {lee:<5}  {note}")
+    print("The code repairs Hamming errors. The circle shows Lee steps.")
+    print("They are not the same metric, so the circle cannot decide E = 0.")
+    return 0
+
+
+def trial(path: str, p: float, trials: int) -> int:
+    data = Path(path).read_bytes()
+    sealed = ecc.encode_bytes64_raw_len(data)
+    bits = len(sealed) * 8
+    blocks = (len(data) + 8 + 7) // 8
+    rng = random.Random(0)
+    exact = refused = wrong = 0
+    for _ in range(trials):
+        broken = bytearray(sealed)
+        for bit in range(bits):
+            if rng.random() < p:
+                broken[bit // 8] ^= 1 << (bit % 8)
+        try:
+            out, _ = ecc.decode_bytes64_raw_len_stats(bytes(broken))
+        except ValueError:
+            refused += 1
+            continue
+        if out == data:
+            exact += 1
+        else:
+            wrong += 1
+    per_block = (1 - p) ** 72 + 72 * p * (1 - p) ** 71
+    predicted = per_block ** blocks
+    print(f"file {path}: {len(data)} bytes, {blocks} blocks")
+    print(f"p = {p}, trials = {trials}")
+    print(f"exact {exact} | wrong {wrong} | refused {refused}")
+    print(f"predicted all-block repair = {predicted:.4f}")
+    print(f"observed all-block repair = {exact / trials:.4f}")
+    return 0
+
+
 def limits() -> int:
     datum = b""
     sealed = ecc.encode_bytes64_raw_len(datum)
@@ -269,6 +320,12 @@ def main(argv: list[str]) -> int:
         return selftest()
     if cmd == "limits" and len(argv) == 2:
         return limits()
+    if cmd == "metric" and len(argv) == 2:
+        return metric()
+    if cmd == "trial" and len(argv) in (3, 4, 5):
+        p = float(argv[3]) if len(argv) > 3 else 0.001
+        trials = int(argv[4]) if len(argv) > 4 else 200
+        return trial(argv[2], p, trials)
     print(__doc__)
     return 1
 
