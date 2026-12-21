@@ -207,6 +207,30 @@ thing. That is the same idea as the sidecar, one link at a time.
 `selftest` checks a clean chain, a tampered entry, a tampered hash, an
 empty chain, and a build/verify/tamper round trip on a file.
 
+## Cost of a false accept
+
+A false accept returns wrong bytes and says nothing. A false refuse
+returns nothing and says so. The two errors do not cost the same.
+
+`tools/cost_of_error.py` compares the expected cost per file, with and
+without the ledger, for a given cost of a wrong answer and a cost of a
+retry.
+
+Without the ledger, a miscorrection is a false accept: the wrong bytes are
+used. With the ledger, the SHA-256 record turns it into a refused block,
+which costs one retry. When a wrong answer costs more than a retry, the
+ledger is the cheaper mistake. It makes every accept exact, at the price
+of refusing the rare wrong one.
+
+At file scale the refused rate dominates, so the ledger's value is small
+in expected-cost terms. Its real value is categorical: it removes the
+"silent" from "silent error". A wrong answer that is caught is a refused
+answer, and a refused answer cannot be shipped.
+
+`selftest` checks that file rates sum to 1, that the ledger never costs
+more than code alone, and that it is neutral when both errors cost the
+same.
+
 ## The honest limit
 
 The ledger says "the stored bytes came back". It does not say "the answer is
