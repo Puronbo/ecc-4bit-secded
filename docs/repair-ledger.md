@@ -248,6 +248,26 @@ one of them is wrong, and the datum is the judge.
 
 `selftest` checks round trips for 11-byte, 1-byte and empty data.
 
+## Correct and keep, or detect and discard
+
+When a block is damaged there are two honest choices: correct it and keep
+it (risking a miscorrection) or throw it away (losing those bytes).
+`tools/keep_or_discard.py` compares three strategies on the same file.
+
+- `A` correct and keep, with the ledger. Every non-exact block is refused,
+  which aborts the whole file. The loss is all or nothing.
+- `B` correct and keep, code only. Miscorrected blocks leak through as wrong
+  bytes; refused blocks abort the file.
+- `C` detect and discard. No correction and no miscorrection: each non-exact
+  block loses its 8 bytes, but the rest of the file survives.
+
+`A` is safest when the whole file must be right. `C` is safest when partial
+loss is acceptable and a whole-file failure is not. `B` is `A` without the
+ledger, and it is the worst of the three for anything you would ship.
+
+`selftest` checks zero loss at p = 0, that discard beats whole-file abort
+at high p, and that losses stay within the file size.
+
 ## The honest limit
 
 The ledger says "the stored bytes came back". It does not say "the answer is
