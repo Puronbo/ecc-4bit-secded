@@ -57,22 +57,73 @@ What the self-test proves:
 
 ## Measured limits
 
-`limits` gives these results on one 72-bit block:
+`limits` gives these results on one 72-bit block, using the raw block decoder:
 
 | Errors in one block | Patterns | Repaired to datum | Refused | Wrong |
 | --- | --- | --- | --- | --- |
 | 1 | 72 (all) | 72 | 0 | 0 |
 | 2 | 2,556 (all) | 0 | 2,556 | 0 |
-| 3 | 59,640 (all) | 0 | 59,640 | 0 |
-| 4–6 | 20,000 each | 0 | all | 0 |
+| 3 | 59,640 (all) | 0 | 14,336 | 45,304 |
+| 4 | 1,028,790 (all) | 0 | 1,017,464 | 11,326 |
+| 5 | 20,000 sampled | 0 | 6,477 | 13,523 |
+| 6 | 20,000 sampled | 0 | 19,827 | 173 |
 
-On a 16-byte datum, a random 3-bit sample found 14 wrong decodes in 50,000
-(0.028%). These are undetected miscorrections. The code accepts them, but the
-SHA-256 record turns each one into `MISMATCH`. So the ledger keeps the zero
-honest even where the code alone would not.
+At weight 4, a wrong result includes the weight-4 codewords: an error that is
+exactly a codeword turns the datum into another codeword, so the decoder has
+no reason to refuse. That is why weight 4 has more wrong cases than refused
+ones in the sampled rows at 5 and 6.
+
+A `wrong` result is a miscorrection: the decoder flips one bit, says
+"corrected", and returns a different word. With eight data bytes plus one
+parity byte, one block corrects one error and detects two. A three-bit error
+can look like a one-bit error, so it is silently miscorrected. Most three-bit
+patterns are like that.
+
+> Correction. An earlier version of this table said every 3-bit pattern was
+> refused. That was wrong. The run used the length-prefixed decoder on an empty
+> datum, and its length guard refuses any wrong length word. The guard hid the
+> miscorrection and inflated the refused count. `limits` now uses the raw block
+> decoder.
+
+On a whole sealed file, the mistakes are common. `file 16 3` checks all
+1,656,360 three-bit patterns over a 16-byte datum (27 sealed bytes): 373,248
+repaired to the datum, 1,192,488 refused, 90,624 wrong (5.47%). A random
+50,000-sample run over the same file gives 5.478%, so sampling does not flatter
+the code here.
+
+The SHA-256 record turns every `wrong` into `MISMATCH`. The ledger keeps the
+zero honest even where the code alone does not. This is the strongest measured
+reason for the sidecar record.
 
 One flip in each of three blocks is repaired in all three blocks. The blocks
 are independent.
+
+## Worst case, not a sample
+
+`tools/adversary.py` searches every pattern of a given weight, so its numbers
+are a floor, not an estimate. `block` looks at one 72-bit block with the raw
+decoder, where no length guard is in the way. `file BYTES [w]` looks at a whole
+sealed file with the public decoder.
+
+The exact result: one block repairs every one-bit error, and it detects every
+two-bit error, so the code needs distance 3 at least. It cannot detect every
+three-bit error, and a check of all 45,304 wrong cases shows each one is one
+bit away from a codeword. That needs two codewords four bits apart. So the
+minimum distance of the block is exactly 4.
+
+The code is then a distance-4 code. It corrects one error and detects two.
+It does not promise to detect three errors, and it does not. A three-bit
+pattern can look like a one-bit error to the decoder, so the decoder flips
+the wrong bit and says "corrected". The table above counts those cases.
+
+`file` prints the first wrong patterns for a reader to check by hand. Example:
+bits `(0, 7, 8)` all fall in block 0, the block that holds the length word. The
+decoder corrects one bit and returns a length of 0 instead of 16.
+
+What this changes: the numbers are worse than the earlier table said, and the
+reason is clear. At three errors the code is already past its design point.
+The SHA-256 record is not a nicety; it is the only thing that keeps the zero
+at that rate. The measured file rate is 5.47% of three-bit patterns, not 0.03%.
 
 ## The honest limit
 

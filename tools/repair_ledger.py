@@ -225,13 +225,16 @@ def trial(path: str, p: float, trials: int) -> int:
 
 
 def limits() -> int:
-    datum = b""
-    sealed = ecc.encode_bytes64_raw_len(datum)
+    # Use the raw block decoder, not the length-prefixed decoder. The length
+    # guard refuses any wrong length word, so it hides a wrong correction and
+    # inflates the refused count. One block holds 8 data bytes.
+    datum = bytes(8)
+    sealed = ecc.encode_bytes64_raw(datum)
     bits = len(sealed) * 8
 
     def classify(broken: bytearray) -> tuple[str, bool]:
         try:
-            data, _ = ecc.decode_bytes64_raw_len_stats(bytes(broken))
+            data = ecc.decode_bytes64_raw(bytes(broken))
         except ValueError:
             return "refused", False
         return ("exact", True) if data == datum else ("wrong", True)
@@ -269,16 +272,17 @@ def limits() -> int:
             f"wrong {stats['wrong']}"
         )
 
-    # Miscorrection probe on a non-empty datum: 3-bit errors are refused most
-    # of the time, but a few decode to a wrong word. The hash catches them.
+    # Miscorrection probe over a whole sealed file: 3-bit errors are refused
+    # often, but some decode to a wrong word. The hash catches them.
     data = bytes(range(16))
     multi = ecc.encode_bytes64_raw_len(data)
     rng = random.Random(1)
     wrong = 0
     trials = 50000
+    big_bits = len(multi) * 8
     for _ in range(trials):
         broken = bytearray(multi)
-        for bit in rng.sample(range(72), 3):
+        for bit in rng.sample(range(big_bits), 3):
             broken[bit // 8] ^= 1 << (bit % 8)
         try:
             out, _ = ecc.decode_bytes64_raw_len_stats(bytes(broken))
@@ -286,7 +290,7 @@ def limits() -> int:
             continue
         wrong += out != data
     print(
-        f"3-bit sample on 16-byte datum: {wrong}/{trials} decoded wrong "
+        f"3-bit sample over a 27-byte sealed file: {wrong}/{trials} decoded wrong "
         f"({100 * wrong / trials:.3f}%) - the record turns these into MISMATCH"
     )
 
