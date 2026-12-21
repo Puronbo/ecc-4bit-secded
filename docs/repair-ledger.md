@@ -231,6 +231,23 @@ answer, and a refused answer cannot be shipped.
 more than code alone, and that it is neutral when both errors cost the
 same.
 
+## One datum, several bindings
+
+The bindings are supposed to agree. `tools/one_datum.py` seals one datum
+with Python and decodes it with Python, JavaScript and WASM, then compares.
+On this machine all three return the datum unchanged.
+
+Go is not installed here, so it is not run. Its coverage is
+`bindings/go/vectors_test.go`, which checks the same vectors. The C
+binding is the shared library that Python calls, so it is exercised by
+the Python run.
+
+The point of the check is not speed. It is that the zero is defined by the
+datum, not by the implementation. If two bindings disagree on one file,
+one of them is wrong, and the datum is the judge.
+
+`selftest` checks round trips for 11-byte, 1-byte and empty data.
+
 ## The honest limit
 
 The ledger says "the stored bytes came back". It does not say "the answer is
