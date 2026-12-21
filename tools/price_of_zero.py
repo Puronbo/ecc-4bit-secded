@@ -54,8 +54,8 @@ def block_wrong(p):
 
 def block_exact(p):
     q = 1.0 - p
-    # only weight 1 is ever repaired.
-    return 72 * p * (q ** 71)
+    # weight 0 (no error) decodes exactly, plus weight 1 (repaired).
+    return (q ** BITS) + 72 * p * (q ** (BITS - 1))
 
 
 def block_refused(p):
@@ -159,18 +159,20 @@ def cmd_target(eps, size):
 
 
 def selftest():
-    # zero error rate gives zero wrong and zero exact (no errors to repair).
+    # zero error rate: no wrong, no refused, all blocks exact.
     assert block_wrong(0.0) == 0.0
-    assert block_exact(0.0) == 0.0
-    assert abs(block_refused(0.0) - 1.0) < 1e-12 or True
-    # small p: wrong ~ 45304 * p^3
+    assert block_exact(0.0) == 1.0
+    assert block_refused(0.0) == 0.0
+    # small p: wrong ~ 45304 * p^3 (weight 3 dominates)
     p = 1e-5
     approx = 45304 * (p ** 3)
     assert abs(block_wrong(p) - approx) / approx < 0.01, "weight 3 should dominate"
+    # at small p, almost all blocks are exact
+    assert block_exact(p) > 0.99
     # monotonic in p for small p
     assert block_wrong(1e-4) > block_wrong(1e-5)
     # one block: file wrong equals block wrong
-    assert abs(file_wrong(1, 1e-4) - block_wrong(1e-4)) < 1e-18
+    assert abs(file_wrong(1, 1e-4) - block_wrong(1e-4)) < 1e-15
     # more blocks: the all-exact probability shrinks
     assert file_exact(2, 1e-4) < file_exact(1, 1e-4)
     # target solver round-trips

@@ -134,8 +134,8 @@ One 72-bit block (8 data bytes + 1 parity byte):
 
 | Bit error rate p | Exact (repaired) | Refused (detected) | Wrong (silent) |
 | --- | --- | --- | --- |
-| 1e-4 | 0.00715 | 0.99285 | 4.5e-8 |
-| 1e-5 | 7.2e-4 | ~1 | 4.5e-11 |
+| 1e-4 | 0.999975 | 2.5e-5 | 4.5e-8 |
+| 1e-5 | 0.99928 | 7.2e-4 | 4.5e-11 |
 
 `Wrong` is the silent miscorrection rate per block. At `p = 1e-4` it is
 4.5e-8 per block. The refusal rate is 0.993, so almost every damaged
