@@ -268,6 +268,20 @@ ledger, and it is the worst of the three for anything you would ship.
 `selftest` checks zero loss at p = 0, that discard beats whole-file abort
 at high p, and that losses stay within the file size.
 
+## The formula on a real file
+
+The formula is for one block. A file has many blocks, and a refused block
+aborts the whole file. `tools/file_flip_curve.py` checks the formula against
+a file by flipping bits at a given rate, many times, and counting how often
+the file still decodes to the exact datum.
+
+At `p = 1e-4` on a 256-byte file (32 blocks), 300 trials gave an observed
+exact rate of 1.000 against a formula prediction of 0.9992. The sample is
+small; the tool prints both numbers so the gap is visible.
+
+`selftest` checks zero p gives exact every time, high p produces non-exact
+trials, and the formula is consistent at p = 0.
+
 ## The honest limit
 
 The ledger says "the stored bytes came back". It does not say "the answer is
