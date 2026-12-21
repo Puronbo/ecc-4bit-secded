@@ -167,6 +167,30 @@ about whether the channel is that clean.
 `selftest` checks the small-p approximation, the block-count scaling and
 the solver round trip.
 
+## Sidecar, not self-hash
+
+The ledger keeps its datum in a sidecar file. Could it live inside the sealed
+file instead? `tools/selfhash_demo.py` tries the obvious in-band form -
+append SHA-256 of the sealed bytes - and shows why it is the wrong choice.
+
+A single-bit flip in the sealed bytes is repaired by the code, so the
+decoded datum comes back and the sidecar says `ZERO`. The in-band hash is
+over the sealed bytes, which did change, so it refuses the repair. The
+in-band form fights the code instead of helping it.
+
+The datum must be over the decoded data, not the sealed bytes, so that a
+repair counts as zero. That is why it is a sidecar. An in-band datum also
+has a circularity problem: a hash of the whole file including the hash
+field has no fixed point, and the excluded region's boundary is itself bytes
+in the file.
+
+The sidecar is also a separate channel. Truncate the sealed file and the
+in-band hash field is gone, while the sidecar still holds the datum and the
+block count.
+
+`selftest` checks every single-bit flip, hash-field flips, truncation, a
+wrong block count and a 3-bit miscorrection.
+
 ## The honest limit
 
 The ledger says "the stored bytes came back". It does not say "the answer is
