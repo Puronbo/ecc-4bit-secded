@@ -219,3 +219,59 @@ This is the AI case in one table. A failed test is an exact negative that you
 can trust. A passed test is exact only for the property that the test holds a
 datum for. For "the answer is right" there is no datum, so the pass stays a
 `rhyme`.
+
+## The contract, measured on a real module
+
+The checker ledger used the compiled code as the datum. That is strict: a
+moved comment fails. The contract ledger uses the program's output as the
+datum: a fixed set of watched inputs and the bytes the program returns for
+them. That is the datum most tests and evaluations really hold.
+
+`tools/contract_ledger.py` flips one bit in a small module (`classify(n, k)`)
+and runs three checkers on each mutant.
+
+- `B1` runs. A pass means "it did not crash on the watched inputs".
+- `B2` contract. A pass means "the watched outputs equal the datum".
+- `B3` code datum. A pass means "the program is the same", line numbers
+  ignored. This is the rule from `checker_ledger.py`, kept for comparison.
+
+The tool also runs every mutant on a wider grid of 28 inputs. The grid is a
+measuring stick, not part of any checker.
+
+`run` with 800 mutants (one bit each, seed 1): 594 do not compile, 206 run.
+
+| Checker | Passes | Same grid output | Hidden |
+| --- | --- | --- | --- |
+| `B1` runs | 58 | 19 | 39 |
+| `B2` contract | 19 | 19 | 0 |
+| `B3` code datum | 4 | 4 | 0 |
+
+`Hidden` is the false pass: the checker says yes, but the mutant disagrees
+with the datum on at least one grid input. `B1` has 39 of them. `B2` has 0
+in this sample, because a one-bit flip in this module rarely changes an
+unwatched input. The self-test shows that it can: a change only at `n == 6`
+keeps the watched outputs equal and moves the grid output. So `B2` is exact
+for the watched inputs and blind outside them. The watched input set is part
+of the datum.
+
+The contract watches 4 of 28 grid inputs. That leaves 86% of the grid
+unmeasured. Even the 28-input grid is a proxy, not a proof: two programs can
+agree on all of it and differ on an input it does not hold.
+
+Two costs come with an output datum. It must run the program, so it needs
+a sandbox or at least a time limit; the runner here has a one-second alarm
+per mutant and nothing else. And it is coarser than a code datum: `B2` has
+19 passes where `B3` has 4. The extra passes are programs that agree on the
+watched inputs and differ in code. Whether that is a flaw depends on what
+zero should mean.
+
+`selftest` proves the fixed cases: the original passes all three; a change
+inside the watched range is refused by the contract; a change only at
+`n == 6` keeps the watched output and moves the grid; a comment passes the
+contract and passes `B3` (which is line-blind by rule, so a moved comment
+is the same program); broken syntax, a crash and an endless loop all fail.
+
+This is the same rule once more. A failed run is an exact negative. A
+passed run is exact only for the inputs the contract watched. For "the
+answer is right" there is no watched set that covers every input, so the
+pass stays a `rhyme`.
