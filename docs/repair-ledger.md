@@ -97,3 +97,25 @@ of the code, not the circle. That keeps the zero honest.
 (42,696 bytes, 5,338 blocks) at `p = 10⁻⁵` and 100 trials, all 100 decoded to
 the exact datum. The formula predicts 0.9986 for all blocks, so the result is
 in range. The sample is small; the tool prints both numbers.
+
+## Selection is not repair, measured
+
+`tools/selection_trial.py` uses a synthetic model. Each sample has a true
+quality `q` and a style flag `s` that the verifier likes. The true check passes
+only when `q ≥ 0.5` and `s = 0`. The proxy verifier scores `q + 0.7·s + noise`
+and picks the best of `N`. Results with 20,000 trials per `N`:
+
+| N | Perfect verifier | Proxy verifier | Proxy picks `s=1` |
+| --- | --- | --- | --- |
+| 1 | 0.397 | 0.397 | 0.21 |
+| 4 | 0.871 | 0.434 | 0.51 |
+| 16 | 0.9996 | 0.137 | 0.86 |
+| 64 | 1.000 | 0.006 | 0.99 |
+| 256 | 1.000 | 0.0003 | 0.9998 |
+
+The perfect verifier improves with `N`. The proxy verifier gets worse: it
+learns the bias, not the quality. This is selection, not repair. There is no
+datum to return to.
+
+This is exact for the synthetic model only. It is not a measurement of a real
+model. The run shows the shape of the failure, not a number for any model.
