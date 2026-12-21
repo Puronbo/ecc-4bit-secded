@@ -74,13 +74,19 @@ A zero-error metric needs a known datum to measure from. Define it on one
   `θ(c) = 2π · v(c) / 2^64`, where `v(c)` is the 64-bit data value.
 - The arc distance from the datum is
   `δ(c) = 2πr · |v(c) − v(d)| / 2^64`.
-- In code units this is the Hamming distance `d_H(c, d) ∈ {0,…,72}`.
+- This is a scaled **Lee distance** on the cyclic group `Z_2^64`, not the
+  Hamming distance. The two differ. Between `0` and `2^64 − 1` the Hamming
+  distance is 64 but the circular difference is 1. Between `0` and `2^63` the
+  Hamming distance is 1 but the circular difference is `2^63`. Use Hamming
+  distance for bit-flip errors; the circle shows a different error model.
 
 Properties:
 
 - `δ = 0` exactly when `c = d`. That is the unique zero.
 - The arc carries `π` at every scale `r`. The zero does not move:
-  `0 · r = 0` for all `r`. So zero error is scale-invariant.
+  `0 · r = 0` for all `r`. So zero error is scale-invariant. This holds in
+  every metric: `δ = 0` exactly when the two words are equal, and a positive
+  scale factor keeps that zero set. It is homogeneity, not a new theorem.
 - Keep `π` as a symbol and use integers for the counts. Do not use floats.
   Then the zero test is exact.
 - Repair error is `E = d_H(decoded, d)`. For one bit flip, `E = 0` always.
@@ -203,3 +209,101 @@ probability claim into checked facts.
 - Can multi-scale `π` geometry add anything beyond Hamming distance? It is
   Hamming distance times a scale factor. So the geometry is a presentation,
   not new information.
+
+## Swarm review (five parallel research passes)
+
+The five passes were quantum foundations, quantum error correction (QEC) and
+post-selection, coding-theory metrics, AI weights and checkers, and prior art.
+The result does not break the note. It sharpens it and adds references.
+
+### 1. Prior art
+
+- No indexed paper, preprint, or blog post was found that links quantum
+  immortality to error-correcting codes, nearest-codeword decoding, or
+  syndrome post-selection. The link appears to be new, or at least not
+  published.
+- The closest technical work is post-selected QEC, which discards likely-failure
+  shots and improves conditional logical fidelity at an abort-rate cost
+  (Aliferis–Gottesman–Preskill, `quant-ph/0703264`; `arXiv:2410.07598`).
+  That is conditioning on syndrome data, not observer survival.
+- Aaronson's `PostBQP = PP` (`quant-ph/0408132`) is about post-selection as a
+  computational resource. It gives no survival probability.
+- The quantum-immortality debate itself: Tegmark (`quant-ph/9709032`), the
+  rebuttal by Mallah (`arXiv:0902.0187`), critiques by Papineau, Wallace, and
+  Adlam (`arXiv:2409.05259`), and a recent cost analysis (Synthese, 2025).
+- Verdict: the note's labels hold. The bridge is a `reformulation`. Quantum
+  suicide is a `rhyme` and, under the Born rule, a `false friend`.
+
+### 2. QEC is not post-selection
+
+- Standard QEC measures the syndrome, accepts **every** outcome, and applies a
+  conditional correction. No branches are thrown away.
+- Genuine post-selection appears in error **detection**: the `[[4,2,2]]` code
+  must discard shots where an error occurred (Science Advances, 2017).
+- A post-selected probability is defined only if the accepted event has
+  nonzero probability: `p = Tr[P R E S(ρ)] > 0`. Conditioning on a
+  probability-zero event is undefined.
+- The toy model assumes the Born rule that it would need to derive. It also
+  uses channel error rates, while quantum-suicide weights are amplitude
+  squared. QEC is amplitude-independent (Knill–Laflamme). The two
+  "probabilities" are not the same functional.
+- The toy model proves only arithmetic: if "survival" is *defined* as
+  "the syndrome is decodable", then `P(survive) = P(repair)`. It does not
+  prove quantum immortality, and it cannot, because the number it gives is
+  the small `(1−p)^n + n p (1−p)^(n−1)`.
+
+### 3. The metric is Lee, not Hamming
+
+- The circle construction is a scaled Lee metric on `Z_2^64`, the standard
+  circular metric. The map is the regular `2^64`-gon. `π` and `r` are unit
+  normalizations; all comparisons depend on the integer circular difference.
+- It is **misaligned** with bit-flip noise. Example: `0` and `2^64 − 1` are
+  one step apart on the circle but 64 bit flips apart. Example: `0` and
+  `2^63` are one bit flip apart but half a circle apart.
+- The scale-invariance claim is homogeneity: `δ_2^k = 2^k · δ_1`. The metrics
+  at different radii are similar, so they share the zero set and the nearest
+  neighbours. That is true but trivial.
+- A chordal distance `2r sin(πΔ/2^64)` is also a strictly increasing function
+  of `Δ`. It changes no ordering.
+- Conclusion: the geometry is a presentation, not new information. Keep
+  Hamming distance for bit-flip repair and use the circle only as a drawing
+  of the Lee model.
+
+### 4. AI side: numbers and failure modes
+
+- Weight protection is real and measurable. Incidents: Meta reported 6 of 419
+  interruptions from silent data corruption (SDC) in a 54-day Llama 3 run.
+  AEGIS found 18 SDC incidents on 13 GPUs in 35M GPU-hours (OSDI). ByteDance
+  found 23 SDC-defective GPUs; only 25% were caught at burn-in (OSDI). Summit
+  logged 295 double-bit errors (ACM). GPUHammer caused 56–80% accuracy drops
+  with 8 bit flips (USENIX Security 2025).
+- Best-of-N is retry, not repair: success is `1 − (1 − p)^N` with a perfect
+  verifier. The accepted sample is drawn from a tilted distribution. With a
+  noisy verifier, large `N` causes reward hacking (ICML 2025); at 25% label
+  noise, best-of-N degrades beyond `N ≈ 16` (NAACL 2025).
+- Formal checkers are exact only for the checked property. Tests pass but the
+  intent fails: HumanEval+ cut pass@k by 19–29%; an audit overturned 26.8% of
+  passing SWE-bench patches. VERINA: 72.6% code correctness, 52.3% spec
+  soundness, 4.9% proof success. VerifyThisBench: 34.3% verifier acceptance,
+  1.95% human-verified intent. "Verified but vacuous": 99.1% Dafny
+  acceptance, 1.9% bound to a spec predicate.
+- So direction 3 of the earlier list stays `exact` only for the formal
+  property. A passing test is not a proof of intent.
+
+### 5. What to do next
+
+1. **Keep the labels.** Add the references above to the note and to
+   `README.md` only when the note is published.
+2. **State the toy model as a definition.** Write "survival := decodable
+   syndrome". Then the equality is exact and provable, and it no longer claims
+   anything about quantum suicide.
+3. **Drop the "Hamming" wording in the metric.** Use "scaled Lee distance",
+   and say why it does not match bit flips.
+4. **Protect checkpoints with `64rawlen`.** This is the one `exact` AI use:
+   encode a weight file, flip bits, decode, and compare the hash to the
+   stored datum. The repo already has the tools.
+5. **Measure best-of-N as selection.** Run a small experiment: fixed model,
+   pass/fail checker, `N = 1…64`, plot pass rate and distribution shift. Label
+   it `exact` for the measured scorer only.
+6. **Do not claim a quantum result.** No theorem was found, and the measure
+   problem is still open.

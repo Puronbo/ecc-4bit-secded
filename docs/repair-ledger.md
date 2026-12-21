@@ -1,0 +1,86 @@
+# The repair ledger
+
+This is my own framing. It does not replace
+[quantum-suicide-link.md](quantum-suicide-link.md). It takes the one part that
+can be exact and makes it a tool.
+
+## The rule
+
+> Zero error is a decision, not a distance.
+
+A distance can say "near". It cannot say "exact" unless a datum is stored and
+the comparison is byte-for-byte. So the tool keeps a ledger: the encoded file
+plus the SHA-256 of the original. "Zero" is then a test with one answer:
+the decoded bytes equal the datum.
+
+This is why the quantum-suicide link stays a `rhyme`. There is no stored datum
+for "the observer survives". There is a datum for a file.
+
+## The three ledgers
+
+| Ledger | Datum | Zero is decidable? | Label |
+| --- | --- | --- | --- |
+| Stored file | The file you sealed | Yes, by hash | `exact` |
+| Formal checker | The property the checker tests | Yes, for that property | `exact` for the check |
+| Model output | The intended answer | No, it is not stored | `rhyme` |
+
+The middle row is the useful one for AI work: a compiler error or a failed
+schema check is an exact negative. A pass is only exact for the checked
+property.
+
+## How the tool works
+
+`tools/repair_ledger.py` has four commands:
+
+- `seal FILE`: encode with `64rawlen` and write `FILE.ecc` and `FILE.ecc.json`.
+  The record holds the SHA-256 of the datum and the block count.
+- `verify FILE.ecc`: decode and compare. Prints `ZERO` only on a byte-identical
+  repair. Refuses a block with 2 or more errors.
+- `flip FILE.ecc N`: flip one bit, for a demonstration.
+- `selftest`: prove the claims on one 72-bit block.
+
+Example:
+
+```sh
+python3 tools/repair_ledger.py selftest
+python3 tools/repair_ledger.py seal model.bin
+python3 tools/repair_ledger.py flip model.bin.ecc 3
+python3 tools/repair_ledger.py verify model.bin.ecc   # ZERO
+```
+
+What the self-test proves:
+
+1. Every one-bit flip in the 72-bit block is repaired. `E = 0` for all 72.
+2. Every two-bit flip in the block is refused. `E` is never reported as zero.
+3. At `p = 0.01`, the measured repair rate matches
+   `P = (1−p)^72 + 72·p·(1−p)^71`.
+
+## Measured limits
+
+`limits` gives these results on one 72-bit block:
+
+| Errors in one block | Patterns | Repaired to datum | Refused | Wrong |
+| --- | --- | --- | --- | --- |
+| 1 | 72 (all) | 72 | 0 | 0 |
+| 2 | 2,556 (all) | 0 | 2,556 | 0 |
+| 3 | 59,640 (all) | 0 | 59,640 | 0 |
+| 4–6 | 20,000 each | 0 | all | 0 |
+
+On a 16-byte datum, a random 3-bit sample found 14 wrong decodes in 50,000
+(0.028%). These are undetected miscorrections. The code accepts them, but the
+SHA-256 record turns each one into `MISMATCH`. So the ledger keeps the zero
+honest even where the code alone would not.
+
+One flip in each of three blocks is repaired in all three blocks. The blocks
+are independent.
+
+## The honest limit
+
+The ledger says "the stored bytes came back". It does not say "the answer is
+right". For model output there is no stored datum, so the ledger cannot open.
+That gap is not a geometry problem. It is a missing datum.
+
+The circle metric in the other note is a scaled Lee distance on `Z_2^64`.
+It does not match bit flips: `0` and `2^64 − 1` are one step apart on the
+circle but 64 bit flips apart. The ledger uses SHA-256 and the Hamming
+distance of the code, not the circle. That keeps the zero honest.
