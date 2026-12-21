@@ -191,6 +191,22 @@ block count.
 `selftest` checks every single-bit flip, hash-field flips, truncation, a
 wrong block count and a 3-bit miscorrection.
 
+## The audit chain
+
+A hash chain is the ledger rule applied to a sequence. Each entry's hash
+includes the previous entry's hash, so the previous hash is the datum for
+the next entry. Change one entry and every hash after it fails.
+
+`tools/audit_chain.py` builds, verifies and tampers with such a chain.
+`verify` reports the first broken link, if any.
+
+There is no separate datum file. The chain carries its own history, and
+the head hash is the only value you need to remember to check the whole
+thing. That is the same idea as the sidecar, one link at a time.
+
+`selftest` checks a clean chain, a tampered entry, a tampered hash, an
+empty chain, and a build/verify/tamper round trip on a file.
+
 ## The honest limit
 
 The ledger says "the stored bytes came back". It does not say "the answer is
