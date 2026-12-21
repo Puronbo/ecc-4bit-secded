@@ -125,6 +125,48 @@ reason is clear. At three errors the code is already past its design point.
 The SHA-256 record is not a nicety; it is the only thing that keeps the zero
 at that rate. The measured file rate is 5.47% of three-bit patterns, not 0.03%.
 
+## The price of zero
+
+The code costs 1 byte per 8 data bytes (about 11%). What does that buy?
+`tools/price_of_zero.py` uses the measured pattern counts and prices it.
+
+One 72-bit block (8 data bytes + 1 parity byte):
+
+| Bit error rate p | Exact (repaired) | Refused (detected) | Wrong (silent) |
+| --- | --- | --- | --- |
+| 1e-4 | 0.00715 | 0.99285 | 4.5e-8 |
+| 1e-5 | 7.2e-4 | ~1 | 4.5e-11 |
+
+`Wrong` is the silent miscorrection rate per block. At `p = 1e-4` it is
+4.5e-8 per block. The refusal rate is 0.993, so almost every damaged
+block is caught, not repaired.
+
+For a file of more than a few blocks the file-level wrong rate is
+essentially zero, because a silent error requires every block to survive
+with no refused block. The SHA-256 record is still the last word, but the
+code's own refusal does most of the work at file scale.
+
+Compared with a 3x repetition code (overhead 200%, wrong rate ~3 p^2):
+
+| p | This code (wrong/block) | Repetition (wrong) | Winner |
+| --- | --- | --- | --- |
+| 1e-2 | 2.3e-2 | 3.0e-4 | repetition |
+| 1e-3 | 4.2e-5 | 3.0e-6 | repetition |
+| 1e-4 | 4.5e-8 | 3.0e-8 | repetition |
+| 1e-5 | 4.5e-11 | 3.0e-10 | this code |
+
+The crossover is at `p = 3 / 45304 ≈ 6.6e-5`. Below it, the cubic term
+(45304 p^3) beats the quadratic one (3 p^2), despite 18x less redundancy.
+Above it, the cheaper code is the better code.
+
+`target EPS` solves for the bit error rate that keeps the per-block wrong
+rate at or below EPS. For EPS = 1e-9 the answer is `p ≈ 2.8e-5`. That is
+the channel quality the code can tolerate for that target. It says nothing
+about whether the channel is that clean.
+
+`selftest` checks the small-p approximation, the block-count scaling and
+the solver round trip.
+
 ## The honest limit
 
 The ledger says "the stored bytes came back". It does not say "the answer is
