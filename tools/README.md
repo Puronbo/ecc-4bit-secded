@@ -25,6 +25,7 @@ first; every tool has one.
 | `code_compare.py` | no code vs SECDED vs 3x repetition |
 | `repair_count.py` | trust decay with file block count |
 | `corpus_policy.py` | pack size for a corpus of small files |
+| `branching_identity.py` | a split copies a record: cover vs partition, pre-split datum |
 
 Commands:
 
@@ -54,4 +55,5 @@ python3 tools/position_heatmap.py run
 python3 tools/code_compare.py table
 python3 tools/repair_count.py curve 1e-3
 python3 tools/corpus_policy.py plan 1e-4
+python3 tools/branching_identity.py run
 ```

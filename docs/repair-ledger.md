@@ -668,5 +668,23 @@ recorded properties.
 | Shared parts make a partition of the original | no | overlapping subsets make a cover, not a partition |
 | "83% / 67% continuity" | `rhyme` | no unit, method, or stored datum |
 
+`tools/branching_identity.py` runs this test on a small system of six
+components (`a` to `f`). The record is 860 bytes (components, relations,
+behaviour on three fixed inputs), sealed with 64rawlen to 981 bytes, with its
+SHA-256 datum stored:
+
+- two full copies both verify `ZERO` against the pre-split record;
+- an overlap split (`a b c d` and `c d e f`) has the whole as union and `c, d`
+as shared parts: cover, not partition. Both fail the full-system datum
+(`MISMATCH`);
+- one changed component gives `MISMATCH`;
+- one bit flip in the sealed record is repaired to `ZERO`; three bits at
+`(0, 1, 2)` give `MISMATCH`, never `ZERO`;
+- with equal weights, the note's pairs give means of 75% and 50%, not 83%
+and 67%. No weights are stated, so the quoted numbers are a rhyme.
+
+`selftest` checks all of these. The record is `exact` only for what it
+stores. "Identity" beyond that record stays a rhyme.
+
 A split does not stretch identity. It copies a record. Both copies can match
 the record. The record is the decision, and it must exist before the split.
