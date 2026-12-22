@@ -603,3 +603,70 @@ large K pays a larger re-send when one block refuses.
 
 `selftest` checks the p = 0 case, an interior optimum at p > 0, and that a
 higher p gives a smaller best pack.
+
+## Can one system divide into two and keep its identity?
+
+USRT-REAL-724 asks a question that is not about bytes: can one system divide
+into two while both successors preserve its identity? The answer splits into
+exact, definition and rhyme, as in the rest of this document.
+
+**Exact.** Strict identity is transitive. If A is the same as B, and B is
+the same as C, then A is the same as C. It is also single-valued: if B and C
+are different, one system cannot be strictly identical to both. A copy is
+not a move: if the original stays and a copy appears, both exist. If the
+original ends and two successors exist, the original has two successors,
+not one.
+
+**What must be defined.** "Identity" needs four things before it can be
+tested:
+
+- the boundary of the system, its inside and its outside;
+- the part list: component IDs, contents, or hashes;
+- the relationship list: which parts connect, contain, or depend on others;
+- a stored record (a datum) made before the split.
+
+Without these, "preserved identity" is a word, not a test.
+
+**Shared components.** If the two successors share parts, those parts do not
+form a partition. A partition needs disjoint subsets whose union is the
+whole system. Overlapping subsets make a cover: every part is in at least
+one subset, and subsets may overlap. A continuity claim over shared parts is
+a cover claim, not a partition claim. The two successors are neither
+disjoint nor identical.
+
+**The numbers.** The note gives interactive averages (A: 80% material, 70%
+organization, quoted as 83%; B: 40% and 60%, quoted as 67%). The numbers do
+not state what is measured, what weights are used, or how to repeat them.
+They are a rhyme, not a measurement. A number needs a unit, a procedure, and
+a stored datum to be exact.
+
+**The datum test.** Before the split, store a sidecar that contains:
+
+1. the component list;
+2. the relationship list;
+3. the behaviour of the system on a fixed test set;
+4. a SHA-256 hash over items 1 to 3.
+
+After the split, run the same test set on each successor and compare. A
+successor that matches is `exact` for the recorded list and behaviour. A
+successor that differs is not the same under that record. Both successors can
+pass the same datum, because a record can be copied. That makes each one
+equal to the record; it does not make them equal to each other unless the
+record is complete. This is the shape of `one_datum.py`: one datum, several
+bindings. A split is one datum and two copies.
+
+**Merging.** The proposed USRT-REAL-725 turns the question around: can two
+systems merge and keep an identity? The same rule applies. A merge needs a
+datum made before the merge, over both inputs. Without it, "the merged
+system is both" is a rhyme. With it, the result is exact only for the
+recorded properties.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Strict identity holds for both successors | cannot hold | identity is transitive and single-valued |
+| Both successors match the stored part and behaviour record | `exact` for that record | the datum was made before the split |
+| Shared parts make a partition of the original | no | overlapping subsets make a cover, not a partition |
+| "83% / 67% continuity" | `rhyme` | no unit, method, or stored datum |
+
+A split does not stretch identity. It copies a record. Both copies can match
+the record. The record is the decision, and it must exist before the split.
