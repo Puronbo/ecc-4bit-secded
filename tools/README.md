@@ -17,6 +17,14 @@ first; every tool has one.
 | `keep_or_discard.py` | correct-and-keep vs detect-and-discard |
 | `file_flip_curve.py` | formula checked against a real file |
 | `selection_trial.py` | selection is not repair (synthetic model) |
+| `derived_datum.py` | the datum cannot be a function of the data |
+| `two_channel.py` | the datum needs a separate failure domain |
+| `redundant_datum.py` | copies of the datum and a majority vote |
+| `partial_repair.py` | per-block report: keep the good blocks |
+| `position_heatmap.py` | which bit positions are in the wrong patterns |
+| `code_compare.py` | no code vs SECDED vs 3x repetition |
+| `repair_count.py` | trust decay with file block count |
+| `corpus_policy.py` | pack size for a corpus of small files |
 
 Commands:
 
@@ -38,4 +46,12 @@ python3 tools/cost_of_error.py compare 1000 1 1e-4
 python3 tools/one_datum.py run
 python3 tools/keep_or_discard.py compare 1e-4 256
 python3 tools/file_flip_curve.py curve 256 1e-4 300
+python3 tools/derived_datum.py demo
+python3 tools/two_channel.py demo
+python3 tools/redundant_datum.py demo
+python3 tools/partial_repair.py demo
+python3 tools/position_heatmap.py run
+python3 tools/code_compare.py table
+python3 tools/repair_count.py curve 1e-3
+python3 tools/corpus_policy.py plan 1e-4
 ```

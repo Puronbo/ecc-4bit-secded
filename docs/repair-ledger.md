@@ -432,3 +432,174 @@ This is the same rule once more. A failed run is an exact negative. A
 passed run is exact only for the inputs the contract watched. For "the
 answer is right" there is no watched set that covers every input, so the
 pass stays a `rhyme`.
+
+## The datum cannot come from the data
+
+A datum that is computed from the bytes it protects can never disagree with
+them. `tools/derived_datum.py` shows three cases on a 3-bit miscorrection of
+a 16-byte datum:
+
+- `D1` derives the datum from the decoded bytes. It says `ZERO` on the wrong
+  bytes, because the datum was made from them.
+- `D2` stores the datum in a sidecar at seal time. It says `MISMATCH` on the
+  same bytes.
+- `D3` stores a weak checksum (sum of bytes mod 256) with the data. Two
+  different messages, `pay 10 to bob` and `pay 01 to bob`, both checksum to
+  33, so the check passes on wrong data. The SHA-256 values differ.
+
+`selftest` checks that D1 accepts, D2 refuses, and D3 collides on two
+different messages.
+
+This is the negative form of the rule: the datum must stand outside the data
+and be recorded before damage. If it is a function of the received data, it
+is a tautology, not a check.
+
+## The datum needs a second channel
+
+The sidecar helps only if one fault cannot reach both the data and the datum.
+`tools/two_channel.py` models a 16-byte datum as 27 sealed bytes plus a
+64-character datum.
+
+- Independent fault in the file: all 216 single-bit flips are repaired to the
+  datum. False accepts: 0.
+- Independent fault in the datum: all 64 one-character flips give `MISMATCH`
+  or `REFUSED`. False accepts: 0. A bad datum fails closed.
+- Shared replacement: one event writes a new sealed file and its matching
+  datum. `verify` says `ZERO` on bytes that are not the original. That is a
+  false accept by construction.
+
+`selftest` checks all three. The separation of channels is a deployment
+choice, like the location of the datum. What matters is that the datum is
+not on the same failure line as the data it protects.
+
+## More than one copy of the datum
+
+One sidecar can be lost. `tools/redundant_datum.py` shows what a majority
+vote over copies buys:
+
+| Copies | Bytes (hex) | Tolerated bad copies | Outvoted with |
+| --- | --- | --- | --- |
+| 1 | 64 | 0 | 1 |
+| 3 | 192 | 1 | 2 |
+| 5 | 320 | 2 | 3 |
+
+Three copies with one bad copy still say `ZERO` on the good file. With two
+bad copies of three, the majority becomes the wrong datum; if the file is
+also replaced, `verify` says `ZERO` on wrong bytes. Two copies can tie, and a
+tie refuses. Invalid copy text is ignored, not counted.
+
+`selftest` checks all of these. More copies buy tolerance, but a majority of
+bad copies is still bad. The copies must also sit in different failure
+domains, as in the section above.
+
+## Partial repair: keep the good blocks
+
+A whole-file check is all or nothing. `tools/partial_repair.py` repairs a
+32-byte datum (four 9-byte blocks) block by block:
+
+| Block | Damage | Code only | With per-block datum | Kept |
+| --- | --- | --- | --- | --- |
+| 0 | 1 bit | repaired | repaired | yes |
+| 1 | 2 bits | refused | refused | no |
+| 2 | 3 bits at (0, 1, 2) | repaired | wrong | no |
+| 3 | none | exact | exact | yes |
+
+The code-only column calls block 2 `repaired`. It cannot tell a wrong
+correction from a good one. The per-block datum marks it `wrong` and drops
+it. Three of the four blocks are kept; the lost block is marked `??`.
+
+`selftest` checks the four cases and that the datum separates wrong from
+repaired. Partial recovery is only as honest as the per-block datum. Without
+one, a wrong block passes as repaired.
+
+## Where the dangerous bits are
+
+`tools/position_heatmap.py` searches all 59,640 three-bit patterns in one
+72-bit block. 45,304 are silent miscorrections. Counting every bit in every
+wrong pattern gives 135,912 appearances (3 x 45,304):
+
+| Part | Bits | Appearances | Share | Mean per bit |
+| --- | --- | --- | --- | --- |
+| Data | 0..63 | 129,024 | 94.9% | 2,016 |
+| Parity | 64..71 | 6,888 | 5.1% | 861 |
+
+The most dangerous data bits appear 2,037 times; the least dangerous parity
+bits appear 693 times. The first wrong pattern is `(0, 1, 2)`. No single
+position is safe or always wrong: the pattern matters.
+
+`selftest` checks that all 72 one-bit flips repair, that the wrong count is
+45,304, and that the per-bit counts sum to 3 x wrong. This is the same block
+search as `adversary.py`, shown by position instead of by weight.
+
+## Comparing codes on the same footing
+
+`tools/code_compare.py` puts three codes on one table for one block of 8
+data bytes:
+
+| Code | Overhead | Silent-error rate per block |
+| --- | --- | --- |
+| No code | 0% | `1 - (1-p)^64` |
+| This code (SECDED) | 12.5% (1 parity byte per 8 data bytes) | measured, about `45304 p^3` |
+| 3x repetition | 200% | `3p^2(1-p) + p^3` |
+
+| p | No code | SECDED | 3x repetition | Winner |
+| --- | --- | --- | --- | --- |
+| 1e-3 | 0.062 | 4.23e-5 | 3e-6 | repetition |
+| 1e-4 | 6.38e-3 | 4.5e-8 | 3e-8 | repetition |
+| 6.6e-5 | 4.22e-3 | 1.3e-8 | 1.31e-8 | SECDED |
+| 1e-5 | 6.4e-4 | 4.53e-11 | 3e-10 | SECDED |
+| 1e-6 | 6.4e-5 | 4.53e-14 | 3e-12 | SECDED |
+
+The crossover is near `3 / 45304` (6.6e-5). Below it the cubic SECDED term
+beats the quadratic repetition term with 16x less redundancy. Above it the
+cheaper code is the better code. SECDED uses the measured counts; weights 7+
+are omitted, so treat high `p` rows as approximate.
+
+`selftest` checks the small-p limits, the ordering at 1e-6 and 1e-3, and the
+overhead ordering.
+
+## Repair count and trust decay
+
+Without a datum, a decoded block only says "I did not refuse". Every decoded
+block carries the same chance of a silent miscorrection, so the chance a
+file is wrong grows with its block count. `tools/repair_count.py` at p = 1e-3,
+where one decoded block is wrong with probability 4.24e-5:
+
+| Blocks | Code only: file wrong | With datum: accepted wrong |
+| --- | --- | --- |
+| 1 | 4.24e-5 | 0 |
+| 8 | 3.39e-4 | 0 |
+| 64 | 2.71e-3 | 0 |
+| 512 | 2.15e-2 | 0 |
+
+With a stored datum every accepted file is exact, so trust does not decay
+with the count. The datum resets trust at each file, not at each repair.
+
+`selftest` checks zero decay at p = 0, growth with block count, and zero
+accepted wrong with the datum.
+
+## A policy for a corpus: pack size
+
+A corpus of many small files needs one sidecar datum per file, or one datum
+for a pack of files. `tools/corpus_policy.py` adds the two costs:
+
+> cost per file = 64 / K + file_bytes x (1 - pe^(K x blocks))
+
+where `K` is the pack size and `pe` is the measured per-block exact rate. On
+1,000 files of 64 bytes (9 blocks each) at p = 1e-4:
+
+| Pack K | Datum bytes/file | Re-sent bytes/file | Total bytes/file |
+| --- | --- | --- | --- |
+| 1 | 64 | 0.01465 | 64.01 |
+| 8 | 8 | 0.1171 | 8.117 |
+| 64 | 1 | 0.931 | 1.931 |
+| 67 | 0.9552 | 0.9743 | 1.93 (best) |
+| 1000 | 0.064 | 13.1 | 13.16 |
+
+At p = 0 the largest pack is cheapest (sidecar bytes only). At p = 1e-4 the
+best pack is K = 67: 1.93 bytes per file, against 64.01 for one sidecar per
+file and 13.16 for one sidecar for all. Small K pays more sidecar bytes;
+large K pays a larger re-send when one block refuses.
+
+`selftest` checks the p = 0 case, an interior optimum at p > 0, and that a
+higher p gives a smaller best pack.

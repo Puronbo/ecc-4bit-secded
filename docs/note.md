@@ -57,6 +57,25 @@ The ledger says "the stored bytes came back". It does not say "the answer
 is right". For model output there is no stored datum, so the ledger cannot
 open. That gap is not a geometry problem. It is a missing datum.
 
+## Where the datum lives
+
+A datum computed from the bytes it protects is a tautology: it accepts a
+3-bit miscorrection. A stored sidecar datum refuses it. A weak in-band
+checksum collides on two different messages.
+
+The datum must sit in a separate failure domain. With independent faults,
+216 single-bit file flips and 64 one-character datum flips give zero false
+accepts. A shared event that replaces both gives a false accept.
+
+Copies can absorb loss: 3 copies tolerate 1 bad copy, 5 tolerate 2. Two bad
+copies of three outvote the true one, and an even tie refuses.
+
+Per-block datum keeps the good blocks: on 4 blocks with 1, 2, and 3 bit
+flips, the code alone calls the 3-bit wrong block "repaired"; the per-block
+datum marks it wrong and drops it.
+
+The datum is the decision. Everything else is how you store it.
+
 ## Reproduce
 
 All measurements are reproducible with the tools in `tools/`. Each has a
