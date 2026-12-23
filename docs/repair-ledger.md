@@ -913,3 +913,49 @@ names a record, not a place in the tree.
 rewrite, the shared node datum, and the 1-bit repair of the sealed long
 lineage. A record datum names the state. A lineage datum names the path. Two
 histories can share one record and never share one lineage.
+
+## What happens when two people decide the same tie?
+
+The assumed USRT-REAL-730 continues the history question (REAL-729). In
+REAL-727 one person decides the tie on `c`. Here two people decide it at the
+same time:
+
+- `RA` picks A (`charlie-2`), parents `[A, B]`, datum `10ff2ead…`.
+- `RB` picks B (`charlie-3`), parents `[A, B]`, datum `db98cfe7…`.
+
+**Two heads.** Both resolve nodes are leaves of the tree, and both verify.
+The tree cannot say which leaf is current. A union merge and a three-way
+merge with the root ancestor both refuse the conflict `c`. No merge rule
+picks one of the two decisions.
+
+**The head pointer.** The sealed tree stores one head datum next to the
+nodes. A head check needs the head to be in the tree and to be a leaf:
+
+- a tree with no head gives `head datum not in the tree`;
+- a head that names the root gives `head is not a leaf`;
+- with head `RA`, the tree gives no problem. Five nodes are 5125 bytes,
+  sealed to 5778 bytes, datum `8c85e103…`. The record at the head is
+  `10ff2ead…`.
+- Change the head to `RB`: the tree check still passes, and the record at
+  the head is `db98cfe7…`. Only the outside datum of the sealed tree catches
+  the change.
+
+**The join.** A new decision node `J` has both decisions as parents,
+`[RA, RB, A, B]`, and picks a new value `charlie-4` (`9ccb665e…`). The tree
+has one leaf again. `RA` and `RB` stay in the tree as parents of `J`. Six
+nodes are 6431 bytes, sealed to 7245 bytes, datum `fa77a984…`. A 1-bit flip
+in the sealed tree is repaired.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Both decisions are valid records | `exact` | each verifies against its own datum |
+| The tree picks the current decision | no | two leaves, both verify |
+| A merge rule picks one decision | no | union and three-way both refuse `c` |
+| The head is the current record | `exact` for the stored head datum | the head must be a leaf; the outside datum anchors it |
+| Change the head and the tree stays valid | `exact` for the stored outside datum | the head check passes; the datum does not match |
+| A join keeps both decisions | `exact` | `RA` and `RB` are parents of `J`; one leaf remains |
+
+`selftest` checks the two leaves, both refusals, the head cases, the head
+change, the join node, and the 1-bit repair of both sealed trees. Two people
+can decide the same tie. The tree holds both decisions. A head pointer names
+the current one, and the outside datum makes that name exact.

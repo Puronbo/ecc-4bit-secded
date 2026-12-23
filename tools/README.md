@@ -31,6 +31,7 @@ first; every tool has one.
 | `resolve_identity.py` | a tie is a decision: a resolve node and its anchor |
 | `revoke_identity.py` | a later decision supersedes an earlier one; the lineage keeps both |
 | `history_identity.py` | two histories can end in one record; the lineage datum names the path |
+| `fork_identity.py` | the same tie decided twice: two leaves, a head pointer, a join node |
 
 Commands:
 
@@ -66,4 +67,5 @@ python3 tools/lineage_identity.py run
 python3 tools/resolve_identity.py run
 python3 tools/revoke_identity.py run
 python3 tools/history_identity.py run
+python3 tools/fork_identity.py run
 ```
