@@ -1092,3 +1092,39 @@ about 199 bytes of chain.
 A tree keeps the parents, not the order. A chain keeps the order, and a swap,
 a drop or a replay each fail. A forger can re-link a chain, and the outside
 datum still catches the change.
+
+## How many bit flips can the tree take?
+
+The assumed USRT-REAL-734 follows the order question (REAL-733). REAL-731
+modeled the chance that a sealed tree survives. This tool measures the hard
+limit on the join tree: 6 nodes, 7164 sealed bytes, 796 blocks, datum
+`d4c9927…`.
+
+| Test | Flips | Result |
+| --- | --- | --- |
+| bit 0 of every block | 796 | repaired, same datum |
+| bit 0 of block 0 and of block 1 | 2 | repaired, same datum |
+| each of the 72 positions in block 100, one at a time | 1 each | 72 of 72 repaired |
+| two positions in block 100 | 2 | 12 of 12 pairs not repaired |
+| the last bit of the last block | 1 | repaired |
+
+**The budget is one flip in each block.** The code corrects one bit in a
+9-byte block. A tree of `B` blocks takes `B` single flips if no block gets
+two, and 796 is the count for this tree. A second flip in the same block ends
+the repair for that block.
+
+The tree does not count flips. It counts blocks that hold two flips. This is
+the same limit as the model in REAL-731, now checked by use: 796 separate
+repairs in one decode, and every one of 72 bit positions repaired alone.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| 796 flips, one per block, are repaired | `exact` | one decode returns the stored bytes |
+| All 72 single flips in a block are repaired | `exact` | 72 of 72 |
+| Two flips in one block are not repaired | `exact` | 12 of 12 pairs fail |
+| Two flips in two blocks are repaired | `exact` | block 0 and block 1 |
+| The tree holds 796 single-flip repairs | `exact` | the block count of this tree |
+| The tree fails when two flips meet in one block | `exact` | the decoder reports `uncorrectable` |
+
+The tree does not count flips. It counts blocks with two flips. The answer
+stays zero error while each block holds at most one flip.
