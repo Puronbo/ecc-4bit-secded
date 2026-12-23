@@ -869,3 +869,47 @@ record did.
 tree, the quiet edit, and the revoke with no value. A decision can be
 changed. Each change is one more exact node, and the datum of the lineage
 is the anchor for the whole history.
+
+## Do two different histories give the same record?
+
+The assumed USRT-REAL-729 continues the changed decision (REAL-728). In that
+case a direct pick of A and the pick after a first decision (R1 picks B, then
+R2 picks A) gave the same record. Here that fact is the question: does the
+record say which history made it?
+
+- Short history: one decision, pick A (`charlie-2`). Four nodes (root, A, B,
+  D). 3879 bytes, sealed to 4374 bytes, datum `c9f3402c…`.
+- Long history: two decisions, pick B (`charlie-3`), then pick A. Five nodes
+  (root, A, B, R1, R2). 5198 bytes, sealed to 5859 bytes, datum
+  `26d38e75…`.
+
+**The record.** Both histories end in one record: `10ff2ead…`. A record
+anchor accepts both. The record datum names the state. It does not name the
+path that reached the state. (R1 alone ends at `db98cfe7…`, the direct B
+pick.)
+
+**The lineage.** Each history has its own lineage datum, and a lineage
+anchor accepts only one. Drop `R1` from the long tree: `R2`'s parent link is
+missing. Then set `R2`'s parents back to `[A, B]` and drop its `supersedes`
+field: the rewritten node equals `D`, the rewritten tree equals the short
+history, and the node check passes. The record datum still matches
+`10ff2ead…`. Only the outside lineage datum catches the loss: the stored
+long datum `26d38e75…` no longer matches.
+
+**The node datum.** `D` and `R2` have the same datum `10ff2ead…`, because a
+node datum is the hash of its record. But the nodes differ: `D` has parents
+`[A, B]`; `R2` has parents `[R1, A, B]` and a `supersedes` field. The datum
+names a record, not a place in the tree.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Two histories ended in one record | `exact` | same record, same datum `10ff2ead…` |
+| The record says which history made it | no | a record anchor accepts both |
+| The lineage remembers the path | `exact` for the stored tree | drop `R1` and the link is missing; rewrite the node and only the outside datum catches it |
+| A node datum names a place in the tree | no | `D` and `R2` share a datum with different parents |
+| A rewritten history is caught | `exact` for the stored outside lineage datum | the node check and the record datum accept it |
+
+`selftest` checks both histories, both anchors, the dropped node, the
+rewrite, the shared node datum, and the 1-bit repair of the sealed long
+lineage. A record datum names the state. A lineage datum names the path. Two
+histories can share one record and never share one lineage.
