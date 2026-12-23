@@ -1000,3 +1000,45 @@ and at byte 904. Two flips in one block are not repaired: the decoder reports
 A decision is cheap to name and not cheap to carry. The datum does not grow.
 The tree does, and each added block is one more place where a second flip can
 end the repair. The price of a decision is in the tree, not in the name.
+
+## Who made the decision?
+
+The assumed USRT-REAL-732 continues the cost question (REAL-731). A resolve
+node stores a choice, a basis and its parents. It does not store a person.
+This question adds one field and asks what that field can prove.
+
+**No actor.** Let alice and bob each pick A against `[A, B]`. Their nodes have
+the same bytes and the same datum `10ff2ead…`. The tree cannot tell them
+apart. A record that does not name a person does not tell you who wrote it.
+
+**With an actor.** The record gains a field `by`. Alice's decision is
+`a6b57227…` and bob's pick of B is `32bb23d1…`. The datums split, and each
+node still verifies. The four-node tree is 3906 bytes, sealed to 4410 bytes,
+datum `9e5271f8…`.
+
+Rename alice to bob and update the datum. The node check passes, because the
+record and its datum agree and the parent links still point at records in the
+tree. The allow list `{alice}` refuses it with `not allowed to decide: bob`.
+The sealed tree datum no longer equals the stored outside datum.
+
+**The limit.** A hash shows that a stored record did not change after
+sealing. It does not show that the person named in it made it. An allow list
+checks the name in the record, not the hand that wrote the record. A forger
+who writes `by = alice` passes the rule; only the outside datum catches the
+changed record. Bob's own tree verifies with no problem (4401 sealed bytes,
+datum `e3e955b3…`) while the rule refuses it. The rule is a separate check,
+not part of the tree.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| The record can name the person | `exact` | the `by` field is in the record and in its datum |
+| The datum shows the record did not change | `exact` | a change gives a new datum, and the outside datum disagrees |
+| The tree can tell alice's hand from bob's | no | both give the same node and datum without the field |
+| Alice is allowed to decide | `rhyme` | a rule on the name, not a proof of the hand |
+| Bob's decision verifies | `exact` | the tree is valid; the rule refuses it separately |
+| Alice made the decision | no | that needs a signature, and this repository holds no keys |
+
+A record can name the person who decided. A hash shows the record did not
+change; it does not show who made it. An allow list checks the name in the
+record, not the hand that wrote it. Proof of who decided needs a signature,
+and this repository holds no keys.
