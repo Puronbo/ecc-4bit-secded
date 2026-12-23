@@ -27,6 +27,7 @@ first; every tool has one.
 | `corpus_policy.py` | pack size for a corpus of small files |
 | `branching_identity.py` | a split copies a record: cover vs partition, pre-split datum |
 | `merge_identity.py` | a merge needs its own datum; conflict and re-merge cases |
+| `lineage_identity.py` | split and merge tree: ancestor decides; lineage verify |
 
 Commands:
 
@@ -58,4 +59,5 @@ python3 tools/repair_count.py curve 1e-3
 python3 tools/corpus_policy.py plan 1e-4
 python3 tools/branching_identity.py run
 python3 tools/merge_identity.py run
+python3 tools/lineage_identity.py run
 ```

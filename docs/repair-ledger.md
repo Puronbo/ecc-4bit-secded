@@ -717,3 +717,55 @@ transitive, so that would make the inputs identical to each other.
 `selftest` checks all four cases, the conflict list, and that the silent
 overwrite matches neither input. A merge is `exact` only for a record stored
 before the damage; the word "identity" beyond the record stays a rhyme.
+
+## Does a chain of splits and merges keep one identity?
+
+The assumed USRT-REAL-726 continues the split question (REAL-724) and the
+merge question (REAL-725) into a lineage: repeated splits and merges, with a
+record at each node. `tools/lineage_identity.py` reuses the six-component
+system and tests three cases.
+
+**A partition still loses data.** Split the system into disjoint parts
+`a b c` and `d e f`. The union is the whole and the parts do not overlap: this
+is a partition, not a cover. The re-merge still loses the relation `c-d`,
+because that relation crosses the split boundary. The merged record has 5
+of 6 relations and gives `MISMATCH` against the pre-split datum. Only the
+stored ancestor record can restore the crossing relation; with it, the
+re-merge gives `ZERO`.
+
+**A shared part diverges.** Start from the cover split `a b c d` and
+`c d e f`, and change `c` in branch A (`charlie-2`) while branch B keeps
+`charlie`.
+
+| Merge rule | Result | Against a stored datum |
+| --- | --- | --- |
+| union, same name must agree | refused: conflict `c` | none |
+| three-way with the ancestor | take A (`A changed, take A`) | `MISMATCH` against the pre-split record: the system changed, so it needs a new datum |
+| silent B-wins, no ancestor | `c` is `charlie` again | `ZERO` against the pre-split record: A's change is lost; `MISMATCH` against A's record |
+| both sides change `c` | refused: conflict `c` | none |
+
+Without the stored ancestor record, a merge cannot say which side changed
+the shared part. The ancestor turns a conflict into a decision or a refusal.
+
+**The lineage record.** Each node stores an id, a kind, its parent datums,
+its record, and the SHA-256 of its record. A tree of four nodes (root, two
+split children, one merge) is 3635 bytes, sealed with 64rawlen to 4104 bytes.
+The merge node recovers the root record (same datum). Verification checks
+each record hash and each parent link:
+
+- a changed record at node N1 gives `record hash mismatch at N1`;
+- a changed record with its datum updated leaves
+  `missing parent datum at N3`, so the child points to a datum that no
+  longer exists;
+- one bit flip in the sealed lineage is repaired, and the datum matches.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A partition split keeps all of the original | no | a relation that crosses the split is lost; the ancestor restores it |
+| A merged branch is the same as the original | `exact` only for a matching record | a one-sided change gives `MISMATCH` and needs a new datum |
+| A silent overwrite merged the branches | no | it matches the old datum only by losing the change |
+| Every node in the lineage has its stored record | `exact` for that datum | record hash and parent link both verify |
+
+`selftest` checks all three cases. Each node is `exact` for its own datum.
+The lineage is a decision tree of records, and identity beyond them stays a
+rhyme.
