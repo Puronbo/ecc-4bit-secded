@@ -1167,3 +1167,55 @@ more clean trials of 50.
 The model holds on this simulated channel: a binomial number of flips, picked
 at random, one corrected bit per block. It is still a model. A physical
 channel needs its own measurement, and this tool does not make that claim.
+
+## What does depth do to a lineage?
+
+The assumed USRT-REAL-736 follows the channel test (REAL-735). Every tree so
+far was wide: a split, a fork, a join. This tool builds one deep line instead:
+a root, then 200 decisions in a row, each decision one parent.
+
+| Depth (decisions) | Nodes | Raw bytes | Blocks | Sealed bytes | Bytes per decision |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2 | 2107 | 265 | 2385 | 2107.0 |
+| 10 | 11 | 12662 | 1584 | 14256 | 1266.2 |
+| 50 | 51 | 59662 | 7459 | 67131 | 1193.2 |
+| 200 | 201 | 236114 | 29516 | 265644 | 1180.6 |
+
+Each decision adds about 1180 raw bytes and about 148 blocks. The line grows
+at a fixed price, not a growing one, and every one of the four lines verifies
+with no problems.
+
+| Test | Result |
+| --- | --- |
+| The record of choice `charlie-1` at depth 1 | datum `70a32f1b…` |
+| The same record at depth 200 | datum `70a32f1b…` |
+| Drop R100 from the 200-decision line | one problem: `missing parent datum at R101` |
+| Keep 189 of 200 decisions | verifies, datum `f557c441…` against `3f0ad769…` |
+| Edit R100 and move the link | verifies; only the outside datum catches it |
+| One bit flipped in the 265644-byte line | repaired, datum matches |
+
+Three facts follow.
+
+- The record does not hold its depth. The same choice has the same datum at
+  depth 1 and at depth 200. Depth lives in the parent links only. The `basis`
+  field follows the value, not the depth: of 200 decisions, one picks A's
+  value, one picks B's value, and 198 pick a new one.
+- A cut shows at one place. Parent links name datums, not positions, so
+  dropping R100 gives exactly one problem, at R101. There is no cascade.
+- A shorter line verifies. Like a shorter fork tree (REAL-730) and an older
+  lineage (REAL-728), the tree does not say how long the line should be. Only
+  the outside datum names the current line.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Each line of 1, 2, 10, 50, 200 decisions verifies | `exact` | node check, no problems |
+| The R1 record has the same datum at depth 1 and 200 | `exact` | `70a32f1b…` in both |
+| One decision costs about 1180 bytes and 148 blocks | `exact` | measured sizes |
+| A cut in the middle shows at one child | `exact` | one problem, at R101 |
+| A shorter tail verifies | `exact` | 189 of 200 decisions, no problems |
+| Depth is part of the identity | `rhyme` | the tree does not store it |
+
+So a long history is cheap and cheap to check. It is also silent about its own
+length: to say how many decisions led to a record, the record needs the outside
+datum, exactly as a fork needs a head pointer. Who decided is still a rhyme
+(REAL-732), and so is depth.

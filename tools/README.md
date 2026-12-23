@@ -37,6 +37,7 @@ first; every tool has one.
 | `chain_identity.py` | order of decisions: a tree keeps parents, a prev-hash chain keeps order |
 | `budget_identity.py` | how many bit flips a sealed tree takes: one per block, measured |
 | `channel_identity.py` | the REAL-731 survival model against a simulated channel |
+| `depth_identity.py` | a long line of decisions: record, cost, cut, and tail |
 
 Commands:
 
@@ -78,4 +79,5 @@ python3 tools/authority_identity.py run
 python3 tools/chain_identity.py run
 python3 tools/budget_identity.py run
 python3 tools/channel_identity.py run
+python3 tools/depth_identity.py run
 ```
