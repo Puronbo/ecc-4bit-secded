@@ -688,3 +688,32 @@ stores. "Identity" beyond that record stays a rhyme.
 
 A split does not stretch identity. It copies a record. Both copies can match
 the record. The record is the decision, and it must exist before the split.
+
+## Can two systems merge and keep an identity?
+
+The proposed USRT-REAL-725 turns the question around: can two systems merge
+while each keeps its identity? `tools/merge_identity.py` applies the same
+record test to four cases. It reuses the six-component system from
+`branching_identity.py` and merges by union: parts with the same name must
+have the same bytes; a different value is a conflict.
+
+| Case | Inputs | Result | Against an input datum |
+| --- | --- | --- | --- |
+| split, then re-merge | `a b c d` and `c d e f` | union `a..f`, no conflict | `ZERO` against the pre-split record |
+| name conflict | `b` is `bravo` in one, `BRAVO` in the other | refused: conflict `b` | silent B-wins merge: `MISMATCH` against both |
+| union of two systems | `a..f` and `g` | union `a..g` | `MISMATCH` against both; needs a new datum |
+| merge of identical copies | `a..f` and `a..f` | same record | `ZERO` against both (idempotent) |
+
+Merging the two halves of a split recovers the original only when three
+things hold: the halves cover every part, shared parts agree, and the
+pre-split record is kept. The merged record then equals the original record,
+so the pre-split datum says `ZERO`.
+
+A merge of two different systems is a new system. It matches neither input
+record, so it needs its own datum, made after the merge and before damage.
+"Strictly identical to both inputs" is impossible: strict identity is
+transitive, so that would make the inputs identical to each other.
+
+`selftest` checks all four cases, the conflict list, and that the silent
+overwrite matches neither input. A merge is `exact` only for a record stored
+before the damage; the word "identity" beyond the record stays a rhyme.
