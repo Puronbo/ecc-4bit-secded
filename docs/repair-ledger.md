@@ -1128,3 +1128,42 @@ repairs in one decode, and every one of 72 bit positions repaired alone.
 
 The tree does not count flips. It counts blocks with two flips. The answer
 stays zero error while each block holds at most one flip.
+
+## Does the model hold on a real channel?
+
+The assumed USRT-REAL-735 follows the flip budget (REAL-734). REAL-731 gave
+a model for the chance that a sealed tree survives an error rate `e`. This
+tool sends the same three trees through a simulated channel and counts what
+happens.
+
+The channel draws the number of flipped bits from a binomial law with
+`e * bits` expected, picks that many bit positions without replacement, flips
+them, and decodes. A decode that raises, or that returns other bytes, is a
+failure. The seed is 731, so the numbers repeat.
+
+| Tree | Blocks | Rate | Trials | Measured | Model | Band of 3 standard errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| tie | 486 | 1e-3 | 2000 | 0.3155 | 0.3051 | 0.2742..0.3360 |
+| tie | 486 | 1e-4 | 800 | 0.9850 | 0.9877 | 0.9760..0.9994 |
+| fork | 633 | 1e-3 | 2000 | 0.2315 | 0.2130 | 0.1856..0.2405 |
+| fork | 633 | 1e-4 | 800 | 0.9900 | 0.9840 | 0.9707..0.9973 |
+| join | 796 | 1e-3 | 2000 | 0.1405 | 0.1431 | 0.1196..0.1666 |
+| join | 796 | 1e-4 | 800 | 0.9762 | 0.9800 | 0.9651..0.9948 |
+
+Every measured rate falls inside the band. The fork rate at `1e-3` is the
+largest gap (`0.2315` against `0.2130`) and it is still inside. The measured
+rates keep the order of the model: tie above fork above join. A channel with
+no flips gives an exact result in every trial, and `e = 1e-5` gives 45 or
+more clean trials of 50.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| The model rates come from the block counts | `exact` | the same formula as REAL-731 |
+| Measured rates fall inside the bands | `exact` | six tests, seed 731 |
+| The measured order is tie > fork > join | `exact` | 0.3155, 0.2315, 0.1405 |
+| A longer tree survives less often | `exact` | measured and modelled |
+| The model describes a physical channel | `rhyme` | this is a simulation with a chosen law |
+
+The model holds on this simulated channel: a binomial number of flips, picked
+at random, one corrected bit per block. It is still a model. A physical
+channel needs its own measurement, and this tool does not make that claim.
