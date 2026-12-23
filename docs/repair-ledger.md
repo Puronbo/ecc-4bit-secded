@@ -959,3 +959,44 @@ in the sealed tree is repaired.
 change, the join node, and the 1-bit repair of both sealed trees. Two people
 can decide the same tie. The tree holds both decisions. A head pointer names
 the current one, and the outside datum makes that name exact.
+
+## What does one decision cost?
+
+The assumed USRT-REAL-731 continues the fork question (REAL-730). A decision
+names a record with a 32-byte datum, but it also adds a node to the tree, and
+the tree is what the code must carry and repair. The tool measures the same
+tie at three stages:
+
+| Tree | Nodes | Raw bytes | Sealed bytes | 9-byte blocks | Survive at e=1e-4 | Survive at e=1e-3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| tie (one decision) | 4 | 3880 | 4374 | 486 | 0.9877 | 0.3051 |
+| fork (two decisions) | 5 | 5051 | 5697 | 633 | 0.9840 | 0.2130 |
+| join (three decisions) | 6 | 6357 | 7164 | 796 | 0.9800 | 0.1431 |
+
+One decision costs about 1171 raw bytes, 1323 sealed bytes and 147 blocks.
+The join decision costs about 1306 raw bytes, 1467 sealed bytes and 163
+blocks. The record datum stays 64 hex characters.
+
+**The survival estimate is a model.** The measured part is the size and the
+block count. Each 9-byte block holds 8 data bytes and corrects one bit. If
+each bit is flipped with probability `e`, the chance that a block survives is
+`(1-e)^72 + 72e(1-e)^71`, and the chance for the whole tree is that number to
+the power of the block count. The model assumes independent flips and one
+corrected bit per block. It says that a longer tree has more blocks, so it
+has a lower chance to survive a fixed error rate.
+
+**Checked by the code.** A 1-bit flip in the fork tree is repaired, at byte 0
+and at byte 904. Two flips in one block are not repaired: the decoder reports
+`uncorrectable at output byte 0`.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| One decision adds about 1.2 KB and 147 blocks | `exact` | the sizes of two sealed trees |
+| The record datum stays 32 bytes | `exact` | `sha` of the tree is 64 hex chars |
+| A longer tree has more blocks | `exact` | 486, 633, 796 |
+| The chance to survive falls as the tree grows | `rhyme` | a model, not a channel measurement |
+| Two flips in one block are not repaired | `exact` | the decoder says `uncorrectable` |
+
+A decision is cheap to name and not cheap to carry. The datum does not grow.
+The tree does, and each added block is one more place where a second flip can
+end the repair. The price of a decision is in the tree, not in the name.

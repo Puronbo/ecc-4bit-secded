@@ -32,6 +32,7 @@ first; every tool has one.
 | `revoke_identity.py` | a later decision supersedes an earlier one; the lineage keeps both |
 | `history_identity.py` | two histories can end in one record; the lineage datum names the path |
 | `fork_identity.py` | the same tie decided twice: two leaves, a head pointer, a join node |
+| `decision_cost.py` | the price of one decision: bytes, blocks, and a modeled survival chance |
 
 Commands:
 
@@ -68,4 +69,5 @@ python3 tools/resolve_identity.py run
 python3 tools/revoke_identity.py run
 python3 tools/history_identity.py run
 python3 tools/fork_identity.py run
+python3 tools/decision_cost.py run
 ```
