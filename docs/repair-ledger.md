@@ -769,3 +769,53 @@ each record hash and each parent link:
 `selftest` checks all three cases. Each node is `exact` for its own datum.
 The lineage is a decision tree of records, and identity beyond them stays a
 rhyme.
+
+## Who decides when both branches change the same part?
+
+The assumed USRT-REAL-727 continues the lineage question (REAL-726). In that
+case a shared part changed in one branch, and the stored ancestor could say
+which side changed. Here both branches change `c`: A has `charlie-2`, B has
+`charlie-3`.
+
+**The tie.** No record can choose between them. A union merge refuses the
+conflict `c`. A three-way merge with the stored ancestor also refuses it. A
+merge with no choice given leaves `c` unresolved. The tie is a decision from
+outside the record.
+
+**The resolve node.** A person picks a value. `tools/resolve_identity.py`
+stores the decision as a node in the lineage. The node holds the two parent
+datums (A and B), the chosen bytes, the basis (which side the bytes came
+from, or `new`), and the record of the merged system after the choice.
+
+| Pick | `c` | Basis | Resolve datum |
+| --- | --- | --- | --- |
+| from A | `charlie-2` | `A` | `10ff2ead…` |
+| from B | `charlie-3` | `B` | `db98cfe7…` |
+| a new value | `charlie-4` | `new` | `9ccb665e…` |
+
+Each pick is allowed. Each gives one record that verifies `ZERO` against its
+own datum, and `MISMATCH` against the root, A, and B records. The record is
+`exact` for the chosen bytes. The choice itself is a decision, not a
+derivation: the record says what was chosen, not that the choice was right.
+
+**The anchor.** A lineage of four nodes (root, A, B, resolve) is 3879 bytes,
+sealed with 64rawlen to 4374 bytes, with its datum stored outside.
+
+- The clean tree gives no problems.
+- A changed record at the resolve node gives `record hash mismatch at R`.
+- A changed record with its datum, choice, and basis all updated to
+  `charlie-2` / `A` passes the node check and the parent links. Only the
+  outside lineage datum catches it: the sealed lineage no longer matches the
+  stored datum `030248ee…`.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A merge rule picks the right value for a tie | no | both merge rules refuse; a person decides |
+| The resolve node equals either parent | no | `MISMATCH` against the root, A, and B records |
+| The chosen bytes match the resolve record | `exact` | the record was made after the choice |
+| The choice was correct | `rhyme` | the record stores `what`, not `why` |
+| A quiet edit of the decision is caught | `exact` for the stored outside datum | the node check alone can be satisfied; the outside datum cannot |
+
+`selftest` checks the tie, the three picks, the node check, the substitution,
+and the 1-bit repair of the sealed lineage. A tie is a decision. The datum
+makes the decision exact. It cannot make it right.

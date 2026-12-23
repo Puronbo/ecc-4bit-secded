@@ -28,6 +28,7 @@ first; every tool has one.
 | `branching_identity.py` | a split copies a record: cover vs partition, pre-split datum |
 | `merge_identity.py` | a merge needs its own datum; conflict and re-merge cases |
 | `lineage_identity.py` | split and merge tree: ancestor decides; lineage verify |
+| `resolve_identity.py` | a tie is a decision: a resolve node and its anchor |
 
 Commands:
 
@@ -60,4 +61,5 @@ python3 tools/corpus_policy.py plan 1e-4
 python3 tools/branching_identity.py run
 python3 tools/merge_identity.py run
 python3 tools/lineage_identity.py run
+python3 tools/resolve_identity.py run
 ```
