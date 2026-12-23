@@ -819,3 +819,53 @@ sealed with 64rawlen to 4374 bytes, with its datum stored outside.
 `selftest` checks the tie, the three picks, the node check, the substitution,
 and the 1-bit repair of the sealed lineage. A tie is a decision. The datum
 makes the decision exact. It cannot make it right.
+
+## Can a person change their mind after a decision?
+
+The assumed USRT-REAL-728 continues the resolve node (REAL-727). In that
+case a tie on `c` is decided by a person, and the record holds the chosen
+bytes. Here a person changes their mind:
+
+- `R1` chooses B (`charlie-3`). Datum `db98cfe7…`.
+- `R2` chooses A (`charlie-2`). It supersedes `R1` and points at `R1`'s datum
+  as a parent. Datum `10ff2ead…`.
+- `RV` revokes the decision: it chooses the stored ancestor value (`charlie`).
+  Its record is the root record again (`ae1cf7e7…`).
+
+**The record forgets the path.** A direct pick of A against `[A, B]` gives the
+same record as `R2` (`10ff2ead…`). The record says the current value. It does
+not say how many decisions came before it. The lineage keeps every decision,
+because each new node points at the old datum.
+
+**The lineage.** Six nodes (root, A, B, R1, R2, RV) are 6521 bytes, sealed
+with 64rawlen to 7353 bytes, with datum `d0d68771…` outside.
+
+- The clean tree gives no problems.
+- Drop `R1` from the tree: `missing parent datum at R2`. The old decision
+  cannot be removed while `R2` points at it.
+- A quiet edit of `R1` to a new value, with its datum updated: the node
+  check passes, and `R2`'s parent link is dangling. Move the link as well:
+  the node check and the parent links pass, and only the outside lineage
+  datum catches the edit.
+- An older lineage (root, A, B, R1 only) still verifies and has its own
+  datum `20ecdcd7…`. An older tree stays valid. The outside datum is the
+  name of the current one.
+
+**A revoke with no chosen value.** The revoke node names a value. If it
+names none, there is no merged record: the conflict on `c` is still there,
+and both merge rules refuse it again. The branches did not change; only the
+record did.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| `R2` equals either parent record | no | `MISMATCH` against the root, A, and B records |
+| `R2` has the same record as a direct pick of A | `exact` | same bytes, same datum; the path is lost |
+| The lineage remembers the first decision | `exact` for the stored tree | drop `R1` and `R2`'s parent link dangles |
+| A revoke erases the decision | no | the old node stays; the revoke is a pick of the ancestor value |
+| A quiet edit of `R1` is caught | `exact` for the stored outside datum | the link must move too; the datum still catches it |
+| An older lineage is invalid | no | it verifies; only the outside datum names the current one |
+
+`selftest` checks the chain, the direct pick, the dropped node, the older
+tree, the quiet edit, and the revoke with no value. A decision can be
+changed. Each change is one more exact node, and the datum of the lineage
+is the anchor for the whole history.

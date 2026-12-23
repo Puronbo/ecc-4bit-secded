@@ -29,6 +29,7 @@ first; every tool has one.
 | `merge_identity.py` | a merge needs its own datum; conflict and re-merge cases |
 | `lineage_identity.py` | split and merge tree: ancestor decides; lineage verify |
 | `resolve_identity.py` | a tie is a decision: a resolve node and its anchor |
+| `revoke_identity.py` | a later decision supersedes an earlier one; the lineage keeps both |
 
 Commands:
 
@@ -62,4 +63,5 @@ python3 tools/branching_identity.py run
 python3 tools/merge_identity.py run
 python3 tools/lineage_identity.py run
 python3 tools/resolve_identity.py run
+python3 tools/revoke_identity.py run
 ```
