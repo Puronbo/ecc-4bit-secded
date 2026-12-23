@@ -1042,3 +1042,53 @@ A record can name the person who decided. A hash shows the record did not
 change; it does not show who made it. An allow list checks the name in the
 record, not the hand that wrote it. Proof of who decided needs a signature,
 and this repository holds no keys.
+
+## Can the tree prove the order of decisions?
+
+The assumed USRT-REAL-733 follows the actor question (REAL-732). A tree
+records who a node points at, not when. Two decisions that do not point at
+each other have no order in the tree. This question adds a thin chain of
+steps and asks what each structure can keep.
+
+**The tree keeps the parents, not the order.** A verified tree of five nodes
+is 5051 bytes, sealed to 5697 bytes, datum `b55ed3db…`. Reverse the node
+list: every node still verifies, and the sealed datum changes to
+`4594f058…`. The datum depends on list order, so a change of order looks
+like a change of tree. The tree does not say which order is true.
+
+**A chain keeps the order.** Each step stores the datum of the step before
+it, and its own datum covers `id`, `prev`, `choice` and `by`:
+
+- `S1` by alice picks A, prev is the root datum `ae1cf7e7…`, datum
+  `aea0c245…`;
+- `S2` by bob picks B, prev is `aea0c245…`, datum `dbe8b50b…`;
+- `S3` by alice picks `charlie-4`, prev is `dbe8b50b…`, datum `93a180e7…`.
+
+The sealed chain of three steps is 687 bytes, sealed to 783 bytes, datum
+`bc8d1d12…`. The check walks the steps and checks each hash, each `prev`
+link and each id:
+
+- swap `S1` and `S2`: three `prev mismatch` problems;
+- drop `S2`: one `prev mismatch` at `S3`;
+- replay `S1` at the end: `duplicate step S1` and a `prev mismatch`.
+
+**A forger can re-link.** Change `S2` and give the later steps new `prev`
+links: the chain verifies with no problem. Only the outside datum of the
+sealed chain catches it. The chain shows order; the outside datum shows that
+the order did not change after sealing.
+
+**The cost.** One step is 287 bytes, two are 486, three are 687. A step costs
+about 199 bytes of chain.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| The tree verifies after a reversal of the node list | `exact` | `verify_nodes` gives no problem |
+| The tree carries the order | no | a reversal verifies and gives a new datum |
+| The chain catches a swap, a drop and a replay | `exact` | the check gives each problem |
+| The chain catches a re-linked forgery | no | the re-linked chain verifies |
+| The sealed chain datum catches the re-link | `exact` | the stored outside datum disagrees |
+| A step costs about 199 bytes | `exact` | the sizes of one, two and three steps |
+
+A tree keeps the parents, not the order. A chain keeps the order, and a swap,
+a drop or a replay each fail. A forger can re-link a chain, and the outside
+datum still catches the change.

@@ -34,6 +34,7 @@ first; every tool has one.
 | `fork_identity.py` | the same tie decided twice: two leaves, a head pointer, a join node |
 | `decision_cost.py` | the price of one decision: bytes, blocks, and a modeled survival chance |
 | `authority_identity.py` | who decided: an actor field, an allow list, and what neither proves |
+| `chain_identity.py` | order of decisions: a tree keeps parents, a prev-hash chain keeps order |
 
 Commands:
 
@@ -72,4 +73,5 @@ python3 tools/history_identity.py run
 python3 tools/fork_identity.py run
 python3 tools/decision_cost.py run
 python3 tools/authority_identity.py run
+python3 tools/chain_identity.py run
 ```
