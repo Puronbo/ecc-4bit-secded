@@ -1219,3 +1219,63 @@ So a long history is cheap and cheap to check. It is also silent about its own
 length: to say how many decisions led to a record, the record needs the outside
 datum, exactly as a fork needs a head pointer. Who decided is still a rhyme
 (REAL-732), and so is depth.
+
+
+## What does width do to a lineage?
+
+The assumed USRT-REAL-737 follows the depth question (REAL-736). That tool
+built one deep line. This tool builds wide trees instead: one parent with
+many children, and one node with many parents.
+
+| Width (children) | Nodes | Raw bytes | Blocks | Sealed bytes | Bytes per child |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 1000 | 126 | 1134 | - |
+| 1 | 2 | 2057 | 259 | 2331 | 1057 |
+| 2 | 3 | 3114 | 391 | 3519 | 1057 |
+| 5 | 6 | 6285 | 787 | 7083 | 1057 |
+| 10 | 11 | 11571 | 1448 | 13032 | 1057 |
+| 50 | 51 | 53891 | 6738 | 60642 | 1058 |
+
+| Parents | Nodes | Raw bytes | Blocks | Sealed bytes | Bytes per parent |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2 | 2058 | 259 | 2331 | - |
+| 2 | 3 | 3117 | 391 | 3519 | 1059 |
+| 4 | 5 | 5235 | 656 | 5904 | 1059 |
+| 8 | 9 | 9471 | 1185 | 10665 | 1059 |
+
+Each child and each parent adds about 1057-1059 bytes. The tree grows by a
+list, not by a square.
+
+Three facts follow.
+
+- The record does not hold its width. The parent `R` has datum
+  `ae1cf7e7…` with 0 children and the same datum with 50 children. The
+  join node has the same datum with 1 parent and with 8 parents. Width
+  lives in the links: a child points at its parent, a node lists its
+  parents. Neither list is in the record. A parent does not know how many
+  children it has; a node's record does not name its parents.
+- A cut shows nowhere at the parent. Drop one child from a 50-child tree:
+  zero problems. The parent never named that child, so there is no
+  dangling link and no cascade. Fan-out children are unguarded by the
+  parent they point at. A child can be edited and its record changed, and
+  the node check and the parent links still pass. Only the outside datum
+  catches the edit.
+- Fan-in costs bytes per parent, and the parents are not in the record
+  either. A node with 8 parents has the same record datum as one with 1
+  parent. The parent list is metadata in the node, not part of the record.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A parent has the same datum with 0 or 50 children | `exact` | `ae1cf7e7…` in both |
+| A join has the same datum with 1 or 8 parents | `exact` | `ae1cf7e7…` in both |
+| Dropping a child gives no problem | `exact` | zero problems |
+| Each child or parent adds about 1058 bytes | `exact` | measured sizes |
+| A wide tree repairs a one-bit flip | `exact` | 6738 blocks, one flip repaired |
+| Width is part of the identity | `rhyme` | the tree does not store it |
+
+So width, like depth (REAL-736), is not in the record. Depth is not stored
+in the node it belongs to; width is not stored in the node it belongs to.
+A long line and a wide tree both cost a fixed number of bytes per step, and
+both are silent about their own shape. Only the outside datum names the
+shape, and only for the tree it was made for. Who decided is still a rhyme
+(REAL-732), and so is width.

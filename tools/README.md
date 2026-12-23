@@ -38,6 +38,7 @@ first; every tool has one.
 | `budget_identity.py` | how many bit flips a sealed tree takes: one per block, measured |
 | `channel_identity.py` | the REAL-731 survival model against a simulated channel |
 | `depth_identity.py` | a long line of decisions: record, cost, cut, and tail |
+| `width_identity.py` | a wide tree: record, cost, cut, and fan-in |
 
 Commands:
 
@@ -80,4 +81,5 @@ python3 tools/chain_identity.py run
 python3 tools/budget_identity.py run
 python3 tools/channel_identity.py run
 python3 tools/depth_identity.py run
+python3 tools/width_identity.py run
 ```
