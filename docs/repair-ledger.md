@@ -1756,9 +1756,127 @@ So a three-parent merge uses the same rule, the same decision node and the
 same anchor as a two-parent merge. More sides add bytes and parents, not a
 new way to break a tie.
 
+## REAL-745: theorems checked by exhaustion
+
+`tools/theorem_identity.py` states the general claims of the tools as seven
+theorems and checks each one over every case in a small domain. A check by
+exhaustion is exact for that domain. It is not a proof for all sizes.
+
+| Theorem | Domain | Cases | Counterexamples | Result |
+| --- | --- | --- | --- | --- |
+| T1 two sides | ancestor and 2 branch values over 3 values | 27 | 0 | conflict exactly when the 3 values are all different; else the value that differs from the ancestor |
+| T2 three sides | ancestor and 3 branch values over 3 values | 81 | 0 | conflict exactly when 2 or more distinct values differ from the ancestor; a majority is one of those cases |
+| T3 width | all 8 parent subsets of the merge node | 8 | 0 | same record datum `f021aa49…` and no node problem; 8 of 8 sealed datums differ |
+| T4 leaf edit | 7 parts, 2 edits each | 14 | 0 | node check none for every edit; 14 of 14 sealed datums differ from `c97d20e0…` |
+| T5 drop | drop 1 of the 5 triple-lineage nodes | 5 | 0 | 6 problems in total: N0 3, NA 1, NB 1, NC 1, R3 0 |
+| T6 repair | 16 raw bytes, 27 sealed bytes, 3 blocks | 23436 | 0 | 216 of 216 one flips repair; 7668 of 7668 same-block pairs refused; 15552 of 15552 two-block pairs repair |
+| T7 tail | 7-node anchored line, all 6 suffixes | 21 | 0 | count and root mismatch at every remaining node; a mid cut passes its own anchor |
+
+The T6 count is 216 + 7668 + 15552 = 23436 inputs. The T7 count is
+6 + 5 + 4 + 3 + 2 + 1 = 21 suffix and node cases. For the mid cut, the
+stored anchor datum is `8280b42c…` and the mid-cut datum is `ef10e2b3…`.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| T1 holds for all 27 two-side cases over 3 values | `exact` | 0 counterexamples |
+| T2 holds for all 81 three-side cases over 3 values | `exact` | 0 counterexamples |
+| A majority is a merge rule | `no` | T2: two or more changed values conflict, even when two sides hold one value |
+| The same rule holds for every alphabet and every side count | `rhyme` | checked on 27 and 81 cases only |
+| The node check cannot see the parent count or an edited leaf datum | `exact` | T3 and T4: 0 counterexamples; the sealed datum differs in all 8 and 14 cases |
+| A changed tree with a fresh datum changes the sealed datum | `rhyme` | checked in 22 cases; it assumes no SHA-256 collision |
+| One flip per block repairs; two flips in one block refuse | `exact` for the 3-block message | T6: 23436 inputs, 0 counterexamples; the codec works per block |
+| Dropping a referenced node gives one problem per remaining child | `exact` | T5: the problem list equals the hand-made list in all 5 drops |
+| A suffix loss of an anchored line fails count and root | `exact` | T7: 21 of 21 cases |
+| A mid cut fails without the stored anchor datum | `no` | the mid cut passes its own rebuilt anchor; the stored datum differs |
+| SHA-256 has no collision | not proved | an assumption of the design |
+
+Three results repeat earlier single cases as general statements.
+
+- The merge rule (REAL-726, 742, 744) has one condition: a conflict is a
+  second distinct value that differs from the ancestor. A majority does not
+  change that. The rule is exact on the table; a general argument is open.
+- The node check is blind to width (REAL-737, 744) and to a leaf edit with a
+  fresh datum (REAL-727). In every case the stored sealed datum catches it.
+- The unit of repair (REAL-734) is the 9-byte block. Every single flip in
+  the 3-block message repairs (216 of 216). Two flips in two different
+  blocks repair (15552 of 15552). Two flips in one block refuse (7668 of
+  7668).
+
+## REAL-746: application: a document approval ledger
+
+`tools/application_identity.py` applies the tool set to one real task: record
+which version of three repository docs was reviewed and approved. The docs
+stay in the repository; the ledger holds only their SHA-256 hashes. The tool
+reads the three real files at the fixed REAL-741 commit `e7b94cf`, so the
+numbers below do not change with later commits.
+
+| Name | Path | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| repair-ledger | `docs/repair-ledger.md` | 77682 | `7dce3ab0759f3d00…` |
+| identity-map | `docs/identity-map.md` | 12369 | `13221cb8ef2a3367…` |
+| tools-readme | `tools/README.md` | 4948 | `cd227ab572ac22a6…` |
+
+The root record `V0` holds the three hashes. It is 665 raw bytes for 94999
+bytes of docs; 3 of 3 hashes equal the file bytes. Datum `cb81b6a4…`.
+
+| Step | Node | Parents | Result |
+| --- | --- | --- | --- |
+| root | `V0` | none | 3 file hashes; datum `cb81b6a4…` |
+| round 1 | `NA`, `NB` | `V0` | A changes identity-map, B changes repair-ledger |
+| merge | `M` | `NA`, `NB` | conflicts `[]`; takes A's map and B's ledger; datum `b6d202b8…` |
+| round 2 | `NC`, `ND` | `M` | C and D both change `tools/README.md`; conflict `['tools-readme']` |
+| resolve | `R1` | `NC`, `ND` | alice picks D's value; basis `B`; datum `73b8fb63…` |
+
+For the tie on `tools/README.md`, three picks give three records:
+
+| Pick | Basis | Datum |
+| --- | --- | --- |
+| C's value | `A` | `01aa838d…` |
+| D's value | `B` | `5afd5d98…` without the actor, `73b8fb63…` with alice |
+| a new value | `new` | `16db4101…` |
+
+The ledger has 7 nodes: 11287 raw bytes, 1412 blocks, 12708 sealed bytes,
+datum `5f7eceaa…`. The anchor has count 7 and root `171ffe35…`; it is 117
+sealed bytes with datum `fe73acd9…`. The node check reports none.
+
+| Audit item | Bytes | Check |
+| --- | --- | --- |
+| head proof (`R1`, index 6) | 6307 raw, 7110 sealed | verifies against the anchor; names parents `NC`, `ND` |
+| `NC` proof, `ND` proof | 1132 raw, 1287 sealed each | verify against the anchor |
+| `V0` proof | 1065 raw, 1215 sealed | verifies against the anchor |
+| anchor plus head proof | 7227 sealed | 1.8 times smaller than the 12708-byte ledger |
+
+The saving is small here because the ledger has only 7 nodes. It grows with
+the line: in REAL-739 one proof was 134.8 times smaller than the line.
+
+| Tamper | Node check | Caught by |
+| --- | --- | --- |
+| swap the head for a valid pick of C by alice | none | proof against the stored anchor: root mismatch; rebuilt anchor datum `50ae816b…` differs from `fe73acd9…` |
+| drop the `ND` parent link from the head | none | proof against the stored anchor: root mismatch; rebuilt anchor datum differs |
+| rename alice to bob and set the new datum | none | allow list: `not allowed to decide: bob`; sealed datum differs from `5f7eceaa…` |
+| one bit flipped in the sealed ledger or the head proof | - | both repaired |
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| The ledger binds the 3 real files at commit `e7b94cf` | `exact` | 3 of 3 hashes equal the file bytes; root datum `cb81b6a4…` |
+| Round 1 merge takes both changes | `exact` | conflicts `[]`; `M` holds A's map and B's ledger |
+| The tie on `tools/README.md` needs a decision | `exact` | conflict `['tools-readme']`; 3 picks give 3 datums |
+| The approved head is the ledger with the stored anchor datum | `exact` | anchor datum `fe73acd9…`; another valid pick gives `50ae816b…` |
+| Alice made the decision | `rhyme` | the name is in the record and the allow list; no key signs it |
+| The pick was right | `no` | the record stores what was picked, not why |
+| The ledger stores the docs | `no` | 665 raw bytes for 94999 bytes; only hashes |
+| The current docs equal the approved head | `no` | 0 of 3 head hashes equal the commit files; the proposals are not applied |
+
+In practice, an auditor needs the anchor datum and some proofs. The anchor
+(117 bytes) names the whole ledger. The head proof (7110 sealed bytes) shows
+the approved head and its two parents. The `V0` proof (1215 sealed bytes)
+shows that the head comes from the real files. The actor needs a signature
+(REAL-740) to be more than a name. The anchor and the head proof can be
+signed together in a later step.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-744 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-746 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

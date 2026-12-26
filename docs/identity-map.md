@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-744) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-746) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -53,6 +53,8 @@ datum is the final anchor in every exact result below.
 | 742 | Does the tool set hold on this repo's real git history? | `git_identity.py` | 135 real commits (6 merges) verify; 78629 raw bytes (1.54 times the git payload); an anchor with count and root; a head proof is 1251 sealed bytes, 70.7 times smaller; cut shows at one child; edited message needs the outside datum; merge record does not hold parents; tail loss caught by the anchor | Git's own SHA-1 hashes are not recomputed; the range is fixed at `e7b94cf`; the record does not hold the whole history |
 | 743 | Can a long line be pruned? | `prune_identity.py` | Keep root and last 50 of 200 decisions: 67347 sealed bytes (26.9% of the line with two boundary paths and the anchor); the pruned file alone shows one missing parent at R151; boundary paths bind R150 and R151; cuts, edits, and swapped proofs fail | The pruned prefix cannot be checked node by node; a smaller suffix needs a proof of its new first node; the stored datum names the suffix |
 | 744 | Can three branches merge into one node? | `triple_identity.py` | A 3-parent merge uses the same rule: one-sided changes auto (`d`, `g` from C); two changed values conflict (`c`) even with a majority; three picks with basis A, B, `A+C`, new; 5 nodes, 4975 raw, 5607 sealed bytes; parent count not in record; dropped branch node shows at R3 | A majority is not a rule; the chosen value stays a decision; a dropped parent link passes the node check |
+| 745 | Are the general claims of the tools true? | `theorem_identity.py` | Seven theorems checked by exhaustion on small domains: 27 two-side and 81 three-side merge cases; 8 parent widths; 14 leaf edits; 5 drops give 6 problems; 23436 repair inputs (216 single flips repair, 7668 same-block pairs refuse, 15552 two-block pairs repair); 21 tail cases fail count and root; 0 counterexamples | The checks hold for the checked domains only; SHA-256 collisions and the per-block rule stay assumptions |
+| 746 | Can the tool set run a real approval ledger? | `application_identity.py` | Three real docs at commit `e7b94cf` bound by hash in 665 raw bytes (94999 bytes of docs); A and B merge clean; C and D conflict on README; alice picks D; 7-node ledger 12708 sealed bytes, anchor 117 bytes, head proof 7110; another valid pick, a dropped link and a renamed actor are caught by the anchor datum and the allow list | The name is not a proof of the hand; the pick is not proved right; the ledger holds hashes, not docs |
 
 ## 3. Perspectives
 
@@ -94,6 +96,8 @@ any new tool:
 | 742 | exact | exact | exact | exact | exact | exact | rhyme |
 | 743 | exact | exact | exact | exact | exact | exact | rhyme |
 | 744 | exact | exact | exact | exact | exact | exact | rhyme |
+| 745 | exact | exact | exact | exact | exact | exact | rhyme |
+| 746 | exact | exact | exact | exact | exact | exact | rhyme |
 
 How to read the matrix:
 
@@ -117,13 +121,16 @@ How to read the matrix:
   the shape; the anchor names the range. Pruning (743) makes the boundary
   exact with two paths; the pruned prefix stays a rhyme of the anchor. A
   three-parent merge (744) still refuses two changed values, even with a
-  majority; the pick stays a decision.
+  majority; the pick stays a decision. The theorems (745) are exact on
+  their checked domains; a general argument for all sizes stays a rhyme.
+  The approval ledger (746) is exact down to the anchor datum; the actor
+  is a name and the pick is a decision.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 21 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 23 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -134,11 +141,15 @@ path check is REAL-739 (`path_identity.py`), the signature is REAL-740
 (`signature_identity.py`), the diamond is REAL-741 (`diamond_identity.py`),
 the real git trial is REAL-742 (`git_identity.py`), pruning is REAL-743
 (`prune_identity.py`), the three-parent merge is REAL-744
-(`triple_identity.py`), and the line count went into the 739 anchor.
+(`triple_identity.py`), the theorems are REAL-745 (`theorem_identity.py`),
+the application is REAL-746 (`application_identity.py`), and the line count
+went into the 739 anchor.
 
 | Rank | Idea | Closes | Perspective | Needs | Limit |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Put the width (child count, parent count) in the outside datum | 737 | O, H | a header beside the anchor | Length is in the 739 anchor; width is still open and only as trusted as the datum |
+| 2 | Sign the anchor and the head proof with the REAL-740 key | 740, 746 H | A, O | a public key beside the anchor and a signed payload | The key proves possession, not the person; key theft still signs |
+| 3 | Prove T1, T2 and T6 for all sizes, or search larger alphabets and side counts | 745 H | L, N | an argument or a bigger exhaustive search | A larger search is still not a proof |
 
 ### Possibilities the matrix makes visible
 
@@ -182,6 +193,8 @@ links and the anchor (root and count) make the path and the length exact; a
 signature makes the signing key exact; the diamond makes two paths and a
 shared ancestor cheap; the trial on real git history holds; pruning keeps
 27% of the line with an exact boundary and saves 73%; a three-parent merge
-uses the same rule and still asks a person for a tie; cost and noise are
-measured; the person behind the key, the why, the merge base, the pruned
-prefix, and the graph's own shape stay a rhyme.**
+uses the same rule and still asks a person for a tie; seven theorems hold by
+exhaustion on small domains; a real approval ledger for three docs merges,
+ties, seals, audits, and catches tamper; cost and noise are measured; the
+person behind the key, the why, the merge base, the pruned prefix, the
+general proof for all sizes, and the graph's own shape stay a rhyme.**
