@@ -1475,9 +1475,78 @@ signed the bytes. That part is `exact`. The person, the permission, and the
 key size stay open: a key proves possession, an allow list is policy, and the
 stored anchor datum still names the whole anchor.
 
+## Does a shared ancestor keep two paths?
+
+The assumed USRT-REAL-741 continues the lineage question (REAL-726) and the
+two-histories question (REAL-729), and follows the idea map (rank 1). In a
+diamond, two branches split from one ancestor and meet again at a join. The
+tool builds `N0` (root), `NA` and `NB` (both split nodes, both point at
+`N0`), and `J` (a join with parents `NA` and `NB` that picks `charlie-4`).
+
+| Object | Nodes | Raw bytes | Blocks | Sealed bytes | Node check |
+| --- | --- | --- | --- | --- | --- |
+| diamond | 4 | 3881 | 487 | 4383 | none |
+| unrolled: copy `N0` once | 5 | 4872 | 610 | 5490 | none |
+
+The diamond is 4383 sealed bytes, datum `8a87f9f5…`. The shared ancestor is
+stored once. A copy for the second path costs 991 raw bytes, 1107 sealed
+bytes and 123 blocks, and has the same datum `ae1cf7e7…`: a node datum names
+a record, not a place in the graph.
+
+| Change | Node check | Paths from `J` to `N0` | Common ancestor of `NA`, `NB` | Lineage datum |
+| --- | --- | --- | --- | --- |
+| none | none | 2 | `N0` | `8a87f9f5…` |
+| `J` keeps only parent `NA` | none | 1 | `N0` | differs |
+| `NA` no longer points at `N0` | none | 1 | none | differs |
+| drop `N0` from the list | 2 problems: `missing parent datum at NA` and at `NB` | 0 | none | differs |
+
+Three facts follow.
+
+- The shared ancestor is cheap and reached twice. `N0` is one node, and `J`
+  reaches it by `J-NA-N0` and `J-NB-N0`. The record of `J` does not hold
+  that count: with one parent or two, the `J` record datum is `9ccb665e…`.
+- A diamond hides a cut in one branch. Set `NA`'s parent list to empty: every
+  record hash and every remaining parent link passes, yet `NA` and `NB` have
+  no common ancestor any more and `J` has one path to `N0` instead of two.
+  Only the stored lineage datum catches the cut. This is the same limit as
+  the depth cut (REAL-736) and the width cut (REAL-737).
+- Dropping the ancestor shows twice. `N0` is a parent of both split nodes, so
+  a missing `N0` gives one problem at `NA` and one at `NB`: two problems,
+  one shared cause.
+
+**Two bases.** A criss-cross shape has five nodes: `X` (root), `A1` and `B1`
+(point at `X`), and `M1`, `M2` (both have parents `A1` and `B1`). The nodes
+are 5050 raw bytes, 633 blocks, 5697 sealed bytes, and the node check gives
+no problem. `M1` and `M2` share three ancestors: `A1`, `B1`, `X`. The lowest
+common ancestors are `A1` and `B1`: two, not one. The result depends on the
+base:
+
+- three-way merge with base `A1`: `c = charlie-3`, no conflict;
+- three-way merge with base `B1`: `c = charlie-2`, no conflict.
+
+The shape does not pick a base. Like a tie (REAL-727), the base is a
+decision.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A diamond stores the shared ancestor once | `exact` | 4 nodes; a copy adds 991 raw bytes |
+| `N0` is the one shared ancestor of `NA` and `NB` | `exact` | `J` has 2 paths to `N0` |
+| The record holds the path count | `no` | `J` datum `9ccb665e…` with 1 or 2 paths |
+| One dropped parent link passes the node check | `exact` | 1 path; lineage datum differs |
+| A cut branch removes the shared ancestor with no problem | `exact` | common ancestors none; node check none |
+| Dropping the ancestor gives two problems | `exact` | one at `NA`, one at `NB` |
+| A criss-cross has two lowest common ancestors | `exact` | `A1` and `B1` |
+| The shape picks one merge base | `no` | two bases give `charlie-3` and `charlie-2` |
+| The shape is part of the identity | `rhyme` | only the stored outside datum names it |
+
+So a shared ancestor makes the content cheap and the graph small. It does not
+make the record hold the path count, it hides a cut of one path, and a
+criss-cross leaves two bases to choose from. The stored lineage datum still
+names the full shape.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-740 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-741 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

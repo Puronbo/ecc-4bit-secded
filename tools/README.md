@@ -42,8 +42,9 @@ first; every tool has one.
 | `checkpoint_identity.py` | checkpoints on a long line: cost, tail loss, local edit |
 | `path_identity.py` | one node of a long line: Merkle path, anchor, parent links |
 | `signature_identity.py` | who decided: a demo RSA signature, public keys in the anchor |
+| `diamond_identity.py` | a shared ancestor: two paths, cut, criss-cross bases |
 
-The identity tools (REAL-724 to REAL-740) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-741) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -91,4 +92,5 @@ python3 tools/width_identity.py run
 python3 tools/checkpoint_identity.py run
 python3 tools/path_identity.py run
 python3 tools/signature_identity.py run
+python3 tools/diamond_identity.py run
 ```
