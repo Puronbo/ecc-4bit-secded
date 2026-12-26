@@ -48,8 +48,9 @@ first; every tool has one.
 | `triple_identity.py` | merge with three parents: rule, majority, basis |
 | `theorem_identity.py` | seven general claims checked by exhaustion, with case counts |
 | `application_identity.py` | an approval ledger for three real docs: merge, tie, anchor, audit |
+| `shape_identity.py` | width in the anchor: shape header, dropped link, cost |
 
-The identity tools (REAL-724 to REAL-746) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-747) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -103,4 +104,5 @@ python3 tools/prune_identity.py run
 python3 tools/triple_identity.py run
 python3 tools/theorem_identity.py run
 python3 tools/application_identity.py run
+python3 tools/shape_identity.py run
 ```

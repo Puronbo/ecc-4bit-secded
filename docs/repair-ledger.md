@@ -1874,9 +1874,65 @@ shows that the head comes from the real files. The actor needs a signature
 (REAL-740) to be more than a name. The anchor and the head proof can be
 signed together in a later step.
 
+## REAL-747: width in the outside datum (shape header)
+
+`tools/shape_identity.py` closes rank 1 of the idea map. Width is not in the
+record (REAL-737, REAL-744), so a dropped parent link passes the node check.
+The anchor of REAL-739 holds the count and the root. This tool adds a shape
+header beside them:
+
+  shape = {nodes, edges, parents: [p per node], children: [c per node]}
+
+The tree is the 5-node triple lineage (`N0`, `NA`, `NB`, `NC`, `R3`).
+
+| Item | Value |
+| --- | --- |
+| nodes | 5 |
+| links | 6 |
+| parents per node | `[0, 1, 1, 1, 3]` |
+| children per node | `[3, 1, 1, 1, 0]` |
+| per node (parents/children) | `N0 0/3, NA 1/1, NB 1/1, NC 1/1, R3 3/0` |
+| root | `cc4042451a755fc6…` |
+| anchor bare | 96 raw, 117 sealed bytes, datum `8ed93e7c…` |
+| anchor with shape | 171 raw, 207 sealed bytes, datum `8fc3d261…` |
+| header cost | +75 raw, +90 sealed bytes |
+
+The shape check on the clean tree reports none; the node check reports none;
+a path proof of `R3` verifies against the anchor.
+
+| Test | Node check | Shape check |
+| --- | --- | --- |
+| Drop the `NC` parent link at `R3` | none | `root mismatch`; `edge count: tree 5, header 6`; `child count at NC: tree 0, header 1`; `parent count at R3: tree 2, header 3` |
+| Add a dangling parent datum at `R3` | `missing parent datum at R3: ead6ef03…` | `root mismatch`; `edge count: tree 7, header 6`; `parent count at R3: tree 4, header 3` |
+| Drop the node `NA` | `missing parent datum at R3: 04a51eee…` | 8 problems: count, root, node count, edge count, header rows, and 3 shifted rows |
+| Edit the header: `R3` parents 3 to 2 | - | `parent count at R3: tree 3, header 2` |
+
+The dropped parent link is the case REAL-744 could not name. The node check
+reports none. The shape check names the two counts and the root. The rebuilt
+anchor datum is `6292247a…` against the stored `8fc3d261…`. The edited header
+gives anchor datum `eb2099ea…` against the stored `8fc3d261…`.
+
+All 8 parent subsets of `R3` keep one record datum `f021aa49…` and no node
+problem. The header gives 8 different shapes. One bit flipped in the sealed
+anchor repairs (23 blocks).
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| The header names the width of every node | `exact` | 5 nodes: parents `[0,1,1,1,3]`, children `[3,1,1,1,0]` |
+| A dropped parent link is named | `exact` | shape check names the `R3` parent count and the `NC` child count |
+| The header is inside the sealed anchor | `exact` | stored datum `8fc3d261…`; edited header `eb2099ea…` |
+| The record holds the width | `no` | 8 of 8 parent subsets share record datum `f021aa49…` |
+| A rebuilt tree with a rebuilt header is caught locally | `no` | node and shape checks pass; only the stored anchor datum catches it |
+| An edited header row is named | `exact` | shape check: `parent count at R3: tree 3, header 2` |
+
+The header closes the width cell in the outside datum: an auditor can read
+the shape from the anchor alone (171 raw bytes) and can name a dropped link.
+The record still does not hold the width. A forger who rebuilds the tree edits
+the header too, so the stored anchor datum stays the final anchor.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-746 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-747 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
