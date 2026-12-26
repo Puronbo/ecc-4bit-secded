@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-742) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-743) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -51,6 +51,7 @@ datum is the final anchor in every exact result below.
 | 740 | Can a signature prove who decided? | `signature_identity.py` | Demo RSA signature (128 bytes) with public keys in the anchor: alice verifies; rename, edit, replay, unknown actor, and bad signature fail; allow list stays separate | A stolen key still signs; a key proves possession, not the person; 1024-bit demo size |
 | 741 | Does a shared ancestor keep two paths? | `diamond_identity.py` | Diamond stores the ancestor once; 2 paths from join to root; a copy costs 991 raw bytes. One dropped parent link keeps the record datum; a cut branch removes the shared ancestor with no node problem. A criss-cross has two lowest common ancestors and two merge results | Only the outside datum names the shape; a criss-cross needs a chosen base; the record does not hold the path count |
 | 742 | Does the tool set hold on this repo's real git history? | `git_identity.py` | 135 real commits (6 merges) verify; 78629 raw bytes (1.54 times the git payload); an anchor with count and root; a head proof is 1251 sealed bytes, 70.7 times smaller; cut shows at one child; edited message needs the outside datum; merge record does not hold parents; tail loss caught by the anchor | Git's own SHA-1 hashes are not recomputed; the range is fixed at `e7b94cf`; the record does not hold the whole history |
+| 743 | Can a long line be pruned? | `prune_identity.py` | Keep root and last 50 of 200 decisions: 67347 sealed bytes (26.9% of the line with two boundary paths and the anchor); the pruned file alone shows one missing parent at R151; boundary paths bind R150 and R151; cuts, edits, and swapped proofs fail | The pruned prefix cannot be checked node by node; a smaller suffix needs a proof of its new first node; the stored datum names the suffix |
 
 ## 3. Perspectives
 
@@ -90,6 +91,7 @@ any new tool:
 | 740 | exact | exact | exact | exact | exact | exact | rhyme |
 | 741 | exact | exact | exact | exact | exact | exact | rhyme |
 | 742 | exact | exact | exact | exact | exact | exact | rhyme |
+| 743 | exact | exact | exact | exact | exact | exact | rhyme |
 
 How to read the matrix:
 
@@ -110,30 +112,30 @@ How to read the matrix:
   policy, not proof. A criss-cross has two lowest common ancestors (741), so
   the merge base is a decision like a tie. Real git history (742) stores the
   commit lines and times in the record, but the graph holds the order and
-  the shape; the anchor names the range.
+  the shape; the anchor names the range. Pruning (743) makes the boundary
+  exact with two paths; the pruned prefix stays a rhyme of the anchor.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 19 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 20 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
 
 Each idea is mapped to the problem it closes and the perspective it adds.
-"Needs" says what it takes to run it. The first four ideas of the earlier
+"Needs" says what it takes to run it. The first five ideas of the earlier
 list are built: the path-only check of one node is REAL-739
 (`path_identity.py`), the demo signature is REAL-740
 (`signature_identity.py`), the diamond is REAL-741
-(`diamond_identity.py`), and the trial on real git history is REAL-742
-(`git_identity.py`).
+(`diamond_identity.py`), the real git history trial is REAL-742
+(`git_identity.py`), and pruning is REAL-743 (`prune_identity.py`).
 
 | Rank | Idea | Closes | Perspective | Needs | Limit |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Pruning and retention: drop old nodes that a checkpoint covers | 736, 738 | L, O, C | no new data | A checkpoint names a node; pruned nodes cannot be checked alone |
-| 2 | Three-way merge with three parents: a merge node that names three branch tips | 725, 727, 730 | L | no new data | More parents means more conflicts, not a rule to pick |
-| 3 | Put the width (child count, parent count) in the outside datum | 737 | O, H | a header beside the anchor | Length is in the 739 anchor; width is still open and only as trusted as the datum |
+| 1 | Three-way merge with three parents: a merge node that names three branch tips | 725, 727, 730 | L | no new data | More parents means more conflicts, not a rule to pick |
+| 2 | Put the width (child count, parent count) in the outside datum | 737 | O, H | a header beside the anchor | Length is in the 739 anchor; width is still open and only as trusted as the datum |
 
 ### Possibilities the matrix makes visible
 
@@ -146,6 +148,7 @@ and the length in the anchor are now built (REAL-739).
 | Key rotation: several public keys per actor in the anchor, with a validity note | 740 H | A, O | An old signature must verify under the old key, and a revoked key must be refused |
 | A base choice node for a criss-cross merge: name which base was used | 726, 741 | L, H | Two bases give different results; the node must record the chosen base and its result |
 | Seal several branch tips under one anchor, with a path per tip | 730, 739, 742 | L, O, C | Real history has 6 merges; each current tip needs a proof and the anchor names the set |
+| Archive the pruned prefix under its own anchor | 736, 743 | L, O, C | The prefix must verify alone and its last node must meet R150; the cost is the stored prefix |
 | A Merkle path for a parent, a child, or a range of nodes | 736, 737 C | R, L, O, C | Two paths already check a parent link (739); a range needs a multi-proof |
 | Two structures from the same decisions: the tree for parents, the chain for order | 729, 733 H | L, H | Both must carry the same set; cost about doubles |
 | A policy check for "why" beside the record (like the allow list) | 727, 728 H | H, A | A rule on the stored basis proves the rule, not the choice |
@@ -173,6 +176,7 @@ and the length in the anchor are now built (REAL-739).
 One line summary: **the record and the outside datum make states exact; the
 links and the anchor (root and count) make the path and the length exact; a
 signature makes the signing key exact; the diamond makes two paths and a
-shared ancestor cheap; the trial on real git history holds; cost and noise
-are measured; the person behind the key, the why, the merge base, and the
-graph's own shape stay a rhyme.**
+shared ancestor cheap; the trial on real git history holds; pruning keeps
+27% of the line with an exact boundary and saves 73%; cost and noise are
+measured; the person behind the key, the why, the merge base, the pruned
+prefix, and the graph's own shape stay a rhyme.**

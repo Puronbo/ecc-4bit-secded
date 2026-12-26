@@ -1605,9 +1605,83 @@ So the tools hold on real data: the same cuts, edits, merges and anchors show
 on the repository's own history. Git supplies the commits and the order; the
 lineage supplies an outside datum and a small proof.
 
+## Can a long line be pruned?
+
+The assumed USRT-REAL-743 continues the checkpoint question (REAL-738), the
+path question (REAL-739) and the real-history trial (REAL-742), and follows
+the idea map (rank 1): pruning and retention. The tool keeps the root `N0`
+and the last 50 decisions `R151` to `R200` of the 200-decision line, and
+prunes `R1` to `R150` (150 nodes). Every decision names `N0` as a parent, so
+`N0` stays in the file.
+
+The pruned file alone shows one problem: `missing parent datum at R151:
+9927c457791079d4` (the datum of `R150`). Two Merkle paths against the
+original anchor travel with the file: one for `R150`, which shows the pruned
+parent is a real node of the anchored line, and one for `R151`, which binds
+its parent link to that line.
+
+| Object | Nodes | Raw bytes | Blocks | Sealed bytes |
+| --- | --- | --- | --- | --- |
+| full line | 201 | 236114 | 29516 | 265644 |
+| pruned file (`N0`, `R151`..`R200`) | 51 | 59851 | 7483 | 67347 |
+| boundary paths (`R150`, `R151`) | - | 3632 | 456 | 4104 |
+| original anchor | - | 98 | 14 | 126 |
+| total kept + paths + anchor | - | - | 7953 | 71577 |
+
+The total is 71577 sealed bytes against 265644 for the full line: it saves
+194067 bytes, or 73.1%. The pruned file datum is `1fda4a0e…`; the anchor
+still has count 201 and root `0ab2f98b…`.
+
+| Test | Result |
+| --- | --- |
+| Clean pruned file with both paths | prune check none; `R100` is absent |
+| Drop `R175` from the kept suffix | `missing parent datum at R176: a2aaf341b031e811` |
+| Change `R175` and move the link at `R176` | prune check none; stored datum `1fda4a0e…` differs from edited `38808207…` |
+| Change `R151`'s first parent to the `R50` datum | `kept node R151 differs from its anchored proof`, `pruned boundary node R150 is not a parent of any kept node`, `missing parent datum at R151` |
+| Replace `R150`'s path with `R50`'s path | `pruned boundary node R50 is not a parent of any kept node`, `missing parent datum at R151: 9927c457791079d4` |
+| Drop `R151`, no new proof | `pruned boundary node R150 is not a parent of any kept node`, `kept boundary node R152 has no proof against the anchor` |
+| Drop `R151`, add paths for `R151` and `R152` | prune check none; sealed 66024 bytes, datum `27586c1e…` differs from stored |
+| One bit flipped in the sealed pruned file | repaired, datum matches (7483 blocks) |
+
+Three facts follow.
+
+- Pruning saves most of the line. The kept root and 50 decisions plus two
+  paths and the anchor take 26.9% of the full sealed size. The pruned file
+  alone is honest about the boundary: it reports one missing parent at `R151`.
+- Two paths make the boundary exact. The path of `R150` proves the pruned
+  parent is in the anchored line. The path of `R151` binds its parent link:
+  change that link, and the kept node no longer equals its anchored proof. A
+  swapped or missing proof leaves a parent missing.
+- The boundary needs one proof of the first kept node. Drop `R151` and the
+  new file names `R151` (a proven node) as its pruned parent, but `R152` has
+  no proof of its own. Add the path of `R152` and the smaller suffix verifies
+  against the anchor. Only the stored pruned-file datum names which suffix
+  is current, the same limit as an older lineage (REAL-728).
+
+The pruned prefix `R1` to `R150` is gone from the file. It cannot be checked
+node by node any more. The original anchor names the full count and root,
+and the paths bind the boundary, not every pruned node.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Kept root and 50 decisions take 67347 sealed bytes | `exact` | measured; 26.9% of the full line with paths and anchor |
+| The pruned file alone shows one missing parent at `R151` | `exact` | full node check gives one problem |
+| Two boundary paths make the prune check clean | `exact` | no problems |
+| A cut inside the kept suffix fails at its child | `exact` | `missing parent datum at R176` |
+| An edit inside the suffix needs the pruned-file datum | `exact` | prune check none; datum differs |
+| A changed boundary parent fails its proof | `exact` | kept node differs from its anchored proof |
+| A smaller suffix needs a proof of its new first node | `exact` | without it, one problem; with it, none |
+| The stored pruned-file datum names the chosen suffix | `exact` | the smaller suffix passes with a different datum |
+| The pruned prefix can be checked | `no` | its nodes are gone; only the anchor names count and root |
+
+So pruning keeps the line small and the boundary exact with two paths. The
+pruned part stays a claim of the anchor: its count, its root, and the two
+boundary nodes. What is pruned is not lost from the record of the full line;
+it is lost from what a holder can check alone.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-742 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-743 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
