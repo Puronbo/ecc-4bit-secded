@@ -53,8 +53,9 @@ first; every tool has one.
 | `general_identity.py` | merge rule for all sides, repair bound for all codewords |
 | `rotation_identity.py` | key chain per actor: rotation note, release number, retired key |
 | `revocation_identity.py` | recovery root key and revocation list stop a stolen old key |
+| `quorum_identity.py` | recovery by k of n root keys: threshold, signers, stolen roots |
 
-The identity tools (REAL-724 to REAL-751) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-752) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -113,4 +114,5 @@ python3 tools/signed_ledger_identity.py run
 python3 tools/general_identity.py run
 python3 tools/rotation_identity.py run
 python3 tools/revocation_identity.py run
+python3 tools/quorum_identity.py run
 ```

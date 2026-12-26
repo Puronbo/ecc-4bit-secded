@@ -2194,9 +2194,64 @@ package stays at 6786 raw bytes. The root key is the single point of trust:
 only the stored key datum anchors it. A quorum of root keys is the next
 open idea.
 
+## REAL-752: threshold recovery with k of n root keys
+
+`tools/quorum_identity.py` closes rank 1 of the idea map. In REAL-751 one
+root key signs a revocation or a recovery rotation, so one stolen root key
+can act. This tool replaces the single root key with a set of root keys and
+a threshold in the sealed key anchor:
+
+- `roots`: `{"r1": pub, "r2": pub, "r3": pub}`;
+- `threshold`: 2 (k of n);
+- `revoked`: `{actor, key, from, by: "root", signers: {name: sig}}`;
+- `rotation`: a root note `{actor, old, new, from, by: "root",
+  signers: ...}` or an old-key note as in REAL-750/751.
+
+A root action is valid when at least `threshold` distinct root names have a
+valid signature over the same body. Unknown root names and bad signatures
+are named. Old-key notes work as before.
+
+| Item | Value |
+| --- | --- |
+| ledger anchor datum | `3b7545c3…` |
+| single root key anchor (1 of 1) | 2634 raw, 2979 sealed bytes |
+| quorum anchor (2 of 3 roots: r1, r2, r3) | 3722 raw, 4203 sealed bytes (+1088 raw, +1224 sealed) |
+| release 4 package | 6786 raw, 7650 sealed bytes (same as REAL-751) |
+| root signatures per action | two, one per signer |
+
+Key datums and the package datum change on each run (fresh keys).
+
+| Test | Result |
+| --- | --- |
+| owner anchor, 2 of 3 signatures (r1, r2) | release 1 by alice0 and release 4 by alice1 verify; release 4 by alice0: `key of alice is not active at release 4 (key from release 1)` |
+| one signer only (r1) | `recovery note for alice has 1 of 2 required root signatures`; `revocation for alice has 1 of 2 required root signatures` |
+| forged second signer (r1 signs, a forger signs as r2) | `bad root signature from r2 in recovery note for alice`, then 1 of 2 required |
+| unknown root name r4 | `unknown root signer r4 in recovery note for alice`, then 1 of 2 required |
+| one stolen root key (r1) tries to rotate to the thief's key and revoke alice1 | 1 of 2 required for the rotation note and for the revocation |
+| threshold rewrite (2 to 1, r1 only) | local check passes against the rewritten key datum; against the stored key datum: `key anchor datum differs from the stored one` |
+| two stolen root keys (r1, r2) build a full anchor and a release 4 by the thief's key | local check passes against the thief's key datum; against the stored key datum: `key anchor datum differs from the stored one` |
+| one bit flipped in the sealed quorum anchor or release package | both repaired (467 and 850 blocks) |
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Two of three root keys can revoke a key and install a recovery key | `exact` | release 1 and release 4 verify; release 4 by the old key fails |
+| One root key cannot revoke or rotate | `exact` | 1 of 2 required for both actions |
+| A forged or unknown root signer is named | `exact` | bad and unknown signers are named; the count is 1 of 2 |
+| The threshold is part of the sealed key anchor | `exact` | a rewrite to 1 passes locally and fails the stored key datum |
+| Two stolen root keys are harmless | `no` | two signers build a full anchor; only the stored key datum catches it |
+| The signer is alice the person | `rhyme` | unchanged from REAL-748 |
+| The choice is right | `no` | unchanged from REAL-746 |
+
+Cost: the root set (three keys) and two root signatures replace one root key
+and one signature. The quorum anchor is 3722 raw / 4203 sealed bytes against
+2634 raw / 2979 sealed for the 1-of-1 root anchor (+1224 sealed). A release
+package is unchanged because root signatures live in the key anchor, not in
+the package. A quorum of two root keys still acts: 2 of 3 stops one stolen
+key, not two.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-751 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-752 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
