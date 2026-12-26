@@ -2070,9 +2070,67 @@ pairs fail in one block, REAL-745 saw 7668 of 7668 same-block pairs refuse
 and 15552 of 15552 two-block pairs repair. The general argument shows that
 no larger sample can find a different result for the code.
 
+## REAL-750: key rotation with a signed validity note
+
+`tools/rotation_identity.py` closes rank 1 of the idea map. In REAL-748 one
+public key per actor sits in the key anchor. This tool gives each actor a
+chain of keys and adds a release number to the package:
+
+- `keys`: for each actor, a list of entries `{n, e, from}`. An entry is
+  active from its release number up to the release number of the next entry;
+- `rotation`: one note per new entry, `{actor, old, new, from, sig}`. The
+  note is signed by the old key over `{actor, old, new, from}`;
+- release package: `{release, anchor, head, by, sig}`. The signature covers
+  `{release, anchor, head, by}` and is checked against the key that is
+  active for `by` at `release`.
+
+The ledger anchor and head proof come from REAL-746/747. The keys are fresh
+1024-bit demo keys on each run, so the key datums and the package datum
+change on each run; the sizes and the anchor datum do not.
+
+| Item | Value |
+| --- | --- |
+| ledger anchor datum | `3b7545c3…` |
+| base key anchor (alice 1 key, bob 1 key) | 610 raw, 702 sealed bytes |
+| key anchor with rotation | 1715 raw, 1944 sealed bytes (+1105 raw, +1242 sealed) |
+| rotation note | 556 raw bytes, 256 hex chars of signature |
+| alice chain | keys from release 1 and 3 (2 keys); bob chain: release 1 |
+| release 4 package | 6786 raw, 7650 sealed bytes (+12 raw over REAL-748) |
+
+| Test | Verify result |
+| --- | --- |
+| release 1 by alice's first key | none |
+| release 4 by alice's new key (from release 3) | none |
+| release 1 after the rotation | none (an old release keeps its key) |
+| release 4 by alice's first key | `key of alice is not active at release 4 (key from release 1)` |
+| release 2 by alice's new key | `key of alice is not active at release 2 (key from release 3)` |
+| forged note: add an alice key from release 5, note signed by a forger | `bad rotation signature for alice`; release 5 by the forged key fails the same check |
+| replay: fit alice's note into bob's chain (actor bob, old bob's key) | `bad rotation signature for bob` |
+| range edit: new key's from release 3 to 5 | `rotation note for alice says release 3, key says 5`; release 4 by the new key also names the key from release 5 |
+| forged root: replace alice's first key with the forger's key and sign the note | local checks pass against the forged key datum; against the stored key datum: `key anchor datum differs from the stored one` |
+| one bit flipped in the sealed key anchor or release package | both repaired (216 and 850 blocks) |
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A release names the key active at its release | `exact` | releases 1 and 4 verify; a wrong release is refused |
+| An old release stays valid after a rotation | `exact` | release 1 verifies with the old key |
+| A new key must be announced by the old key | `exact` | a forged note fails under the old key |
+| A note replay and a range edit are caught | `exact` | the replay fails the signature; the edit makes note and key disagree |
+| The first key of a chain is trusted through the stored key datum | `exact` | a forged root passes locally; the stored datum differs |
+| A stolen old key is harmless after rotation | `no` | a stolen key can sign a rotation note and hand authority to a new key |
+| The signer is alice the person | `rhyme` | unchanged from REAL-748 |
+| The choice is right | `no` | unchanged from REAL-746 |
+
+A rotation costs 1242 sealed bytes in the key anchor once (two keys and one
+note for alice). The release number adds 12 raw bytes to each package.
+Rotation works by release number, not by time, and the release number is
+inside the signed bytes. The first key and the stored key datum stay the
+root of trust. A stolen key can rotate before the owner acts; a revocation
+list outside the signed chain is the next open idea.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-749 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-750 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

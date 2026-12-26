@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-749) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-750) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -58,6 +58,7 @@ datum is the final anchor in every exact result below.
 | 747 | Can the anchor name the width of the tree? | `shape_identity.py` | Shape header beside count and root: 5 nodes, 6 links, parents `[0,1,1,1,3]`, children `[3,1,1,1,0]`; anchor grows from 117 to 207 sealed bytes (+90); a dropped parent link (silent to the node check) gives named count problems at R3 and NC; a dangling parent, a cut node and an edited header are named; all 8 parent subsets share one record datum and give 8 headers | The record still does not hold the width; a rebuilt header passes locally and only the stored anchor datum catches it |
 | 748 | Can a key approve the ledger release? | `signed_ledger_identity.py` | Demo RSA signature over one package `{anchor, head, by, sig}`: valid release passes; a signed header edit fails the stored anchor datum; a head edit without a new signature fails root and signature; bob as alice fails; bob as bob passes the signature and the allow list refuses him; carol has no key; a replay fails; a forged key anchor fails the stored key datum; package +277 raw bytes (6497 to 6774), 7632 sealed, 848 blocks | A key proves possession, not the person; a stolen key signs; the choice is still not proved right |
 | 749 | Do the merge rule and the repair bound hold for all sizes? | `general_identity.py` | Theorem A by equality patterns: 26439 patterns over 2 to 8 sides, 0 counterexamples; built two-side and three-side rules agree. Theorem B from the SPEC.md XOR equations: 72 singles correct, 2556 pairs refuse, 0 silent accepts; implementation matches the spec map on 366 blocks (zero codeword repairs 72/72 singles, refuses 2556/2556 pairs); 4-block message: 288 singles repair, 10224 same-block pairs refuse, 31104 two-block pairs repair | The implementation match is measured on 366 blocks, not all 2^64; a 3-bit error can still be miscorrected |
+| 750 | Can an actor rotate a key and retire the old one? | `rotation_identity.py` | Key chain per actor with release numbers and rotation notes signed by the old key: releases 1 and 4 verify; a retired key and a future key fail at the wrong release; old release 1 still verifies; forged note, replay note and range edit fail the rotation check; forged root passes locally and fails the stored key datum; rotation costs 1242 sealed bytes in the key anchor and the release field 12 raw bytes per package | A stolen old key can sign a rotation note; the first key is trusted only through the stored key datum; the keys are demo size |
 
 ## 3. Perspectives
 
@@ -104,6 +105,7 @@ any new tool:
 | 747 | exact | exact | exact | exact | exact | exact | rhyme |
 | 748 | exact | exact | exact | exact | exact | exact | rhyme |
 | 749 | exact | exact | exact | exact | exact | exact | rhyme |
+| 750 | exact | exact | exact | exact | exact | exact | rhyme |
 
 How to read the matrix:
 
@@ -136,13 +138,15 @@ How to read the matrix:
   makes the key and the approved bytes exact; the person and the choice
   stay a rhyme and a decision. The general theorems (749) are exact for the
   merge rule and for every codeword of the code; the match of the
-  implementation to the spec map stays a rhyme.
+  implementation to the spec map stays a rhyme. Key rotation (750) makes
+  the active key per release exact; a stolen old key and the first key's
+  trust stay a rhyme.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 26 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 27 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -157,11 +161,12 @@ the real git trial is REAL-742 (`git_identity.py`), pruning is REAL-743
 the application is REAL-746 (`application_identity.py`), the width header is
 REAL-747 (`shape_identity.py`), the signed release is REAL-748
 (`signed_ledger_identity.py`), the general theorems are REAL-749
-(`general_identity.py`), and the line count went into the 739 anchor.
+(`general_identity.py`), the key rotation is REAL-750
+(`rotation_identity.py`), and the line count went into the 739 anchor.
 
 | Rank | Idea | Closes | Perspective | Needs | Limit |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Key rotation: several public keys per actor in the key anchor, with a validity note | 740 H, 748 | A, O | a validity record per key signed by the old key | An old signature must verify under the old key; a retired key must refuse |
+| 1 | Revocation outside the rotation chain: a signed list of retired key fingerprints | 750 H | A, O | a signed revocation list checked before a rotation note | A stolen key can publish a competing rotation first; the list needs its own trusted root |
 | 2 | Audit the C encoder and decoder against the SPEC.md XOR equations, or build the code from the equations | 749 | R, N | a line-by-line audit or a code change | A source audit is a reading, not a proof of the compiled binary |
 
 ### Possibilities the matrix makes visible
@@ -210,8 +215,9 @@ uses the same rule and still asks a person for a tie; seven theorems hold by
 exhaustion on small domains; a real approval ledger for three docs merges,
 ties, seals, audits, and catches tamper; the shape header names parent and
 child counts in the anchor; a signed release binds the anchor and the head
-proof to a key; the merge rule holds for all alphabets and sides and the
-repair bound holds for every codeword of the code; cost and noise are
-measured; the person behind the key, the why, the merge base, the pruned
-prefix, the shape inside the record, and the match of the C code to the
-spec map stay a rhyme.**
+proof to a key; a signed rotation note hands a key over by release number
+and retires the old key; the merge rule holds for all alphabets and sides
+and the repair bound holds for every codeword of the code; cost and noise
+are measured; the person behind the key, the why, the merge base, the pruned
+prefix, the shape inside the record, the trust in the first key, and the
+match of the C code to the spec map stay a rhyme.**
