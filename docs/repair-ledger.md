@@ -2128,9 +2128,75 @@ inside the signed bytes. The first key and the stored key datum stay the
 root of trust. A stolen key can rotate before the owner acts; a revocation
 list outside the signed chain is the next open idea.
 
+## REAL-751: revocation outside the rotation chain
+
+`tools/revocation_identity.py` closes rank 1 of the idea map. In REAL-750 a
+rotation note is signed by the old key, so a stolen old key can rotate to
+the thief's key. This tool adds a recovery root key and a revocation list
+inside the same sealed key anchor:
+
+- `roots`: `{"root": public key}`. The root key is trusted through the
+  stored key datum, like the first key of each chain;
+- `revoked`: one note per retired key, `{actor, key, from, by, sig}`,
+  signed by the root key over `{actor, key, from, by}`;
+- `rotation`: a note is signed by the old key (`by = "old"`) or by the root
+  key (`by = "root"`). The note covers `{actor, old, new, from}`.
+
+Rules:
+
+- a rotation note signed by the old key is refused when that old key is
+  revoked at the note's `from` release or earlier;
+- a rotation note signed by the root key is accepted for any chain; the old
+  key fingerprint and the chain order are still checked;
+- a release signed by a key revoked at its release is refused;
+- a release before the revocation release still verifies with the old key.
+
+| Item | Value |
+| --- | --- |
+| ledger anchor datum | `3b7545c3…` |
+| base key anchor (alice 1 key, bob 1 key) | 596 raw, 684 sealed bytes |
+| owner key anchor | 2600 raw, 2934 sealed bytes |
+| revocation note | 303 raw bytes, 256 hex chars of signature |
+| thief key anchor (no revocation) | 1726 raw, 1953 sealed bytes |
+| closed anchor (same note, with revocation) | 2599 raw, 2934 sealed bytes |
+| release 4 package | 6786 raw, 7650 sealed bytes |
+
+Key datums and the package datum change on each run (fresh keys).
+
+| Test | Result |
+| --- | --- |
+| owner release 1 by alice's first key (before revocation) | none |
+| owner release 4 by alice's recovery key (root-signed note) | none |
+| owner release 4 by alice's first key | `key of alice is not active at release 4 (key from release 1)` |
+| owner release 3 by alice's first key (at the revocation release) | the same not-active message (selftest) |
+| theft, no revocation list: stolen key signs a note to the thief's key from release 3 | rotation check none; release 4 by the thief's key none (the REAL-750 hole) |
+| theft, with the revocation list | `rotation note for alice uses a key revoked from release 3` (rotation check and release) |
+| replay: point the revocation at alice's new key, keep the signature | `bad revocation signature for alice` |
+| revocation for a key not in the chain (bob, thief key) | `revocation names a key not in the anchor for bob` |
+| old-key note at the revocation release, signed correctly by the old key | `rotation note for alice uses a key revoked from release 3` |
+| root swap: thief's key in the root slot, root-signed recovery note | local checks pass against the forged key datum; against the stored key datum: `key anchor datum differs from the stored one` |
+| one bit flipped in the sealed owner anchor or release package | both repaired (326 and 850 blocks) |
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A revoked old key cannot rotate at or after the revocation release | `exact` | the root-signed owner anchor verifies; the thief's note fails |
+| A release before the revocation release stays valid | `exact` | release 1 by the first key verifies |
+| A recovery rotation signed by the root key is accepted | `exact` | release 4 by alice's recovery key verifies |
+| Revocation and recovery notes cannot be edited or replayed | `exact` | a changed revoked key fails the root signature; a wrong actor is named |
+| A stolen root key is harmless | `no` | a root-signed recovery note passes every local check; only the stored key datum catches a rewritten root |
+| The signer is alice the person | `rhyme` | unchanged from REAL-748 |
+| The choice is right | `no` | unchanged from REAL-746 |
+
+Cost: the revocation list and the root key add to the sealed key anchor. The
+owner anchor is 2600 raw / 2934 sealed bytes against 596 raw / 684 sealed for
+the one-key base. The revocation note itself is 303 raw bytes. A release
+package stays at 6786 raw bytes. The root key is the single point of trust:
+only the stored key datum anchors it. A quorum of root keys is the next
+open idea.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-750 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-751 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
