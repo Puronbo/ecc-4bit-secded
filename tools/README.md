@@ -39,6 +39,7 @@ first; every tool has one.
 | `channel_identity.py` | the REAL-731 survival model against a simulated channel |
 | `depth_identity.py` | a long line of decisions: record, cost, cut, and tail |
 | `width_identity.py` | a wide tree: record, cost, cut, and fan-in |
+| `checkpoint_identity.py` | checkpoints on a long line: cost, tail loss, local edit |
 
 Commands:
 
@@ -82,4 +83,5 @@ python3 tools/budget_identity.py run
 python3 tools/channel_identity.py run
 python3 tools/depth_identity.py run
 python3 tools/width_identity.py run
+python3 tools/checkpoint_identity.py run
 ```

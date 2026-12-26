@@ -1279,3 +1279,69 @@ A long line and a wide tree both cost a fixed number of bytes per step, and
 both are silent about their own shape. Only the outside datum names the
 shape, and only for the tree it was made for. Who decided is still a rhyme
 (REAL-732), and so is width.
+
+## Can checkpoints fix a long line?
+
+The assumed USRT-REAL-738 follows the depth question (REAL-736) and the idea
+list that followed REAL-737. REAL-736 showed a limit: drop the last decisions
+and the shorter line verifies with no problem. This tool puts small
+checkpoints beside the line. A checkpoint is a pair `(id, datum)` of a node
+every K decisions. The list is sealed with the same codec, and its datum is
+stored outside.
+
+The line is the 200-decision line of REAL-736: 201 nodes, 236114 raw bytes,
+29516 blocks, 265644 sealed bytes.
+
+| Every | Checkpoints | Raw bytes | Sealed bytes | Bytes per checkpoint | Extra sealed | Overhead |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 200 | 17709 | 19935 | 88.5 | 19935 | 7.50% |
+| 10 | 20 | 1788 | 2025 | 89.4 | 2025 | 0.76% |
+| 25 | 8 | 726 | 828 | 90.8 | 828 | 0.31% |
+| 50 | 4 | 372 | 432 | 93.0 | 432 | 0.16% |
+| 100 | 2 | 195 | 234 | 97.5 | 234 | 0.09% |
+
+A checkpoint costs about 88 to 98 bytes. A checkpoint at every decision costs
+7.50% more than the line. Every 50 steps costs 0.16%.
+
+| Test | Result |
+| --- | --- |
+| Full line, checkpoints at R50, R100, R150, R200 | no tree problem, no checkpoint problem |
+| Keep 175 of 200 decisions, last checkpoint at R200 | one problem: `missing checkpoint R200` |
+| Keep 175 of 200, checkpoints to R150 only | no problem; the 25 lost decisions are hidden |
+| Add one decision R201 after R200 | no problem |
+| Drop R100 | one tree problem at R101, one checkpoint problem at R100 |
+| Edit R100 and move the link at R101 | tree passes, checkpoint `checkpoint mismatch at R100` |
+| Edit R100 and rewrite its checkpoint | tree and checkpoint pass; outside datum of the list differs |
+| One bit flipped in the sealed checkpoint list | repaired, 48 blocks, datum matches |
+
+The checkpoint list of 4 items is 48 blocks. The stored checkpoint datum is
+`7bb0a114…`; the forged list gives `1a355a78…`.
+
+Three facts follow.
+
+- A checkpoint catches a local edit. REAL-736 showed that an edit at R100 with
+a moved link still verifies the tree. A checkpoint at R100 names the old
+datum, so the edit fails without the outside datum of the whole line.
+- A last checkpoint stops a shorter line. It does not stop a longer one. A
+loss past R200 gives one problem. A loss inside the last gap of 50 steps, or
+an extra decision R201 after R200, gives no problem. The checkpoint bounds
+the line only at the points it names.
+- A checkpoint list is small, but its own datum lives outside. A forger who
+edits the node and rewrites its checkpoint passes every check. The outside
+datum of the sealed list is the only catch, the same as for a chain (REAL-733).
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A checkpoint list costs 0.09% to 7.50% of the line | `exact` | measured sizes |
+| A checkpoint catches a moved-link edit at R100 | `exact` | `checkpoint mismatch at R100` |
+| A last checkpoint catches a tail loss past R200 | `exact` | `missing checkpoint R200` |
+| A tail loss inside the last gap is hidden | `exact` | no problem |
+| An extra decision after R200 is hidden | `exact` | no problem |
+| A cut shows at one place in both checks | `exact` | R101 and R100 |
+| A rewritten checkpoint is caught by the outside datum | `exact` | the stored datum differs |
+| The line has exactly 200 decisions | `rhyme` | a checkpoint bounds only the points it names |
+
+So checkpoints make the length and the content exact at the points they name.
+Between two checkpoints, and after the last one, the line stays open. The
+outside datum still names the whole line, and who wrote the checkpoints stays
+a rhyme (REAL-732).
