@@ -1930,9 +1930,67 @@ the shape from the anchor alone (171 raw bytes) and can name a dropped link.
 The record still does not hold the width. A forger who rebuilds the tree edits
 the header too, so the stored anchor datum stays the final anchor.
 
+## REAL-748: sign the ledger anchor and head proof
+
+`tools/signed_ledger_identity.py` closes rank 1 of the idea map. In REAL-746
+the actor is a name in the record and an allow list. This tool puts the
+demo RSA signature of REAL-740 over one release statement for the approval
+ledger:
+
+  package = {anchor, head, by, sig}
+
+- `anchor`: count, Merkle root and shape header (REAL-747) of the 7-node
+  ledger from REAL-746;
+- `head`: the proof of the approved head node (REAL-739);
+- `sig`: RSA PKCS#1 v1.5 with SHA-256 over canonical({anchor, head});
+- `by`: the actor name.
+
+The public keys sit in their own sealed key anchor. The keys are 1024-bit
+demo keys made fresh in memory on each run. The key datums and the package
+datum change on each run; the anchor, its datum, and all sizes do not.
+
+| Item | Value |
+| --- | --- |
+| ledger | 7 nodes from REAL-746 |
+| anchor with shape header | 179 raw bytes, stored datum `3b7545c3…` |
+| key anchor (alice, bob) | 574 raw, 657 sealed bytes |
+| head proof | 6307 raw, 7110 sealed bytes, 3 siblings |
+| package without signature | 6497 raw bytes |
+| package with signature | 6774 raw bytes (+277), 7632 sealed, 848 blocks |
+| signature | 128 bytes, 256 hex chars |
+
+| Test | Package check | What catches it |
+| --- | --- | --- |
+| valid release by alice | none | - (anchor, proof, both stored datums, node check, allow list pass) |
+| edit the shape header (`R3` parents 3 to 2) and sign again | signature valid; proof against the edited anchor none | stored anchor datum: `anchor datum differs from the stored one` |
+| change the head choice, keep the signature | `root mismatch`; `bad signature for alice` | signature and proof |
+| bob signs a package that says `by = alice` | `bad signature for alice` | alice's public key; the same signature is valid under bob's key |
+| bob signs a package that says `by = bob` | none | allow list: `not allowed to decide: bob` (policy, separate) |
+| carol signs with her own key | `no public key for carol` | key anchor |
+| replay alice's signature from the pick-C release | `bad signature for alice` | the signed bytes differ |
+| replace alice's public key with the forger's key and sign again | none locally with the forged keys | stored key datum: `key anchor datum differs from the stored one` |
+| one bit flipped in the sealed package or key anchor | - | both repaired (848 and 73 blocks) |
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| The signature binds alice's key to this anchor and head proof | `exact` | valid release: signature, proof, anchor datum, key datum all pass |
+| Another release by alice (pick C) fails this stored anchor datum | `exact` | a signature names a key over bytes; the stored anchor datum names the release |
+| A head edit without a new signature is caught | `exact` | `root mismatch` and `bad signature for alice` |
+| bob's signature names bob's key, not alice | `exact` | bob as alice fails; under bob's key the signature is valid |
+| bob may decide | `no` | the allow list refuses bob; it is policy, not proof |
+| A forged key anchor is caught locally | `no` | local checks pass with the forged keys; only the stored key datum catches it |
+| The signer is alice the person | `rhyme` | a key proves possession; a stolen key signs |
+| The choice is right | `no` | unchanged from REAL-746 |
+
+The release statement adds 277 raw bytes to a 6497-byte statement (the
+signature hex and the `by` field). An auditor with the anchor datum, the key
+datum, the public keys and the package checks the whole release without the
+ledger. A changed header or a changed head needs a new signature, and the
+stored datums still choose the approved release.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-747 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-748 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
