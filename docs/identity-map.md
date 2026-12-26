@@ -1,0 +1,158 @@
+# Identity map: problems, perspectives, possibilities
+
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-738) in one
+place. It has three axes:
+
+- **Problem**: the question a tool asks.
+- **Perspective**: the view from which the answer is checked.
+- **Possibility**: a tool that is built, or an idea that is still open.
+
+The rule is the same as the rest of the project: a claim is `exact` only for a
+stored datum. Everything else is a `rhyme` or a `no`.
+
+## 1. The model in one place
+
+A lineage is a list of nodes. Each node has:
+
+- `id` and `kind`;
+- `parent_datums`: links to other nodes;
+- `record`: canonical JSON of the system (components, relations, behaviour);
+- `datum`: SHA-256 of the record;
+- `choice`, `basis`, and optional `supersedes` for a resolve node.
+
+The tree is sealed with `64rawlen` (one corrected bit per 9-byte block). Its
+datum is stored outside. Two anchors exist:
+
+- a **record datum** names a state;
+- a **lineage datum** names a path.
+
+A tree without its outside datum can be edited and stay valid. The outside
+datum is the final anchor in every exact result below.
+
+## 2. Problems solved so far
+
+| # | Question | Tool | Exact result | What stays open |
+| --- | --- | --- | --- | --- |
+| 724 | Can one system divide into two? | `branching_identity.py` | Both successors match a pre-split record; shared parts make a cover, not a partition | "Identity" beyond the record; 83%/67% is a rhyme |
+| 725 | Can two systems merge? | `merge_identity.py` | Union merge; re-merge recovers the root record; a conflict is refused; a new system needs a new datum | Identity beyond the record |
+| 726 | Does a chain of splits and merges keep one identity? | `lineage_identity.py` | A partition loses a crossing relation; the stored ancestor decides; record hash and parent link verify | Correctness of a choice |
+| 727 | Who decides a tie? | `resolve_identity.py` | Both merge rules refuse; a resolve node stores the choice and its basis; the node is exact for its record | The choice is not proved right |
+| 728 | Can a person change their mind? | `revoke_identity.py` | `R2` supersedes `R1`; a revoke is a pick of the ancestor value; the old node stays | The record forgets the path; only the tree keeps it |
+| 729 | Do two histories give the same record? | `history_identity.py` | A record datum names the state; a lineage datum names the path; `D` and `R2` share a node datum | The record cannot name its history |
+| 730 | What if two people decide the same tie? | `fork_identity.py` | Two leaves verify; a head must be a leaf; a join keeps both decisions | No merge rule picks a current decision without the head |
+| 731 | What does one decision cost? | `decision_cost.py` | About 1171 raw bytes, 1323 sealed bytes, 147 blocks per decision | Survival chance is a model |
+| 732 | Who made the decision? | `authority_identity.py` | A `by` field is in the record and its datum; an allow list checks the name | The name is not a proof of the hand; no keys |
+| 733 | Can a tree prove the order of decisions? | `chain_identity.py` | A `prev` chain catches swap, drop, and replay; a step costs about 199 bytes | A re-linked chain needs the outside datum |
+| 734 | How many bit flips can a tree take? | `budget_identity.py` | One flip per 9-byte block; 796 blocks take 796 separate flips; 12 of 12 pairs fail | Two flips in one block end the repair |
+| 735 | Does the model hold on a real channel? | `channel_identity.py` | All six measured rates fall in the 3-standard-error band on a simulated binomial channel | A physical channel is not measured |
+| 736 | What does depth do to a lineage? | `depth_identity.py` | 200-decision line; about 1180 bytes and 148 blocks per step; a cut shows once; a shorter line verifies | Depth is not stored in the record |
+| 737 | What does width do to a lineage? | `width_identity.py` | About 1058 bytes per child or parent; the record is invariant; a dropped child gives no problem | Width is not stored in the record |
+| 738 | Can checkpoints fix a long line? | `checkpoint_identity.py` | 88 to 98 bytes per checkpoint (0.09% to 7.50%); catches a local edit and a tail loss past the last checkpoint | A loss after the last checkpoint is hidden; a rewritten checkpoint list needs the outside datum |
+
+## 3. Perspectives
+
+Every question can be looked at from seven views. This is the checklist for
+any new tool:
+
+| Code | Perspective | Question |
+| --- | --- | --- |
+| R | Record | Do the bytes and the hash match? |
+| L | Links | Does the tree structure (parents, order, shape) hold? |
+| O | Outside datum | Is the whole sealed object equal to the stored datum? |
+| C | Cost | How many bytes and blocks does it add? |
+| N | Noise | Does a bit flip repair, or refuse? |
+| A | Adversary | Can a forger edit and still pass each check? |
+| H | Human and time | Who decided, when, and was the choice right? |
+
+`exact` | `rhyme` | `no` | `-` (not tested or not applicable)
+
+| # | R | L | O | C | N | A | H |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 724 | exact | exact | exact | exact | exact | exact | rhyme |
+| 725 | exact | exact | exact | exact | - | - | rhyme |
+| 726 | exact | exact | exact | exact | exact | exact | rhyme |
+| 727 | exact | exact | exact | exact | exact | exact | rhyme |
+| 728 | exact | exact | exact | exact | exact | exact | rhyme |
+| 729 | exact | exact | exact | exact | exact | exact | no |
+| 730 | exact | exact | exact | exact | exact | exact | no |
+| 731 | exact | - | - | exact | rhyme | - | - |
+| 732 | exact | exact | exact | exact | - | rhyme | no |
+| 733 | exact | exact | exact | exact | - | exact | exact |
+| 734 | exact | - | - | exact | exact | - | - |
+| 735 | exact | - | - | exact | exact (sim) | - | - |
+| 736 | exact | exact | exact | exact | exact | exact | rhyme |
+| 737 | exact | exact | exact | exact | exact | exact | rhyme |
+| 738 | exact | exact | exact | exact | exact | exact | rhyme |
+
+How to read the matrix:
+
+- **R, L, O, C** are `exact` for every problem. The tools measure the record,
+  the links, the anchor, and the cost.
+- **N** is `exact` where a bit flip was tried. The one `rhyme` (731) is a
+  model; 735 checked it on a simulated channel.
+- **A** is `exact` only when the outside datum is checked. The node check
+  alone is not enough: a forger can edit a node and move the link.
+- **H** is the weak side. The record stores the choice, not its correctness
+  (727, 728). The record cannot name its history (729). No rule picks one of
+  two current decisions without a head (730). A name is not a proof of the
+  hand (732). Depth (736), width (737), and exact length after the last
+  checkpoint (738) are not stored. Only order (733) is exact, and only in a
+  `prev` chain.
+
+## 4. Possibilities
+
+### Built (one tool per problem)
+
+The 15 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+each has a `selftest`.
+
+### Open ideas, ranked
+
+Each idea is mapped to the problem it closes and the perspective it adds.
+"Needs" says what it takes to run it.
+
+| Rank | Idea | Closes | Perspective | Needs | Limit |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Path-only check of one node: a Merkle path from the anchored root to one node | 736, 737, 738 | R, L, O, C | line + one path | Proves one node, not the whole line |
+| 2 | Signature proof of who decided: a demo signature over a resolve node, with the public key in the outside datum | 732 | H, A | a key pair (demo only, no keys stored) | Still a rhyme for a physical person; a key proves possession, not intent |
+| 3 | Shared ancestor: a diamond / DAG shape where two paths meet again | 726, 729 | L, O, C | no new data | The record is still one state; paths stay in the tree |
+| 4 | Trial on the real git history of this repo: seal the commit lineage and check it with the tools | all | R, L, O, C, N | the repo's git log | Git has order and parents; the tree tool must map both |
+| 5 | Pruning and retention: drop old nodes that a checkpoint covers | 736, 738 | L, O, C | no new data | A checkpoint names a node; pruned nodes cannot be checked alone |
+| 6 | Three-way merge with three parents: a merge node that names three branch tips | 725, 727, 730 | L | no new data | More parents means more conflicts, not a rule to pick |
+| 7 | Close the depth gap: store the decision count in the outside datum | 736 | H, O | a header beside the anchor | It bounds the line only as far as the header is trusted |
+
+### Possibilities the matrix makes visible
+
+These come from empty or weak cells in section 3.
+
+| Idea | Closes | Perspective | First check |
+| --- | --- | --- | --- |
+| Put the line length and the width (child count, parent count) in the outside datum | 736, 737, 738 H | O, H | Shorter line or wider tree must fail the datum |
+| A checkpoint at every step, with the last one fixed at sealing time | 738 H | L, O, C | Cost 7.50%; loss after the last checkpoint must still show |
+| Check one node with a path and the root datum, without the whole line | 731, 736 C | R, L, O, C | Edit the node, path, or root; each must fail |
+| Two structures from the same decisions: the tree for parents, the chain for order | 729, 733 H | L, H | Both must carry the same set; cost about doubles |
+| A policy check for "why" beside the record (like the allow list) | 727, 728 H | H, A | A rule on the stored basis proves the rule, not the choice |
+| Separate failure domain for the outside datum | all O | O, N | The datum must not share the channel of the tree (`two_channel.py`) |
+| Repeat the anchored object across independent copies with a vote | all N | N, O | Repair per copy, then vote (`redundant_datum.py`) |
+
+### What no possibility in this repository can do
+
+- Prove that a choice is right. A record stores `what`, not `why`.
+- Prove who decided without a key. A hash and an allow list do not show the
+  hand.
+- Make identity more than `exact` for a stored record. Strict identity is
+  transitive and single-valued; a split is a copy and a merge is a new system
+  unless it re-merges a split.
+- Measure a physical channel. Only a simulated channel was measured.
+
+## 5. How to use the map
+
+1. Pick a problem (section 2) or an open cell (section 3).
+2. Pick a perspective. Run its check, and state the label.
+3. Use an idea only where the cell is not `exact`.
+4. Before you add a tool, fill all seven perspectives: say which are `exact`,
+   which are `rhyme`, and which are not tested.
+
+One line summary: **the record and the outside datum make states exact; the
+links make the path exact; cost and noise are measured; the actor, the why,
+and the shape beyond the anchor stay a rhyme.**

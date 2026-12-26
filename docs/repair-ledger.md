@@ -1345,3 +1345,12 @@ So checkpoints make the length and the content exact at the points they name.
 Between two checkpoints, and after the last one, the line stays open. The
 outside datum still names the whole line, and who wrote the checkpoints stays
 a rhyme (REAL-732).
+
+## The identity map
+
+`docs/identity-map.md` organizes REAL-724 to REAL-738 along three axes:
+problem, perspective, and possibility. It has one row per problem, a coverage
+matrix over seven perspectives (record, links, outside datum, cost, noise,
+adversary, human and time), and one table of open ideas mapped to the problem
+they close. Use it to pick the next question and to check a new tool from all
+seven perspectives.

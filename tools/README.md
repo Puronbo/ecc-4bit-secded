@@ -41,6 +41,9 @@ first; every tool has one.
 | `width_identity.py` | a wide tree: record, cost, cut, and fan-in |
 | `checkpoint_identity.py` | checkpoints on a long line: cost, tail loss, local edit |
 
+The identity tools (REAL-724 to REAL-738) are mapped by problem, perspective,
+and open possibility in `docs/identity-map.md`.
+
 Commands:
 
 ```sh
