@@ -43,8 +43,9 @@ first; every tool has one.
 | `path_identity.py` | one node of a long line: Merkle path, anchor, parent links |
 | `signature_identity.py` | who decided: a demo RSA signature, public keys in the anchor |
 | `diamond_identity.py` | a shared ancestor: two paths, cut, criss-cross bases |
+| `git_identity.py` | this repo's real git history: seal, cut, edit, merge, head path |
 
-The identity tools (REAL-724 to REAL-741) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-742) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -93,4 +94,5 @@ python3 tools/checkpoint_identity.py run
 python3 tools/path_identity.py run
 python3 tools/signature_identity.py run
 python3 tools/diamond_identity.py run
+python3 tools/git_identity.py run
 ```

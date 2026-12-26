@@ -1544,9 +1544,70 @@ make the record hold the path count, it hides a cut of one path, and a
 criss-cross leaves two bases to choose from. The stored lineage datum still
 names the full shape.
 
+## Does the tool set hold on this repo's real history?
+
+The assumed USRT-REAL-742 follows the idea map (rank 1): a trial on real
+data. The tool reads the commits reachable from a fixed end commit (REAL-741,
+`e7b94cf`) with `git rev-list` and `git cat-file`, and writes nothing. Each
+git commit becomes one lineage node. The record holds the tree hash, the
+author line, the committer line and the full message; the parent links sit
+in `parent_datums`, not in the record.
+
+The real range has 135 commits: 128 commit, 6 merge, 1 root.
+
+| Measure | Value |
+| --- | --- |
+| Git commit payloads | 50980 bytes |
+| Lineage | 135 nodes, 78629 raw bytes, 9830 blocks, 88470 sealed bytes |
+| Raw bytes per commit | 582.4 |
+| Lineage against git payload | 1.54 times |
+| Node check | none; lineage datum `d75025e4…` |
+| Anchor | count 135, root `58e1f1d1…`, 126 sealed bytes, datum `db928b17…` |
+| Path for head `e7b94cf` | 8 siblings, 1098 raw bytes, 1251 sealed bytes, 139 blocks, 70.7 times smaller than the sealed lineage |
+
+| Test | Result |
+| --- | --- |
+| Clean real history | node check none |
+| Drop commit `5ca6743` | one problem: `missing parent datum at 7f214f6: 28df959d0c874b84` |
+| Edit the message of `5ca6743`, new datum, moved child link | node check none; stored datum `d75025e4…`, edited datum `35646a85…`; without the moved link: `missing parent datum at 7f214f6: 0a1de541c3b7eb8e` |
+| Drop one parent of merge `56f901a` | record datum same; node check none; lineage datum differs |
+| Keep the oldest 100 commits of 135 | node check none; path of the 100th against the stored anchor: `count mismatch: proof says 100, anchor says 135` and `root mismatch` |
+| One bit flipped in the sealed lineage | repaired, datum matches (9830 blocks) |
+
+Three facts follow.
+
+- Real history behaves like the small models. The node check is clean; a cut
+  shows at one child; an edit needs the outside datum; a merge commit keeps
+  its record datum when one parent goes (the record does not hold parents);
+  the anchor count and root catch a shorter line; a small path names the head.
+- The sealed lineage is 1.54 times the git payload. The record stores hex
+  hashes in JSON and the whole message text. That is the cost of sealing the
+  history as nodes.
+- The trial does not replace git. The tool reads git objects and seals the
+  chosen fields with SHA-256. It does not recompute git's SHA-1 hashes. The
+  range ends at `e7b94cf`, so the numbers stay the same when new commits come.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| 135 real commits verify as one lineage | `exact` | node check none |
+| The lineage is 1.54 times the git payload | `exact` | 78629 against 50980 bytes |
+| A head proof is 1251 sealed bytes | `exact` | 70.7 times smaller than the lineage |
+| A dropped commit shows at one child | `exact` | `missing parent datum at 7f214f6` |
+| An edited message with a moved link passes the node check | `exact` | the stored lineage datum differs |
+| A merge record does not hold its parents | `exact` | same datum with 1 or 2 parents |
+| The anchor catches a shorter real line | `exact` | count 100 against 135, root differs |
+| The sealed lineage repairs a one-bit flip | `exact` | 9830 blocks |
+| The record holds the whole history | `no` | the history lives in the links and the seal |
+| This tool verifies git's SHA-1 hashes | `no` | it reads objects; git checks its own hashes |
+| The numbers hold after new commits | `exact` for the fixed end `e7b94cf` | the range ends at REAL-741 |
+
+So the tools hold on real data: the same cuts, edits, merges and anchors show
+on the repository's own history. Git supplies the commits and the order; the
+lineage supplies an outside datum and a small proof.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-741 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-742 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
