@@ -1,7 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-738) in one
-place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-739) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -48,6 +47,7 @@ datum is the final anchor in every exact result below.
 | 736 | What does depth do to a lineage? | `depth_identity.py` | 200-decision line; about 1180 bytes and 148 blocks per step; a cut shows once; a shorter line verifies | Depth is not stored in the record |
 | 737 | What does width do to a lineage? | `width_identity.py` | About 1058 bytes per child or parent; the record is invariant; a dropped child gives no problem | Width is not stored in the record |
 | 738 | Can checkpoints fix a long line? | `checkpoint_identity.py` | 88 to 98 bytes per checkpoint (0.09% to 7.50%); catches a local edit and a tail loss past the last checkpoint | A loss after the last checkpoint is hidden; a rewritten checkpoint list needs the outside datum |
+| 739 | Can one node be checked without the whole line? | `path_identity.py` | One node and 8 hashes verify against an anchored root and count: 2052 sealed bytes, 134.8 times smaller than the line; edit, swap, sibling change, and tail loss fail | A mid cut is caught only by the stored anchor datum; parent links need more paths |
 
 ## 3. Perspectives
 
@@ -83,6 +83,7 @@ any new tool:
 | 736 | exact | exact | exact | exact | exact | exact | rhyme |
 | 737 | exact | exact | exact | exact | exact | exact | rhyme |
 | 738 | exact | exact | exact | exact | exact | exact | rhyme |
+| 739 | exact | exact | exact | exact | exact | exact | exact |
 
 How to read the matrix:
 
@@ -96,40 +97,42 @@ How to read the matrix:
   (727, 728). The record cannot name its history (729). No rule picks one of
   two current decisions without a head (730). A name is not a proof of the
   hand (732). Depth (736), width (737), and exact length after the last
-  checkpoint (738) are not stored. Only order (733) is exact, and only in a
-  `prev` chain.
+  checkpoint (738) are not stored. Order (733) is exact in a `prev` chain.
+  The line count (739) is exact only for the stored anchor; the tree still
+  does not store its depth.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 15 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 16 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
 
 Each idea is mapped to the problem it closes and the perspective it adds.
-"Needs" says what it takes to run it.
+"Needs" says what it takes to run it. Rank 1 of the first list (a path-only
+check of one node) is built as REAL-739 (`path_identity.py`); it also put the
+line count in its anchor.
 
 | Rank | Idea | Closes | Perspective | Needs | Limit |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Path-only check of one node: a Merkle path from the anchored root to one node | 736, 737, 738 | R, L, O, C | line + one path | Proves one node, not the whole line |
-| 2 | Signature proof of who decided: a demo signature over a resolve node, with the public key in the outside datum | 732 | H, A | a key pair (demo only, no keys stored) | Still a rhyme for a physical person; a key proves possession, not intent |
-| 3 | Shared ancestor: a diamond / DAG shape where two paths meet again | 726, 729 | L, O, C | no new data | The record is still one state; paths stay in the tree |
-| 4 | Trial on the real git history of this repo: seal the commit lineage and check it with the tools | all | R, L, O, C, N | the repo's git log | Git has order and parents; the tree tool must map both |
-| 5 | Pruning and retention: drop old nodes that a checkpoint covers | 736, 738 | L, O, C | no new data | A checkpoint names a node; pruned nodes cannot be checked alone |
-| 6 | Three-way merge with three parents: a merge node that names three branch tips | 725, 727, 730 | L | no new data | More parents means more conflicts, not a rule to pick |
-| 7 | Close the depth gap: store the decision count in the outside datum | 736 | H, O | a header beside the anchor | It bounds the line only as far as the header is trusted |
+| 1 | Signature proof of who decided: a demo signature over a resolve node, with the public key in the outside datum | 732 | H, A | a key pair (demo only, no keys stored) | Still a rhyme for a physical person; a key proves possession, not intent |
+| 2 | Shared ancestor: a diamond / DAG shape where two paths meet again | 726, 729 | L, O, C | no new data | The record is still one state; paths stay in the tree |
+| 3 | Trial on the real git history of this repo: seal the commit lineage and check it with the tools | all | R, L, O, C, N | the repo's git log | Git has order and parents; the tree tool must map both |
+| 4 | Pruning and retention: drop old nodes that a checkpoint covers | 736, 738 | L, O, C | no new data | A checkpoint names a node; pruned nodes cannot be checked alone |
+| 5 | Three-way merge with three parents: a merge node that names three branch tips | 725, 727, 730 | L | no new data | More parents means more conflicts, not a rule to pick |
+| 6 | Put the width (child count, parent count) in the outside datum | 737 | O, H | a header beside the anchor | Length is in the 739 anchor; width is still open and only as trusted as the datum |
 
 ### Possibilities the matrix makes visible
 
-These come from empty or weak cells in section 3.
+These come from empty or weak cells in section 3. The path check of one node
+and the length in the anchor are now built (REAL-739).
 
 | Idea | Closes | Perspective | First check |
 | --- | --- | --- | --- |
-| Put the line length and the width (child count, parent count) in the outside datum | 736, 737, 738 H | O, H | Shorter line or wider tree must fail the datum |
 | A checkpoint at every step, with the last one fixed at sealing time | 738 H | L, O, C | Cost 7.50%; loss after the last checkpoint must still show |
-| Check one node with a path and the root datum, without the whole line | 731, 736 C | R, L, O, C | Edit the node, path, or root; each must fail |
+| A Merkle path for a parent, a child, or a range of nodes | 736, 737 C | R, L, O, C | Two paths already check a parent link (739); a range needs a multi-proof |
 | Two structures from the same decisions: the tree for parents, the chain for order | 729, 733 H | L, H | Both must carry the same set; cost about doubles |
 | A policy check for "why" beside the record (like the allow list) | 727, 728 H | H, A | A rule on the stored basis proves the rule, not the choice |
 | Separate failure domain for the outside datum | all O | O, N | The datum must not share the channel of the tree (`two_channel.py`) |
@@ -154,5 +157,6 @@ These come from empty or weak cells in section 3.
    which are `rhyme`, and which are not tested.
 
 One line summary: **the record and the outside datum make states exact; the
-links make the path exact; cost and noise are measured; the actor, the why,
-and the shape beyond the anchor stay a rhyme.**
+links and the anchor (root and count) make the path and the length exact;
+cost and noise are measured; the actor, the why, and the tree's own shape
+stay a rhyme.**

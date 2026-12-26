@@ -1346,11 +1346,72 @@ Between two checkpoints, and after the last one, the line stays open. The
 outside datum still names the whole line, and who wrote the checkpoints stays
 a rhyme (REAL-732).
 
+## Can one node be checked without the whole line?
+
+The assumed USRT-REAL-739 follows the idea map (rank 1) and the long line of
+REAL-736. That line is 201 nodes, 236114 raw bytes, 29516 blocks, 265644
+sealed bytes. To check one node, `tools/path_identity.py` builds a Merkle tree
+over the node hashes in line order. The root and the node count are sealed
+and stored outside as the anchor. A proof carries one node and the sibling
+hash on each level of its path to the root.
+
+| Index | Node | Siblings | Raw bytes | Sealed bytes | Blocks | Problems |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | R1 | 8 | 1743 | 1971 | 219 | none |
+| 100 | R100 | 8 | 1816 | 2052 | 228 | none |
+| 200 | R200 | 8 | 1476 | 1674 | 186 | none |
+
+One proof of R100 is 2052 sealed bytes against 265644 for the line: about
+134.8 times smaller. The anchor itself is 126 sealed bytes, with datum
+`f5647b0c…` and root `0ab2f98b…`.
+
+| Test | Result |
+| --- | --- |
+| Edit the R100 record, keep its datum | `record hash mismatch at R100` and `root mismatch` |
+| Edit the R100 record, set its new datum | `root mismatch` only |
+| Put the R101 node in the R100 proof | `root mismatch` |
+| Change one sibling hash | `root mismatch` |
+| Edit R100, rebuild the whole tree and the anchor | proof passes the forged anchor; stored datum `f5647b0c…` differs from forged `04baa306…` |
+| Drop R200 and rebuild the anchor | `count mismatch: proof says 200, anchor says 201` and `root mismatch` |
+| Drop R50 and rebuild the anchor | proof of R100 passes; rebuilt anchor datum `1eec6ec2…` differs from stored `f5647b0c…` |
+| Check the two parents of R100 with two more paths | `R99` and `N0`; three proofs verify; parent proofs are 2052 + 1845 sealed bytes |
+| Flip one bit in the sealed proof of R100 | repaired, datum matches (228 blocks) |
+| Flip two bits in one block of the proof | refused: `uncorrectable at output byte 0` |
+
+Three facts follow.
+
+- A path is cheap and checks one node. A single node and 8 hashes replace the
+  whole 265644-byte line. The record hash checks the node against its datum,
+  and the path checks the leaf against the anchored root.
+- A parent link needs one more path. R100 names two parents, `R99` and `N0`.
+  Their paths plus the R100 path prove both links without the whole line.
+- A path does not check the rest of the line. Drop R50, rebuild the tree: the
+  proof of R100 still passes the rebuilt anchor. Only the stored anchor datum
+  names the full line. The same limit as a checkpoint (REAL-738): the anchor
+  is the whole claim, and it must live outside.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A proof of R100 is 2052 sealed bytes, not 265644 | `exact` | measured sizes |
+| Paths for R1, R100 and R200 verify against the anchor | `exact` | no problems |
+| An edited record with a new datum fails the root | `exact` | `root mismatch` |
+| A swapped node or a changed sibling fails the root | `exact` | `root mismatch` |
+| A rebuilt tree passes its own anchor | `exact` | no problem; stored datum differs |
+| A tail loss fails count and root | `exact` | 200 against 201 |
+| A cut in the middle is caught only by the anchor datum | `exact` | rebuilt anchor differs |
+| The line has exactly 201 nodes | `exact` for the stored anchor | the count is in the anchor, not in the tree |
+| The anchor names the whole line | `rhyme` beyond the stored datum | a forger with the anchor writes the same count and root |
+
+So one node can be checked from a small proof. The anchor with the root and
+the count makes the line and its length exact for the stored datum. It does
+not make the tree store its own shape: beyond the anchor, the whole line is
+still a rhyme, as in REAL-736.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-738 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-739 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
-adversary, human and time), and one table of open ideas mapped to the problem
-they close. Use it to pick the next question and to check a new tool from all
-seven perspectives.
+adversary, human and time), one table of built tools, and one table of open
+ideas mapped to the problem they close. Use it to pick the next question and
+to check a new tool from all seven perspectives.
