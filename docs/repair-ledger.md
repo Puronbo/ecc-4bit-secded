@@ -1679,9 +1679,86 @@ pruned part stays a claim of the anchor: its count, its root, and the two
 boundary nodes. What is pruned is not lost from the record of the full line;
 it is lost from what a holder can check alone.
 
+## Can three branches merge into one node?
+
+The assumed USRT-REAL-744 continues the merge question (REAL-725), the tie
+question (REAL-727) and the diamond (REAL-741), and follows the idea map
+(rank 1): a merge with three parents. Three branches share the root ancestor
+`N0`:
+
+- `A`: `a=alpha, b=bravo, c=charlie-2, d=delta`;
+- `B`: `c=charlie-3, d=delta, e=echo, f=foxtrot`;
+- `C`: `c=charlie, d=delta-2, e=echo, f=foxtrot, g=golf`.
+
+The rule for three sides is the same as for two. One changed value against
+the ancestor is taken. Two or more changed values are a conflict.
+
+| Part | A | B | C | Result |
+| --- | --- | --- | --- | --- |
+| `c` | `charlie-2` | `charlie-3` | `charlie` | conflict: two changed values |
+| `d` | `delta` | `delta` | `delta-2` | take C: `delta-2` |
+| `g` | - | - | `golf` | take C: `golf` |
+
+The merge node `R3` has parents `NA`, `NB`, `NC`. It picks `charlie-4` for
+`c`. The lineage of root, three branches and the merge node is 5 nodes,
+4975 raw bytes, 623 blocks, 5607 sealed bytes, datum `c97d20e0…`. The node
+check gives no problem. Branch datums: `N0 ae1cf7e7…`, `NA 04a51eee…`,
+`NB fa4cd1c7…`, `NC ad98ab09…`.
+
+| Pick for `c` | Value | Basis | Merge datum |
+| --- | --- | --- | --- |
+| from A | `charlie-2` | `A` | `83d01f13…` |
+| from B | `charlie-3` | `B` | `347d7fe8…` |
+| a new value | `charlie-4` | `new` | `f021aa49…` |
+
+**A majority is not a rule.** Give `C` the value `charlie-2` instead. Now two
+sides (A and C) hold `charlie-2` and one side (B) holds `charlie-3`. The rule
+still refuses: `conflicts ['c']`. A decision that picks `charlie-2` records
+basis `A+C` and gives datum `83d01f13…`. The sides that hold the value are
+stored; the count of sides is not a rule.
+
+| Test | Result |
+| --- | --- |
+| `R3` with 3, 2 and 1 parent | the same record datum; node check none in all three; sealed datum differs |
+| Drop the branch node `NC` | `missing parent datum at R3: ad98ab09608f5d08` |
+| Change the `R3` record and set its datum | node check none (it is a leaf); stored `c97d20e0…` differs from edited `edc52173…` |
+| One bit flipped in the sealed lineage | repaired, datum matches (623 blocks) |
+
+Three facts follow.
+
+- A one-sided change is taken without a decision. `d` changes only in `C`,
+  and `g` exists only in `C`; the merge takes both. With three sides the
+  conflict list still holds only the parts with two or more changed values.
+- Two changed values still need a decision. Three sides do not make a tie
+  easier to resolve. Even a majority does not decide; a person picks, and
+  the node stores which sides hold the picked value (`A`, `B`, `A+C`, or
+  `new`).
+- The record does not hold the parent count. The merge record datum is the
+  same with 1, 2 or 3 parents, and the record still holds `C`'s change
+  `d = delta-2` after a parent link is dropped. The node check passes; only
+  the outside lineage datum catches the dropped link. Dropping the node
+  `NC` itself shows at `R3` as a missing parent datum.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Three sides with one changed value take that value | `exact` | `d = delta-2` from C |
+| A part only in C is taken | `exact` | `g = golf` |
+| Two changed values conflict with three parents | `exact` | `conflicts ['c']` |
+| A majority of two sides decides the tie | `no` | the rule refuses; a decision stores basis `A+C` |
+| A three-parent decision node names all three parents | `exact` | 3 parents; node check none |
+| The record holds the parent count | `no` | same datum with 1, 2 or 3 parents |
+| Dropping one parent link is caught by the node check | `no` | node check none; the outside datum differs |
+| Dropping the node NC is caught | `exact` | one missing parent datum at R3 |
+| An edit of R3 with its datum is caught | `exact` for the stored lineage datum | node check none; datum differs |
+| The merge node costs 5607 sealed bytes in a 5-node lineage | `exact` | measured sizes |
+
+So a three-parent merge uses the same rule, the same decision node and the
+same anchor as a two-parent merge. More sides add bytes and parents, not a
+new way to break a tie.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-743 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-744 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

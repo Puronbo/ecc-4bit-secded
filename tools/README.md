@@ -45,8 +45,9 @@ first; every tool has one.
 | `diamond_identity.py` | a shared ancestor: two paths, cut, criss-cross bases |
 | `git_identity.py` | this repo's real git history: seal, cut, edit, merge, head path |
 | `prune_identity.py` | prune a long line: kept suffix, boundary paths, saves 73% |
+| `triple_identity.py` | merge with three parents: rule, majority, basis |
 
-The identity tools (REAL-724 to REAL-743) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-744) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -97,4 +98,5 @@ python3 tools/signature_identity.py run
 python3 tools/diamond_identity.py run
 python3 tools/git_identity.py run
 python3 tools/prune_identity.py run
+python3 tools/triple_identity.py run
 ```
