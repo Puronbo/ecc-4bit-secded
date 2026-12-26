@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-748) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-749) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -57,6 +57,7 @@ datum is the final anchor in every exact result below.
 | 746 | Can the tool set run a real approval ledger? | `application_identity.py` | Three real docs at commit `e7b94cf` bound by hash in 665 raw bytes (94999 bytes of docs); A and B merge clean; C and D conflict on README; alice picks D; 7-node ledger 12708 sealed bytes, anchor 117 bytes, head proof 7110; another valid pick, a dropped link and a renamed actor are caught by the anchor datum and the allow list | The name is not a proof of the hand; the pick is not proved right; the ledger holds hashes, not docs |
 | 747 | Can the anchor name the width of the tree? | `shape_identity.py` | Shape header beside count and root: 5 nodes, 6 links, parents `[0,1,1,1,3]`, children `[3,1,1,1,0]`; anchor grows from 117 to 207 sealed bytes (+90); a dropped parent link (silent to the node check) gives named count problems at R3 and NC; a dangling parent, a cut node and an edited header are named; all 8 parent subsets share one record datum and give 8 headers | The record still does not hold the width; a rebuilt header passes locally and only the stored anchor datum catches it |
 | 748 | Can a key approve the ledger release? | `signed_ledger_identity.py` | Demo RSA signature over one package `{anchor, head, by, sig}`: valid release passes; a signed header edit fails the stored anchor datum; a head edit without a new signature fails root and signature; bob as alice fails; bob as bob passes the signature and the allow list refuses him; carol has no key; a replay fails; a forged key anchor fails the stored key datum; package +277 raw bytes (6497 to 6774), 7632 sealed, 848 blocks | A key proves possession, not the person; a stolen key signs; the choice is still not proved right |
+| 749 | Do the merge rule and the repair bound hold for all sizes? | `general_identity.py` | Theorem A by equality patterns: 26439 patterns over 2 to 8 sides, 0 counterexamples; built two-side and three-side rules agree. Theorem B from the SPEC.md XOR equations: 72 singles correct, 2556 pairs refuse, 0 silent accepts; implementation matches the spec map on 366 blocks (zero codeword repairs 72/72 singles, refuses 2556/2556 pairs); 4-block message: 288 singles repair, 10224 same-block pairs refuse, 31104 two-block pairs repair | The implementation match is measured on 366 blocks, not all 2^64; a 3-bit error can still be miscorrected |
 
 ## 3. Perspectives
 
@@ -102,6 +103,7 @@ any new tool:
 | 746 | exact | exact | exact | exact | exact | exact | rhyme |
 | 747 | exact | exact | exact | exact | exact | exact | rhyme |
 | 748 | exact | exact | exact | exact | exact | exact | rhyme |
+| 749 | exact | exact | exact | exact | exact | exact | rhyme |
 
 How to read the matrix:
 
@@ -132,13 +134,15 @@ How to read the matrix:
   parent and child counts exact in the anchor; the record still does not
   hold them, so the general view stays a rhyme. A signed release (748)
   makes the key and the approved bytes exact; the person and the choice
-  stay a rhyme and a decision.
+  stay a rhyme and a decision. The general theorems (749) are exact for the
+  merge rule and for every codeword of the code; the match of the
+  implementation to the spec map stays a rhyme.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 25 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 26 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -152,12 +156,13 @@ the real git trial is REAL-742 (`git_identity.py`), pruning is REAL-743
 (`triple_identity.py`), the theorems are REAL-745 (`theorem_identity.py`),
 the application is REAL-746 (`application_identity.py`), the width header is
 REAL-747 (`shape_identity.py`), the signed release is REAL-748
-(`signed_ledger_identity.py`), and the line count went into the 739 anchor.
+(`signed_ledger_identity.py`), the general theorems are REAL-749
+(`general_identity.py`), and the line count went into the 739 anchor.
 
 | Rank | Idea | Closes | Perspective | Needs | Limit |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Prove T1, T2 and T6 for all sizes, or search larger alphabets and side counts | 745 H | L, N | an argument or a bigger exhaustive search | A larger search is still not a proof |
-| 2 | Key rotation: several public keys per actor in the key anchor, with a validity note | 740 H, 748 | A, O | a validity record per key signed by the old key | An old signature must verify under the old key; a retired key must refuse |
+| 1 | Key rotation: several public keys per actor in the key anchor, with a validity note | 740 H, 748 | A, O | a validity record per key signed by the old key | An old signature must verify under the old key; a retired key must refuse |
+| 2 | Audit the C encoder and decoder against the SPEC.md XOR equations, or build the code from the equations | 749 | R, N | a line-by-line audit or a code change | A source audit is a reading, not a proof of the compiled binary |
 
 ### Possibilities the matrix makes visible
 
@@ -205,6 +210,8 @@ uses the same rule and still asks a person for a tie; seven theorems hold by
 exhaustion on small domains; a real approval ledger for three docs merges,
 ties, seals, audits, and catches tamper; the shape header names parent and
 child counts in the anchor; a signed release binds the anchor and the head
-proof to a key; cost and noise are measured; the person behind the key, the
-why, the merge base, the pruned prefix, the general proof for all sizes, and
-the shape inside the record stay a rhyme.**
+proof to a key; the merge rule holds for all alphabets and sides and the
+repair bound holds for every codeword of the code; cost and noise are
+measured; the person behind the key, the why, the merge base, the pruned
+prefix, the shape inside the record, and the match of the C code to the
+spec map stay a rhyme.**

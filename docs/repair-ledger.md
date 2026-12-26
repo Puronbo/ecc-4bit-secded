@@ -1988,9 +1988,91 @@ datum, the public keys and the package checks the whole release without the
 ledger. A changed header or a changed head needs a new signature, and the
 stored datums still choose the approved release.
 
+## REAL-749: the merge rule and the repair bound for all sizes
+
+`tools/general_identity.py` closes rank 1 of the idea map. REAL-745 checked
+T1, T2 and T6 on small cases. This tool states the general theorems and
+checks each step of the argument.
+
+**Theorem A (merge rule, every alphabet and every side count).** Let `v0`
+be the ancestor value and `S` the set of values held by a side that are not
+equal to `v0`. Then a conflict holds exactly when `|S| >= 2`; when `|S| = 1`
+the merge takes that value; when `S` is empty the merge takes `v0`.
+
+The rule compares values only for equality. So the outcome depends only on
+the equality pattern of the `k+1` values (the ancestor and `k` sides). Each
+pattern is one partition of `k+1` items. The tool checks every pattern:
+
+| k sides | patterns (Bell number B(k+1)) | counterexamples |
+| --- | --- | --- |
+| 2 | 5 | 0 |
+| 3 | 15 | 0 |
+| 4 | 52 | 0 |
+| 5 | 203 | 0 |
+| 6 | 877 | 0 |
+| 7 | 4140 | 0 |
+| 8 | 21147 | 0 |
+| total | 26439 | 0 |
+
+Every alphabet and every `k` values give one of those patterns, so all
+patterns for one `k` cover every alphabet. The built tools agree on their
+patterns: `lineage three_way` 5 of 5 (two sides), `triple three_side` 15 of
+15 (three sides). For `k > 8` the same two steps of the rule (collect the
+changed values; take one or refuse) give the same result by the same
+argument.
+
+**Theorem B (repair bound, every 72-bit codeword of the code).** One flipped
+bit in a 9-byte block repairs; two flipped bits in the same block refuse;
+two flipped bits in two different blocks repair.
+
+From `SPEC.md`: the syndrome `s` is the XOR of the positions 1..71 whose
+bit is 1, and `odd` is the parity of all 72 bits. For an error vector, `s`
+is the XOR of the error positions in 1..71 and `odd` is the parity of the
+error weight. The decode table then gives:
+
+| Error | `s` | `odd` | Table action |
+| --- | --- | --- | --- |
+| one at `j <= 71` | `j` | 1 | flip bit `j` |
+| one at `j = 72` | 0 | 1 | flip bit 72 |
+| two at `p < q`, both `<= 71` | `p XOR q`, not 0 | 0 | reject |
+| two at `p < q`, `p = 72` | `q`, not 0 | 0 | reject |
+| three | may hit a correctable row | 1 | miscorrect (limit) |
+
+No pair reaches the `(s = 0, odd = 0)` "no error" row, so no pair is
+silently accepted. The table check covers all 72 single positions and all
+2556 pairs:
+
+| Check | Count |
+| --- | --- |
+| single errors mapped to the same position | 72 of 72 |
+| pairs mapped to reject | 2556 of 2556 |
+| silent accepts | 0 |
+
+The implementation matches the XOR map written from `SPEC.md` on 366 blocks
+(the zero block, all ones, 64 basis blocks, 300 hashed blocks). The zero
+codeword encodes to zero. On it the decoder repairs 72 of 72 single flips,
+refuses 2556 of 2556 pairs, and accepts no wrong block. On a composed
+4-block message (24 raw bytes, 36 sealed bytes) all 288 single flips repair,
+all 10224 same-block pairs refuse, and all 31104 two-block pairs repair.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Theorem A holds for all alphabets and 2 to 8 sides | `exact` | 26439 patterns, 0 counterexamples |
+| Theorem A holds for all side counts | `exact` for the rule definition | the same two steps apply to every side; the built tools match for 2 and 3 |
+| Theorem B holds for all 72-bit codewords of the linear code | `exact` | proof from the XOR equations and the spec table |
+| The implementation equals the spec linear map for all 2^64 blocks | `rhyme` | 366 blocks measured, not all 2^64 |
+| The bound composes over blocks of a sealed message | `exact` | 288 singles, 10224 same-block pairs, 31104 two-block pairs on 4 blocks |
+| A 3-bit error is always refused | `no` | spec: a 3-bit error can be miscorrected |
+| SHA-256 collision resistance | not proved | an assumption of the design |
+
+Theorem B also explains the earlier measured numbers: REAL-734 saw 12 of 12
+pairs fail in one block, REAL-745 saw 7668 of 7668 same-block pairs refuse
+and 15552 of 15552 two-block pairs repair. The general argument shows that
+no larger sample can find a different result for the code.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-748 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-749 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
