@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-752) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-753) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -61,6 +61,7 @@ datum is the final anchor in every exact result below.
 | 750 | Can an actor rotate a key and retire the old one? | `rotation_identity.py` | Key chain per actor with release numbers and rotation notes signed by the old key: releases 1 and 4 verify; a retired key and a future key fail at the wrong release; old release 1 still verifies; forged note, replay note and range edit fail the rotation check; forged root passes locally and fails the stored key datum; rotation costs 1242 sealed bytes in the key anchor and the release field 12 raw bytes per package | A stolen old key can sign a rotation note; the first key is trusted only through the stored key datum; the keys are demo size |
 | 751 | Can a stolen old key be stopped after a theft? | `revocation_identity.py` | Recovery root key and revocation list inside the sealed anchor: root-signed recovery note and revocation from release 3; release 1 before revocation and release 4 by the recovery key verify; release 4 by the old key fails; without the list the thief's anchor passes every local check (the REAL-750 hole); with the list the thief's note fails; replayed revocation, wrong actor and old-key note at the revocation release are named; forged root passes locally and fails the stored key datum; owner anchor 2600 raw / 2934 sealed bytes, revocation note 303 raw bytes | The root key is trusted only through the stored key datum and is a single point of trust; a stolen root key can revoke and rotate any actor |
 | 752 | Can one stolen root key be stopped? | `quorum_identity.py` | Root set r1, r2, r3 with threshold 2: 2 of 3 signatures verify releases 1 and 4; one signer gives `1 of 2 required`; a forged r2 and an unknown r4 are named; one stolen root key cannot revoke or rotate; a threshold rewrite to 1 and a two-key theft anchor pass locally and fail the stored key datum; quorum anchor 3722 raw / 4203 sealed bytes (+1224 sealed over 1 of 1), package unchanged | Two stolen root keys build a full anchor and only the stored key datum catches it; the threshold is a number in the sealed anchor |
+| 753 | Do the C tables and code match SPEC.md? | `c_audit_identity.py` | Four tables in `src/ecc64_tables.h` equal the SPEC.md XOR equations in 1088 of 1088 entries; 13 rule statements in the 64-bit functions of `src/ecc.c` appear the wanted number of times; the compiled library matches the spec map on 756 blocks and repairs 756 of 756 single flips; the table header claims `tools/gen_tables.py`, but that file is a 43-line stub that emits no tables | The source check is a text reading; the compiled binary match is measured on 756 blocks only; the tables cannot be rebuilt from the present generator |
 
 ## 3. Perspectives
 
@@ -110,6 +111,7 @@ any new tool:
 | 750 | exact | exact | exact | exact | exact | exact | rhyme |
 | 751 | exact | exact | exact | exact | exact | exact | rhyme |
 | 752 | exact | exact | exact | exact | exact | exact | rhyme |
+| 753 | exact | - | - | - | exact | - | rhyme |
 
 How to read the matrix:
 
@@ -147,13 +149,14 @@ How to read the matrix:
   trust stay a rhyme. Revocation (751) makes a retired key refused from a
   release exact; the root key's trust and a stolen root key stay a rhyme.
   The quorum (752) makes the threshold count exact; a stolen quorum and the
-  root set's trust stay a rhyme.
+  root set's trust stay a rhyme. The C audit (753) makes the tables and the
+  source rules exact; the compiled binary's full match stays a rhyme.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 29 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 30 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -171,12 +174,13 @@ REAL-747 (`shape_identity.py`), the signed release is REAL-748
 (`general_identity.py`), the key rotation is REAL-750
 (`rotation_identity.py`), the revocation list is REAL-751
 (`revocation_identity.py`), the threshold quorum is REAL-752
-(`quorum_identity.py`), and the line count went into the 739 anchor.
+(`quorum_identity.py`), the C audit is REAL-753 (`c_audit_identity.py`),
+and the line count went into the 739 anchor.
 
 | Rank | Idea | Closes | Perspective | Needs | Limit |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Audit the C encoder and decoder against the SPEC.md XOR equations, or build the code from the equations | 749 | R, N | a line-by-line audit or a code change | A source audit is a reading, not a proof of the compiled binary |
-| 2 | Root set rotation: change the root keys by a quorum of the old root set | 752 H | A, O | a root change note signed by k of the old roots | A stolen quorum can change the root set; the change needs the stored key datum |
+| 1 | Root set rotation: change the root keys by a quorum of the old root set | 752 H | A, O | a root change note signed by k of the old roots | A stolen quorum can change the root set; the change needs the stored key datum |
+| 2 | Fix tools/gen_tables.py so it emits the four 64-bit tables, and test that the header equals its output | 753 | R, C | the spec formulas in the generator | Regeneration still depends on the spec formulas; the build must use the new header |
 
 ### Possibilities the matrix makes visible
 
@@ -228,7 +232,9 @@ proof to a key; a signed rotation note hands a key over by release number
 and retires the old key; a signed revocation list with a recovery root key
 stops a stolen old key; k of n root keys must sign a recovery action; the
 merge rule holds for all alphabets and sides and the repair bound holds for
-every codeword of the code; cost and noise are measured; the person behind
+every codeword of the code; the C tables and rules equal the spec in 1088
+entries and 13 statements; cost and noise are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
-record, the trust in the first key and the root set, and the match of the C
-code to the spec map stay a rhyme.**
+record, the trust in the first key and the root set, the match of the
+compiled binary to the spec for all inputs, and the table generator stay a
+rhyme.**
