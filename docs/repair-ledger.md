@@ -1407,9 +1407,77 @@ the count makes the line and its length exact for the stored datum. It does
 not make the tree store its own shape: beyond the anchor, the whole line is
 still a rhyme, as in REAL-736.
 
+## Can a signature prove who decided?
+
+The assumed USRT-REAL-740 continues the actor question (REAL-732) and
+follows the idea map (rank 1). REAL-732 showed that a `by` field and an allow
+list check the name in the record, not the hand that wrote it. This tool adds
+a demo signature over a resolve node. The public keys sit in the outside
+anchor, sealed with `64rawlen`.
+
+The signature is standard RSA (PKCS#1 v1.5 with SHA-256), written with the
+Python standard library only. The demo makes two 1024-bit key pairs fresh in
+memory on each run. No private key is stored in any record or file. The
+signed bytes are the node id, kind, parent datums, record, choice and basis.
+The signature adds 128 bytes (256 hex characters).
+
+| Object | Raw bytes | Sealed bytes | Blocks |
+| --- | --- | --- | --- |
+| anchor with two public keys | 574 | 657 | 73 |
+| signed tree, 4 nodes | 4171 | 4707 | 523 |
+| same tree without the signature | 3906 | 4410 | 490 |
+
+One signature adds 265 raw bytes to the node. The anchor is 73 blocks. The
+anchor datum changes on each run because the keys are fresh, so it is not
+quoted here.
+
+| Test | Result |
+| --- | --- |
+| Alice signs her decision | node check none, signature check none |
+| Bob signs a record that says `by = alice` | fails under alice's key: `bad signature at RA for alice`; the same signature is valid under bob's key |
+| Change the choice after signing | record hash still matches; `bad signature at RA for alice` |
+| Copy alice's signature to bob's decision | `bad signature at RB for bob` |
+| Carol signs as carol, who is not in the anchor | `no public key for carol` |
+| Bad signature, or a signature cut by one byte | `bad signature at RA for alice` |
+| Bob's signed decision and the alice-only allow list | signature none; rule `not allowed to decide: bob` |
+| Replace bob's public key in the anchor with a forger's key, sign as bob | signature check passes; the stored anchor datum differs |
+| One bit flipped in the sealed signed tree | repaired (523 blocks) |
+| One bit flipped in the sealed anchor | repaired (73 blocks) |
+
+Three facts follow.
+
+- A signature names the key, not the name in the record. Bob can write
+  `by = alice` and sign the record; the check under alice's key fails. An
+  edit after signing, a replay, an unknown actor and a cut signature all
+  fail with a clear problem.
+- The allow list is still policy. Bob's signature is valid, and the rule
+  refuses him. A signature shows who holds a private key; it does not show
+  who is allowed to decide.
+- The anchor is still the final check. A forger who replaces a public key in
+  the anchor signs as bob and passes every check. Only the stored anchor
+  datum catches the change, the same limit as REAL-738 and REAL-739.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A signed decision verifies against the public key in the anchor | `exact` | record hash and signature both pass |
+| One signature adds 128 bytes and 265 raw node bytes | `exact` | measured sizes |
+| A record that claims another name fails under that name's key | `exact` | `bad signature at RA for alice` |
+| An edit after signing fails the signature | `exact` | record hash matches; signature fails |
+| A replay fails | `exact` | `bad signature at RB for bob` |
+| An unknown actor fails | `exact` | `no public key for carol` |
+| A forger who rewrites the anchor is caught | `exact` for the stored anchor datum | the forged anchor passes its own check |
+| The holder of alice's private key signed | `exact` | the signature verifies under her public key |
+| Alice the person decided | `rhyme` | a stolen key still signs; a key proves possession, not a person |
+| The demo key size is safe for real use | `no` | 1024-bit RSA is a demo size |
+
+So a signature moves "who decided" from a name in a record to a key that
+signed the bytes. That part is `exact`. The person, the permission, and the
+key size stay open: a key proves possession, an allow list is policy, and the
+stored anchor datum still names the whole anchor.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-739 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-740 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
