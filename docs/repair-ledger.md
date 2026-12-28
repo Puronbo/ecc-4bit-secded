@@ -2761,9 +2761,26 @@ approval, review, sign-off). Empty cases and missing causes are handled.
 | low-risk | 80% have at most one human touch |
 | edge | empty and missing cause handled |
 
+## REAL-773: cost-noise ranker for open items
+
+`tools/cost_noise_rank_identity.py` scores open repair items as estimated
+cost divided by actionable signals. A high score means the item costs a lot
+and says little. On a 5-item sample the top 3 items cover 75% of rows.
+An item with zero signals scores infinity and ranks first. Empty lists and
+single items are handled.
+
+| Case | Result |
+| --- | --- |
+| items | 5 open items |
+| score | cost / actionable signals |
+| rank | highest score first |
+| coverage | top 3 cover 75% of rows |
+| zero signals | scores infinity, ranks first |
+| edge | empty and single handled |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-772 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-773 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

@@ -74,8 +74,9 @@ first; every tool has one.
 | `cost_meter_identity.py` | cost meter records bytes read, written and calls per repair |
 | `quiet_window_identity.py` | quiet window collapses repeated observations inside a time window |
 | `interruption_counter_identity.py` | interruption counter counts human touches per case and tags causes |
+| `cost_noise_rank_identity.py` | cost-noise ranker scores open items as cost divided by signals |
 
-The identity tools (REAL-724 to REAL-772) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-773) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -155,4 +156,5 @@ python3 tools/rotation_walk_identity.py run
 python3 tools/cost_meter_identity.py run
 python3 tools/quiet_window_identity.py run
 python3 tools/interruption_counter_identity.py run
+python3 tools/cost_noise_rank_identity.py run
 ```
