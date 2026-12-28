@@ -2988,6 +2988,19 @@ Rewritten rows cause the two methods to disagree.
 | drift | rows where methods disagree |
 | counts | matched, missing, extra |
 
+## REAL-789: ledger integrity auditor
+
+`tools/ledger_integrity_identity.py` audits a ledger for broken links and
+bad digests. Each entry links to the previous one and carries a SHA-256
+digest of id, prev_hash and payload.
+
+| Case | Result |
+| --- | --- |
+| link_ok | entry.prev_hash == previous.hash |
+| digest_ok | entry.hash == recomputed digest |
+| audit | list of problems (empty if valid) |
+| valid | audit returns no problems |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-788) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-789) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -97,6 +97,7 @@ datum is the final anchor in every exact result below.
 | 786 | Does a proof object carry the right fields? | `commit_proof_lint_identity.py` | required version, digest, descriptor, binding; version 1 or 2; digest 64 hex | lint returns error list |
 | 787 | Do session chains stay connected across rotation? | `rotation_lineage_identity.py` | roots, orphans, placeholders, coverage from root | rotated sessions keep a link |
 | 788 | Do UID and tuple matching agree? | `replay_drift_identity.py` | by uid, by tuple, drift count, matched/missing/extra | rewritten rows cause drift |
+| 789 | Is the ledger intact? | `ledger_integrity_identity.py` | link_ok, digest_ok, audit, valid; SHA-256 over id/prev/payload | tamper breaks digest or link |
 
 ## 3. Perspectives
 
@@ -182,6 +183,7 @@ any new tool:
 | 786 | - | - | - | - | - | exact | rhyme |
 | 787 | - | - | - | - | - | exact | rhyme |
 | 788 | - | - | - | - | - | exact | rhyme |
+| 789 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -288,12 +290,13 @@ How to read the matrix:
   A commit-proof lint (786) checks proof fields and digest format.
   A rotation lineage (787) audits session chains across rotation.
   A replay drift (788) compares UID and tuple matching.
+  A ledger integrity (789) audits links and digests.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 65 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 66 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
