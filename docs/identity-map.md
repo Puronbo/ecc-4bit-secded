@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-843) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-844) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -152,6 +152,7 @@ datum is the final anchor in every exact result below.
 | 841 | Do records have UIDs? | `uid_coverage_audit_identity.py` | missing uid, duplicate uid, coverage, empty | UID coverage audit |
 | 842 | What is the Merkle root? | `merkle_root_identity.py` | single, two, odd count, empty, levels | Merkle root |
 | 843 | How do snapshots differ? | `snapshot_diff_identity.py` | added, removed, changed, identical | snapshot diff |
+| 844 | Does the checkpoint match? | `checkpoint_audit_identity.py` | root mismatch, count mismatch, missing seq/root | checkpoint audit |
 
 ## 3. Perspectives
 
@@ -292,6 +293,7 @@ any new tool:
 | 841 | - | - | - | - | - | exact | rhyme |
 | 842 | - | - | - | - | - | exact | rhyme |
 | 843 | - | - | - | - | - | exact | rhyme |
+| 844 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -453,12 +455,13 @@ How to read the matrix:
   A UID coverage audit (841) checks UIDs.
   A Merkle root (842) builds roots.
   A snapshot diff (843) compares snapshots.
+  A checkpoint audit (844) verifies checkpoints.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 120 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 121 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

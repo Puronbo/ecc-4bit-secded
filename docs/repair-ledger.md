@@ -3667,6 +3667,18 @@ added, removed and changed entries.
 | changed | same key, different value |
 | identical | no differences |
 
+## REAL-844: checkpoint audit
+
+`tools/checkpoint_audit_identity.py` verifies a checkpoint's sequence
+number and Merkle root against the events.
+
+| Case | Result |
+| --- | --- |
+| root mismatch | computed root != checkpoint root |
+| count mismatch | event count != seq |
+| missing seq | checkpoint lacks seq |
+| missing root | checkpoint lacks root |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
