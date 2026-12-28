@@ -3340,6 +3340,19 @@ pre-v4, v4) and reports whether it is safe to retire legacy readers.
 | unknown kind | counted but does not block safety |
 | empty | safe |
 
+## REAL-817: proof timeline audit
+
+`tools/proof_timeline_identity.py` audits proofs against key validity over
+time: unknown keys, proofs after revocation, proofs before key creation,
+bad signature format, duplicate proof ids.
+
+| Case | Result |
+| --- | --- |
+| unknown key | key_id not in keys |
+| revocation | proof time >= revoked_at |
+| created | proof time < created |
+| sig format | must be 64 hex chars |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

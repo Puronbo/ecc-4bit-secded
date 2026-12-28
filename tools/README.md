@@ -118,8 +118,9 @@ first; every tool has one.
 | `pubkey_fingerprint_identity.py` | pubkey fingerprint lints keys |
 | `snapshot_manifest_identity.py` | snapshot manifest protects exports |
 | `legacy_census_identity.py` | legacy census counts legacy records |
+| `proof_timeline_identity.py` | proof timeline audits proofs over time |
 
-The identity tools (REAL-724 to REAL-816) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-817) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -243,4 +244,5 @@ python3 tools/key_ref_identity.py run
 python3 tools/pubkey_fingerprint_identity.py run
 python3 tools/snapshot_manifest_identity.py run
 python3 tools/legacy_census_identity.py run
+python3 tools/proof_timeline_identity.py run
 ```
