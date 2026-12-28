@@ -3204,6 +3204,19 @@ reports gate metrics: total, mismatches, agreement rate.
 | metrics | total, mismatches, agreement rate |
 | gate | agreement must reach threshold |
 
+## REAL-806: inventory drift checker
+
+`tools/inventory_drift_identity.py` audits an inventory of rules for
+duplicate, missing and extra ids, stale anchors and category total
+mismatches.
+
+| Case | Result |
+| --- | --- |
+| duplicate | same id twice |
+| missing/extra | id not in expected set |
+| stale anchor | source is empty or None |
+| category total | count mismatch per category |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

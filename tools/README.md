@@ -107,8 +107,9 @@ first; every tool has one.
 | `roundtrip_canonical_identity.py` | round-trip canonical checks export/import |
 | `ecc_fuzz_identity.py` | ECC fuzz builds adversarial vectors |
 | `shadow_triage_identity.py` | shadow triage groups UID/content mismatches |
+| `inventory_drift_identity.py` | inventory drift checks rule ids and totals |
 
-The identity tools (REAL-724 to REAL-805) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-806) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -221,4 +222,5 @@ python3 tools/key_rotation_sim_identity.py run
 python3 tools/roundtrip_canonical_identity.py run
 python3 tools/ecc_fuzz_identity.py run
 python3 tools/shadow_triage_identity.py run
+python3 tools/inventory_drift_identity.py run
 ```
