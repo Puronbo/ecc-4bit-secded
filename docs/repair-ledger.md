@@ -3717,6 +3717,19 @@ window; gaps, stale symbols, count, and order mismatches are flagged.
 | count mismatch | input count != declared |
 | order mismatch | same set, wrong order |
 
+## REAL-848: identity alias confusable audit
+
+`tools/identity_alias_confusable_audit_identity.py` audits identity
+handles for visual confusability: handles that share a confusable
+skeleton (look-alike characters) or mix character scripts are flagged.
+Confusable handles are not merged; each stays its own identity.
+
+| Case | Result |
+| --- | --- |
+| confusable | handles share a skeleton but differ in bytes |
+| mixed script | handle uses more than one script |
+| ok | no confusable or mixed-script handles |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

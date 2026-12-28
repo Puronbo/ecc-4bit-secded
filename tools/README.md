@@ -150,8 +150,9 @@ first; every tool has one.
 | `erasure_rank_identity.py` | erasure rank audits recoverability |
 | `repair_set_diversity_identity.py` | repair-set diversity audits groups |
 | `repair_window_provenance_audit_identity.py` | repair-window provenance audits windows |
+| `identity_alias_confusable_audit_identity.py` | identity alias confusable audits handles |
 
-The identity tools (REAL-724 to REAL-847) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-848) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -306,4 +307,5 @@ python3 tools/checkpoint_audit_identity.py run
 python3 tools/erasure_rank_identity.py run
 python3 tools/repair_set_diversity_identity.py run
 python3 tools/repair_window_provenance_audit_identity.py run
+python3 tools/identity_alias_confusable_audit_identity.py run
 ```
