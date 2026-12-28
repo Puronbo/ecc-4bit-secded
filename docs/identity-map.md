@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-808) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-809) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -117,6 +117,7 @@ datum is the final anchor in every exact result below.
 | 806 | Is the inventory free of drift? | `inventory_drift_identity.py` | duplicate/missing/extra ids, stale anchors, category totals | inventory must match expected |
 | 807 | Do UID and legacy planners agree? | `replay_diff_identity.py` | missing, duplicate, mismatched, extra decisions | no loss, no duplicates |
 | 808 | Is the store lineage graph sound? | `store_lineage_identity.py` | cycles, orphan parents, uncovered nodes, duplicate ids | acyclic and covered |
+| 809 | Does a Merkle snapshot commit all leaves? | `merkle_snapshot_identity.py` | root, proof, verify, tampered, single and odd counts | inclusion proof verifies one leaf |
 
 ## 3. Perspectives
 
@@ -222,6 +223,7 @@ any new tool:
 | 806 | - | - | - | - | - | exact | rhyme |
 | 807 | - | - | - | - | - | exact | rhyme |
 | 808 | - | - | - | - | - | exact | rhyme |
+| 809 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -348,12 +350,13 @@ How to read the matrix:
   An inventory drift (806) checks rule ids and totals.
   A replay diff (807) compares planners.
   A store lineage (808) audits the graph.
+  A Merkle snapshot (809) commits leaves to a root.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 85 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 86 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

@@ -110,8 +110,9 @@ first; every tool has one.
 | `inventory_drift_identity.py` | inventory drift checks rule ids and totals |
 | `replay_diff_identity.py` | replay diff compares planners |
 | `store_lineage_identity.py` | store lineage audits the graph |
+| `merkle_snapshot_identity.py` | Merkle snapshot commits leaves to a root |
 
-The identity tools (REAL-724 to REAL-808) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-809) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -227,4 +228,5 @@ python3 tools/shadow_triage_identity.py run
 python3 tools/inventory_drift_identity.py run
 python3 tools/replay_diff_identity.py run
 python3 tools/store_lineage_identity.py run
+python3 tools/merkle_snapshot_identity.py run
 ```

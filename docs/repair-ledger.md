@@ -3241,6 +3241,19 @@ cycles, orphan parents, uncovered nodes and duplicate ids.
 | uncovered | node not reachable from a root |
 | duplicate | same id twice |
 
+## REAL-809: Merkle snapshot and proof
+
+`tools/merkle_snapshot_identity.py` builds a Merkle tree from leaf data,
+computes the root and produces an inclusion proof for one leaf. It
+verifies that a leaf is in the tree.
+
+| Case | Result |
+| --- | --- |
+| root | top of the tree |
+| proof | list of sibling hashes and sides |
+| verify | recompute root from leaf + proof |
+| tampered | wrong leaf fails verify |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
