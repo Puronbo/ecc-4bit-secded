@@ -125,8 +125,9 @@ first; every tool has one.
 | `ec_point_identity.py` | EC point validates curve points |
 | `order_audit_identity.py` | order audit checks event order |
 | `lifecycle_anomaly_identity.py` | lifecycle anomaly checks sequences |
+| `revocation_impact_identity.py` | revocation impact lists affected records |
 
-The identity tools (REAL-724 to REAL-823) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-824) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -257,4 +258,5 @@ python3 tools/hash_link_audit_identity.py run
 python3 tools/ec_point_identity.py run
 python3 tools/order_audit_identity.py run
 python3 tools/lifecycle_anomaly_identity.py run
+python3 tools/revocation_impact_identity.py run
 ```

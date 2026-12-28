@@ -3426,6 +3426,18 @@ revoke, duplicate register or revoke, unknown kind.
 | after revoke | use or rotate after revoke |
 | duplicate | duplicate register or revoke |
 
+## REAL-824: revocation impact
+
+`tools/revocation_impact_identity.py` lists records that reference a
+revoked key and counts them. Evidence is not modified.
+
+| Case | Result |
+| --- | --- |
+| impact | records referencing revoked key |
+| count | number of affected records |
+| unknown key | not included |
+| empty | no impact |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
