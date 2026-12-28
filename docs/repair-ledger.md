@@ -2778,9 +2778,25 @@ single items are handled.
 | zero signals | scores infinity, ranks first |
 | edge | empty and single handled |
 
+## REAL-774: fix-lifetime tracker
+
+`tools/fix_lifetime_identity.py` reports days from receipt to recurrence per
+problem class. On a 7-repair sample, class A holds 25 days on average, B 30
+days, C 97 days. Two repairs relapse inside 30 days. Open repairs are
+excluded from the mean. Empty input is handled.
+
+| Case | Result |
+| --- | --- |
+| repairs | 7 repairs, 3 classes |
+| days held | recurrence minus receipt |
+| mean | average per class (open excluded) |
+| relapse | recurrence inside 30 days |
+| result | A=25 days, B=30 days, C=97 days; 2 relapses |
+| edge | open and empty handled |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-773 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-774 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

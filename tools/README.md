@@ -75,8 +75,9 @@ first; every tool has one.
 | `quiet_window_identity.py` | quiet window collapses repeated observations inside a time window |
 | `interruption_counter_identity.py` | interruption counter counts human touches per case and tags causes |
 | `cost_noise_rank_identity.py` | cost-noise ranker scores open items as cost divided by signals |
+| `fix_lifetime_identity.py` | fix-lifetime tracker reports days held per problem class |
 
-The identity tools (REAL-724 to REAL-773) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-774) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -157,4 +158,5 @@ python3 tools/cost_meter_identity.py run
 python3 tools/quiet_window_identity.py run
 python3 tools/interruption_counter_identity.py run
 python3 tools/cost_noise_rank_identity.py run
+python3 tools/fix_lifetime_identity.py run
 ```
