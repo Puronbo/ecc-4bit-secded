@@ -2656,9 +2656,28 @@ shared fault fools every copy.
 | fault | 1-bit flip in one copy repairs |
 | limit | assumes independent faults; a shared fault fools every copy |
 
+## REAL-767: Merkle prefix multi-proof for outside claims
+
+`tools/merkle_prefix_identity.py` builds a Merkle tree over 8 outside
+claims and records a multi-proof for a prefix of them. A prefix of 4
+claims uses deduplicated sibling entries and saves 160 bytes over 4
+individual proofs. A prefix of 6 dedups further. Every claim in the prefix
+verifies against the root. A zeroed sibling fails. The proof shows
+membership, not that each claim is true.
+
+| Case | Result |
+| --- | --- |
+| claims | 8 outside claims, one leaf each |
+| tree | binary Merkle tree, one root |
+| prefix 4 | deduplicated proof, saves 160 bytes vs individual |
+| prefix 6 | further deduplication |
+| verify | every claim in the prefix recomputes the root |
+| fault | one zeroed sibling fails |
+| limit | shows membership, not truth of each claim |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-766 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-767 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
