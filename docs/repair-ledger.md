@@ -3746,6 +3746,22 @@ No identity is collapsed; the raw value stays the identity key.
 | ascii runs | printable runs inside a representation |
 | ok | no alignment, divisibility, or text markers |
 
+## REAL-850: issuer-subject namespace audit
+
+`tools/issuer_subject_namespace_audit_identity.py` audits federated
+identity records for keying mistakes: a federated identity is keyed by
+the (issuer, subject) pair, not by email alone. Missing issuer/subject,
+subject collisions across issuers, and email reuse across distinct
+identities are flagged. Identity stays the raw (iss, sub) pair.
+
+| Case | Result |
+| --- | --- |
+| record key | (iss, sub), or None if missing |
+| sub collision | same sub across different issuers |
+| email reuse | email mapped to more than one identity |
+| email-only | record keyed by email alone |
+| ok | no keying mistakes |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

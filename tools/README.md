@@ -152,8 +152,9 @@ first; every tool has one.
 | `repair_window_provenance_audit_identity.py` | repair-window provenance audits windows |
 | `identity_alias_confusable_audit_identity.py` | identity alias confusable audits handles |
 | `identity_number_theory_payload_scan_identity.py` | identity number-theory payload scans identifiers |
+| `issuer_subject_namespace_audit_identity.py` | issuer-subject namespace audits keys |
 
-The identity tools (REAL-724 to REAL-849) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-850) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -310,4 +311,5 @@ python3 tools/repair_set_diversity_identity.py run
 python3 tools/repair_window_provenance_audit_identity.py run
 python3 tools/identity_alias_confusable_audit_identity.py run
 python3 tools/identity_number_theory_payload_scan_identity.py run
+python3 tools/issuer_subject_namespace_audit_identity.py run
 ```
