@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-774) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-775) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -83,6 +83,7 @@ datum is the final anchor in every exact result below.
 | 772 | Can human touches per case be counted and tagged? | `interruption_counter_identity.py` | 6 cases, 5 low risk; human touches counted; extra touches tagged by cause; 80% of low-risk cases have at most one human touch; empty and missing cause handled | tags are free text; a vague cause hides the reason |
 | 773 | Can open items be ranked by cost per actionable signal? | `cost_noise_rank_identity.py` | 5 items; score = cost / signals; ranked highest first; top 3 cover 75% of rows; zero signals scores infinity; empty and single handled | cost and signal counts are estimates |
 | 774 | Can fix lifetime be tracked per problem class? | `fix_lifetime_identity.py` | 7 repairs, 3 classes; days held = recurrence minus receipt; mean per class (open excluded); 2 relapses inside 30 days; open and empty handled | days are coarse; a real recurrence can be missed |
+| 775 | Can the cost of forging an identity be quoted? | `forge_quote_identity.py` | 10 quotes, 4 sources; cheapest $20, priciest $30,000; filter by document, kind, source; each row carries source, year and quoted/produced flag | estimates from dated studies, not live markets |
 
 ## 3. Perspectives
 
@@ -154,6 +155,7 @@ any new tool:
 | 772 | - | - | - | - | - | exact | rhyme |
 | 773 | - | - | - | exact | exact | - | rhyme |
 | 774 | - | - | - | - | - | exact | rhyme |
+| 775 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -240,12 +242,14 @@ How to read the matrix:
   cover 75% of rows.
   A fix-lifetime tracker (774) reports days held per class; 2 relapses
   inside 30 days on the sample.
+  A forge quote (775) tabulates the dollar cost of forging an identity
+  document across 4 public sources.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 51 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 52 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -341,7 +345,8 @@ links and 10 dependent claims; a base choice node records which base a
  walk verifies a chain end to end; a cost meter records repair cost; a
  quiet window cuts noise; an interruption counter counts human touches; a
  cost-noise ranker ranks open items; a fix-lifetime tracker tracks
- relapse; cost and noise are measured; the person behind
+ relapse; a forge quote prices identity forgery; cost and noise are
+ measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a

@@ -2794,9 +2794,26 @@ excluded from the mean. Empty input is handled.
 | result | A=25 days, B=30 days, C=97 days; 2 relapses |
 | edge | open and empty handled |
 
+## REAL-775: forge quote for identity documents
+
+`tools/forge_quote_identity.py` tabulates advertised and produced prices
+for forged identity documents from public studies. Ten quotes across four
+sources (AIC 2019, Home Affairs pilot, Europol, Lee & Holt). Cheapest is
+$20 (falsified bank statement); priciest is $30,000 (legitimately issued
+with fraud details). Each row carries source, year and a quoted/produced
+flag. Rows filter by document, kind and source.
+
+| Case | Result |
+| --- | --- |
+| quotes | 10 rows, 4 sources |
+| cheapest | $20 falsified bank statement (AIC 2019) |
+| priciest | $30,000 legitimately issued (Home Affairs) |
+| filter | by document, kind, source |
+| limit | estimates from dated studies, not live markets |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-774 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
