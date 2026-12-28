@@ -3116,6 +3116,18 @@ reset and empty child.
 | extra | commits in child not in parent |
 | reset | clears commits and adopted set |
 
+## REAL-799: UID ingest audit
+
+`tools/uid_ingest_identity.py` audits UID ingest invariants: consume once,
+preserve the fresh tail, hold the frontier.
+
+| Case | Result |
+| --- | --- |
+| consume once | no double consume |
+| fresh tail | last entries not consumed |
+| frontier | frontier entries not consumed |
+| valid | audit returns no problems |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
