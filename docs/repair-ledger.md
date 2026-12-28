@@ -3377,6 +3377,18 @@ reference must resolve, no self-references, no duplicate ids.
 | duplicate | same id twice |
 | valid | audit returns no problems |
 
+## REAL-820: hash link audit
+
+`tools/hash_link_audit_identity.py` audits hash-chained events for broken
+links, hash mismatches, duplicate ids and forks.
+
+| Case | Result |
+| --- | --- |
+| hash mismatch | hash does not match payload |
+| broken link | prev_hash != prior hash |
+| duplicate | same id twice |
+| fork | two events share prev_hash |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
