@@ -2923,6 +2923,19 @@ model. The attacker has no powers. Suppression is not revocation.
 | court | suppress, revoke, erase |
 | erase | requires court authority |
 
+## REAL-784: wait time for identity repair
+
+`tools/wait_time_identity.py` sums human minutes across repair steps and
+compares the total to a patience window. It finds the longest step and
+can drop steps below a threshold.
+
+| Case | Result |
+| --- | --- |
+| total | sum of step minutes |
+| within | total <= window |
+| longest | step with most minutes |
+| reduce | drop steps under threshold |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

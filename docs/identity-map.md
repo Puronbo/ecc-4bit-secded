@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-783) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-784) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -92,6 +92,7 @@ datum is the final anchor in every exact result below.
 | 781 | How is a status change audited? | `lifecycle_audit_identity.py` | append links entries with seq and hash; chain_ok; gap detection; tamper breaks chain | empty log is valid |
 | 782 | Can a repaired state be backdated? | `rollback_raid_identity.py` | in-place backdate breaks chain; compensation entry keeps chain valid | repair must be a new entry |
 | 783 | Who can make an identity vanish? | `takedown_map_identity.py` | 5 actors, 3 actions; attacker has no powers; court can erase; erase needs authority | suppression is not revocation |
+| 784 | How long does repair take in human minutes? | `wait_time_identity.py` | 5 steps, 62 minutes, window 45; longest step 30 min; reduce by threshold | wait time is a real cost |
 
 ## 3. Perspectives
 
@@ -172,6 +173,7 @@ any new tool:
 | 781 | - | - | - | - | - | exact | rhyme |
 | 782 | - | - | - | - | - | exact | rhyme |
 | 783 | - | - | - | - | - | exact | rhyme |
+| 784 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -273,12 +275,13 @@ How to read the matrix:
   hash chain.
   A rollback raid (782) shows in-place backdate breaks the chain.
   A takedown map (783) maps who may suppress, revoke or erase.
+  A wait time (784) sums human minutes across repair steps.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 60 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 61 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
