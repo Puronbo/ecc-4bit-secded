@@ -3,12 +3,12 @@
 
 One identity record can fail in several ways at once. This tool runs
 the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
-and OIDC redirect URI audits on one sample record and returns each
-result together.
+OIDC redirect URI, and OIDC state audits on one sample record and
+returns each result together.
 
   sample        dict with policy, tokens, flows, proof, request,
                 seen, claims, time_policy, records,
-                redirect_policy, redirect_uri
+                redirect_policy, redirect_uri, state_flows
   audit         list of (tool name, problems) pairs
   ok            True if every audit has no problems
   failed        tools with at least one problem
@@ -31,6 +31,7 @@ import issuer_subject_namespace_audit_identity as issuer
 import jwt_algorithm_policy_identity as jwt
 import oidc_nonce_policy_identity as oidc
 import oidc_redirect_uri_policy_identity as redirect
+import oidc_state_policy_identity as state
 
 
 def audit(sample):
@@ -47,6 +48,7 @@ def audit(sample):
     out.append(("oidc-redirect", redirect.audit(
         sample.get("redirect_policy", {}),
         sample.get("redirect_uri", ""))))
+    out.append(("oidc-state", state.audit(sample.get("state_flows", []))))
     return out
 
 
@@ -82,6 +84,14 @@ def sample_record():
             "allow_localhost_http": True,
         },
         "redirect_uri": "https://a.example/callback",
+        "state_flows": [{
+            "state": "s-0123456789abcdef",
+            "stored": True,
+            "used": False,
+            "validated": True,
+            "redirect_uri": "https://a.example/callback",
+            "bound_redirect_uri": "https://a.example/callback",
+        }],
     }
 
 
@@ -125,13 +135,20 @@ def selftest():
     names3 = failed(bad3)
     assert "oidc-redirect" in names3
     assert len(names3) == 1
+    # bad state: short and unvalidated
+    bad4 = sample_record()
+    bad4["state_flows"] = [dict(bad4["state_flows"][0], state="short",
+                                validated=False)]
+    names4 = failed(bad4)
+    assert "oidc-state" in names4
+    assert len(names4) == 1
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
-        "oidc-redirect"]
+        "oidc-redirect", "oidc-state"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
-    print("  oidc-redirect")
+    print("  oidc-redirect, oidc-state")
     print("  all ok, single failure, multi failure")
     return 0
 

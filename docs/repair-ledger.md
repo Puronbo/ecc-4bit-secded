@@ -3845,10 +3845,10 @@ count, and a missing README row or command.
 
 ## REAL-856: combined identity audit pipeline
 
-`tools/combined_identity_audit_pipeline_identity.py` runs six identity
+`tools/combined_identity_audit_pipeline_identity.py` runs seven identity
 audits on one sample record: issuer-subject, JWT algorithm, OIDC nonce,
-DPoP proof, token time, and OIDC redirect URI. It returns each tool
-result together and lists the failed tools.
+DPoP proof, token time, OIDC redirect URI, and OIDC state. It returns
+each tool result together and lists the failed tools.
 
 | Case | Result |
 | --- | --- |
@@ -3858,6 +3858,7 @@ result together and lists the failed tools.
 | dpop | proof claim and replay problems |
 | token-time | expiry and clock problems |
 | oidc-redirect | redirect URI exact-match problems |
+| oidc-state | login state binding problems |
 | ok | all audits pass on one record |
 
 ## REAL-857: OIDC redirect URI policy audit
@@ -3878,9 +3879,27 @@ allowed by policy.
 | policy | no registered URI, duplicate, or empty registered URI |
 | ok | URI and policy pass every check |
 
+## REAL-858: OIDC state parameter policy audit
+
+`tools/oidc_state_policy_identity.py` checks that an OIDC login state
+is long enough, stored with the session, used once, validated on the
+response, and bound to the redirect URI that was sent. It flags a
+missing or short state, an unstored or reused state, an unvalidated
+state, an unbound state, and a redirect URI that differs from the
+bound URI.
+
+| Case | Result |
+| --- | --- |
+| state | state string at least 16 characters |
+| storage | stored, one-time, and validated |
+| binding | state tied to the sent redirect URI |
+| reuse | same state seen in two flows |
+| shape | missing state, empty flow, or non-dict flow |
+| ok | every flow passes all checks |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-857 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-858 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

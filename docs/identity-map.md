@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-857) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-858) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -164,8 +164,9 @@ datum is the final anchor in every exact result below.
 | 853 | Does a DPoP proof match its request? | `dpop_proof_policy_identity.py` | missing, mismatch, stale, future, replay | DPoP proof policy audit |
 | 854 | Do token time claims fit policy? | `identity_token_time_policy_identity.py` | missing, order, lifetime, expired, skew | token time-claim audit |
 | 855 | Do map, matrix, count, and README agree? | `identity_map_consistency_identity.py` | count, matrix, file, README row/command | map consistency audit |
-| 856 | Does one record pass all identity audits? | `combined_identity_audit_pipeline_identity.py` | six audits run together; failed list | combined audit pipeline |
+| 856 | Does one record pass all identity audits? | `combined_identity_audit_pipeline_identity.py` | seven audits run together; failed list | combined audit pipeline |
 | 857 | Does an OIDC redirect URI match a registered exact value? | `oidc_redirect_uri_policy_identity.py` | exact match against a registered list; wildcard, fragment, userinfo, plain http, case-only, and unregistered refused; loopback http allowed | a malicious client can still redirect to its own registered URI |
+| 858 | Does OIDC login state bind one session and redirect URI? | `oidc_state_policy_identity.py` | missing, short, unstored, reused, unvalidated, unbound, URI mismatch | OIDC state policy audit |
 
 ## 3. Perspectives
 
@@ -320,6 +321,7 @@ any new tool:
 | 855 | - | - | - | - | - | exact | rhyme |
 | 856 | - | - | - | - | - | exact | rhyme |
 | 857 | - | - | - | - | - | exact | rhyme |
+| 858 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -487,7 +489,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 134 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 135 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
