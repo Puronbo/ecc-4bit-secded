@@ -3619,6 +3619,18 @@ ledger records for parser and audit testing.
 | bad type | field has wrong type |
 | duplicate id | same id twice |
 
+## REAL-840: rotation timeline
+
+`tools/rotation_timeline_identity.py` builds key active intervals and
+flags overlapping intervals for the same identity.
+
+| Case | Result |
+| --- | --- |
+| overlap | two keys active at same time |
+| adjacent | half-open intervals may touch |
+| revoked before created | invalid interval |
+| different identity | no overlap check |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

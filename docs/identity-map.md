@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-839) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-840) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -148,6 +148,7 @@ datum is the final anchor in every exact result below.
 | 837 | Do replays match? | `replay_diff_harness_identity.py` | added, removed, changed, identical | replay diff harness |
 | 838 | Are evidence bundle items valid? | `evidence_bundle_identity.py` | missing, unknown key, created, revocation, sig | evidence bundle |
 | 839 | Are malformed fixtures generated? | `malformed_fixture_identity.py` | valid, missing field, bad type, duplicate id, empty id | malformed fixture |
+| 840 | Do key intervals overlap? | `rotation_timeline_identity.py` | overlap, adjacent, revoked before created, different identity | rotation timeline |
 
 ## 3. Perspectives
 
@@ -284,6 +285,7 @@ any new tool:
 | 837 | - | - | - | - | - | exact | rhyme |
 | 838 | - | - | - | - | - | exact | rhyme |
 | 839 | - | - | - | - | - | exact | rhyme |
+| 840 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -441,12 +443,13 @@ How to read the matrix:
   A replay diff harness (837) compares replays.
   An evidence bundle (838) audits bundles.
   A malformed fixture (839) generates fixtures.
+  A rotation timeline (840) checks intervals.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 116 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 117 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
