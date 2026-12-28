@@ -2949,6 +2949,19 @@ and orphan row UIDs.
 | missing | tool calls with no uid |
 | coverage | fraction of rows that are bound |
 
+## REAL-786: commit-proof lint
+
+`tools/commit_proof_lint_identity.py` lints a proof object for required
+fields: version, digest, descriptor, binding. It checks version against
+known values and digest format (64 hex chars).
+
+| Case | Result |
+| --- | --- |
+| required | version, digest, descriptor, binding |
+| version | must be 1 or 2 |
+| digest | 64 hex chars |
+| valid | lint returns no errors |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

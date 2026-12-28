@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-785) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-786) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -94,6 +94,7 @@ datum is the final anchor in every exact result below.
 | 783 | Who can make an identity vanish? | `takedown_map_identity.py` | 5 actors, 3 actions; attacker has no powers; court can erase; erase needs authority | suppression is not revocation |
 | 784 | How long does repair take in human minutes? | `wait_time_identity.py` | 5 steps, 62 minutes, window 45; longest step 30 min; reduce by threshold | wait time is a real cost |
 | 785 | Are replay rows and tool calls bound to a UID? | `uid_coverage_identity.py` | 5 rows, 3 calls; unbound rows, duplicate uids, missing call uids, coverage, orphans | every row and call needs an occurrence uid |
+| 786 | Does a proof object carry the right fields? | `commit_proof_lint_identity.py` | required version, digest, descriptor, binding; version 1 or 2; digest 64 hex | lint returns error list |
 
 ## 3. Perspectives
 
@@ -176,6 +177,7 @@ any new tool:
 | 783 | - | - | - | - | - | exact | rhyme |
 | 784 | - | - | - | - | - | exact | rhyme |
 | 785 | - | - | - | - | - | exact | rhyme |
+| 786 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -279,12 +281,13 @@ How to read the matrix:
   A takedown map (783) maps who may suppress, revoke or erase.
   A wait time (784) sums human minutes across repair steps.
   A UID coverage (785) audits replay rows and tool calls for UIDs.
+  A commit-proof lint (786) checks proof fields and digest format.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 62 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 63 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
