@@ -3474,6 +3474,18 @@ sequence numbers, links between events, no gaps or duplicates.
 | duplicate id | same id twice |
 | duplicate seq | same seq twice |
 
+## REAL-828: invariant audit
+
+`tools/invariant_audit_identity.py` audits ledger invariants: unique ids,
+required fields, parent links, and lifecycle ordering.
+
+| Case | Result |
+| --- | --- |
+| duplicate id | same id twice |
+| missing field | required field absent |
+| broken parent | parent does not exist |
+| revoke w/o register | revoke before any register |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

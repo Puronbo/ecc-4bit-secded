@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-827) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-828) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -136,6 +136,7 @@ datum is the final anchor in every exact result below.
 | 825 | Are ledger records consistent? | `ledger_consistency_identity.py` | store id, session, lineage, self lineage | ledger consistency |
 | 826 | Are snapshot records valid? | `snapshot_audit_identity.py` | uid format, duplicate uid/binding, metadata | snapshot audit |
 | 827 | Is the chain continuous? | `continuity_audit_identity.py` | seq gap, broken continuity, duplicate id/seq | continuity audit |
+| 828 | Do ledger invariants hold? | `invariant_audit_identity.py` | duplicate id, missing field, broken parent, revoke w/o register | invariant audit |
 
 ## 3. Perspectives
 
@@ -260,6 +261,7 @@ any new tool:
 | 825 | - | - | - | - | - | exact | rhyme |
 | 826 | - | - | - | - | - | exact | rhyme |
 | 827 | - | - | - | - | - | exact | rhyme |
+| 828 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -405,12 +407,13 @@ How to read the matrix:
   A ledger consistency (825) checks records.
   A snapshot audit (826) checks snapshots.
   A continuity audit (827) checks chains.
+  An invariant audit (828) checks invariants.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 104 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 105 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
