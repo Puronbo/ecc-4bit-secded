@@ -64,8 +64,9 @@ first; every tool has one.
 | `checkpoint_identity.py` | checkpoint at every step; 348.33% extra bytes on 8 nodes |
 | `merkle_path_identity.py` | Merkle path for a parent, child, or range; dedup saves bytes |
 | `archive_prefix_identity.py` | archive the pruned prefix under its own anchor; rebuilds full |
+| `two_structure_identity.py` | tree for parents plus chain for order; same set; cost doubles |
 
-The identity tools (REAL-724 to REAL-762) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-763) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -135,4 +136,5 @@ python3 tools/tip_anchor_identity.py run
 python3 tools/checkpoint_identity.py run
 python3 tools/merkle_path_identity.py run
 python3 tools/archive_prefix_identity.py run
+python3 tools/two_structure_identity.py run
 ```

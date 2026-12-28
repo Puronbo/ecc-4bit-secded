@@ -2577,9 +2577,30 @@ loses the prefix check. The archive + active cost 9486 sealed bytes vs
 | cost | archive + active = 9486 bytes vs 9459 full |
 | fault | one bit flipped in the archive repairs |
 
+## REAL-763: two structures from the same decisions (tree + chain)
+
+`tools/two_structure_identity.py` seals two structures from one set of
+decisions. A tree records parents. A chain records order. Both carry the
+same set of node datums. The tree checks parents; the chain checks order.
+Each checks one thing. The cost is about double. Dropping a parent link
+changes the tree datum only; dropping an order entry changes the chain
+datum only. A 1-bit flip in the tree repairs.
+
+| Case | Result |
+| --- | --- |
+| set | 8 node datums shared by both structures |
+| tree | sealed record of nodes with parent links |
+| chain | sealed record of the same datums in order |
+| same | both carry the same set of datums |
+| cost | tree bytes + chain bytes (about double) |
+| tree cut | dropping one parent link changes the tree datum only |
+| chain cut | dropping one order entry changes the chain datum only |
+| fault | one bit flipped in the sealed tree repairs |
+| limit | each structure checks one thing; neither checks the other |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-762 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-763 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
