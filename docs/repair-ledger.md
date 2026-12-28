@@ -3595,6 +3595,18 @@ lists and reports added, removed and changed events by id.
 | changed | same id, different content |
 | identical | no differences |
 
+## REAL-838: evidence bundle
+
+`tools/evidence_bundle_identity.py` audits exported proof items for
+required fields, key existence, timestamps and signature format.
+
+| Case | Result |
+| --- | --- |
+| missing | required field absent |
+| unknown key | key_id not in keys |
+| created | item before key created |
+| revocation | item after revocation |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
