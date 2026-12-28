@@ -3,13 +3,13 @@
 
 One identity record can fail in several ways at once. This tool runs
 the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
-OIDC redirect URI, OIDC state, and ID token binding audits on one
+OIDC redirect URI, OIDC state, PKCE, and ID token binding audits on one
 sample record and returns each result together.
 
   sample        dict with policy, tokens, flows, proof, request,
                 seen, claims, time_policy, records,
                 redirect_policy, redirect_uri, state_flows,
-                id_tokens, id_token_policy
+                pkce_flows, id_tokens, id_token_policy
   audit         list of (tool name, problems) pairs
   ok            True if every audit has no problems
   failed        tools with at least one problem
@@ -31,6 +31,7 @@ import identity_token_time_policy_identity as times
 import issuer_subject_namespace_audit_identity as issuer
 import jwt_algorithm_policy_identity as jwt
 import oidc_nonce_policy_identity as oidc
+import oidc_pkce_policy_identity as pkce
 import oidc_redirect_uri_policy_identity as redirect
 import oidc_state_policy_identity as state
 import id_token_binding_identity as idtoken
@@ -51,6 +52,7 @@ def audit(sample):
         sample.get("redirect_policy", {}),
         sample.get("redirect_uri", ""))))
     out.append(("oidc-state", state.audit(sample.get("state_flows", []))))
+    out.append(("pkce", pkce.audit(sample.get("pkce_flows", []))))
     out.append(("id-token", idtoken.audit(sample.get("id_tokens", []),
                                            sample.get("id_token_policy",
                                                       {}))))
@@ -96,6 +98,14 @@ def sample_record():
             "validated": True,
             "redirect_uri": "https://a.example/callback",
             "bound_redirect_uri": "https://a.example/callback",
+        }],
+        "pkce_flows": [{
+            "code_challenge": pkce.s256("v" * 43),
+            "code_challenge_method": "S256",
+            "code_verifier": "v" * 43,
+            "stored": True,
+            "used": False,
+            "validated": True,
         }],
         "id_token_policy": {
             "issuer": "https://a.example",
@@ -165,13 +175,19 @@ def selftest():
                               aud="client-2", nonce="n2")]
     names5 = failed(bad5)
     assert names5 == ["id-token"]
+    # bad PKCE: plain method
+    bad6 = sample_record()
+    bad6["pkce_flows"] = [dict(bad6["pkce_flows"][0],
+                              code_challenge_method="plain")]
+    names6 = failed(bad6)
+    assert names6 == ["pkce"]
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
-        "oidc-redirect", "oidc-state", "id-token"]
+        "oidc-redirect", "oidc-state", "pkce", "id-token"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
-    print("  oidc-redirect, oidc-state, id-token")
+    print("  oidc-redirect, oidc-state, pkce, id-token")
     print("  all ok, single failure, multi failure")
     return 0
 

@@ -3845,10 +3845,11 @@ count, and a missing README row or command.
 
 ## REAL-856: combined identity audit pipeline
 
-`tools/combined_identity_audit_pipeline_identity.py` runs eight identity
+`tools/combined_identity_audit_pipeline_identity.py` runs nine identity
 audits on one sample record: issuer-subject, JWT algorithm, OIDC nonce,
-DPoP proof, token time, OIDC redirect URI, OIDC state, and ID token
-binding. It returns each tool result together and lists the failed tools.
+DPoP proof, token time, OIDC redirect URI, OIDC state, PKCE, and ID
+token binding. It returns each tool result together and lists the failed
+tools.
 
 | Case | Result |
 | --- | --- |
@@ -3859,6 +3860,7 @@ binding. It returns each tool result together and lists the failed tools.
 | token-time | expiry and clock problems |
 | oidc-redirect | redirect URI exact-match problems |
 | oidc-state | login state binding problems |
+| pkce | PKCE code binding problems |
 | id-token | ID token claim binding problems |
 | ok | all audits pass on one record |
 
@@ -3896,6 +3898,25 @@ bound URI.
 | binding | state tied to the sent redirect URI |
 | reuse | same state seen in two flows |
 | shape | missing state, empty flow, or non-dict flow |
+| ok | every flow passes all checks |
+
+## REAL-859: OIDC PKCE policy audit
+
+`tools/oidc_pkce_policy_identity.py` checks the PKCE values of a login
+flow. The challenge must exist, use `S256`, have the right shape, be
+stored with the flow, be validated when the code is redeemed, and never
+be reused across flows. The verifier must have the right shape, and its
+SHA-256 must equal the stored challenge. The self-test holds the RFC
+7636 Appendix B vector.
+
+| Case | Result |
+| --- | --- |
+| challenge | missing, or shape outside 43 to 128 unreserved characters |
+| method | missing method, `plain`, or an unknown method |
+| verifier | missing, bad shape, or a hash that differs |
+| storage | challenge not stored, not validated, or code redeemed |
+| reuse | same challenge in two flows |
+| shape | non-dict flow |
 | ok | every flow passes all checks |
 
 ## REAL-860: ID token binding audit

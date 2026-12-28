@@ -158,9 +158,10 @@ first; every tool has one.
 | `dpop_proof_policy_identity.py` | DPoP proof policy audits proof claims |
 | `identity_token_time_policy_identity.py` | token time-claim policy audits expiry |
 | `identity_map_consistency_identity.py` | identity map consistency audits repo drift |
-| `combined_identity_audit_pipeline_identity.py` | combined identity audit runs eight audits |
+| `combined_identity_audit_pipeline_identity.py` | combined identity audit runs nine audits |
 | `oidc_redirect_uri_policy_identity.py` | OIDC redirect URI policy audits exact matches |
 | `oidc_state_policy_identity.py` | OIDC state policy audits session and URI binding |
+| `oidc_pkce_policy_identity.py` | OIDC PKCE policy audits code binding |
 | `id_token_binding_identity.py` | ID token binding audits issuer, audience, azp, nonce |
 
 The identity tools (REAL-724 to REAL-860) are mapped by problem, perspective,
@@ -329,5 +330,6 @@ python3 tools/identity_map_consistency_identity.py run
 python3 tools/combined_identity_audit_pipeline_identity.py run
 python3 tools/oidc_redirect_uri_policy_identity.py run
 python3 tools/oidc_state_policy_identity.py run
+python3 tools/oidc_pkce_policy_identity.py run
 python3 tools/id_token_binding_identity.py run
 ```
