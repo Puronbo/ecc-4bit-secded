@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-804) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-805) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -113,6 +113,7 @@ datum is the final anchor in every exact result below.
 | 802 | Are keys valid at a given time? | `key_rotation_sim_identity.py` | valid_at, rotate, revoke, valid_keys_at | time-bound validity |
 | 803 | Does a canonical export round-trip? | `roundtrip_canonical_identity.py` | roundtrip, tampered, truncated, empty | content and digest preserved |
 | 804 | Are ECC inputs fuzzed for bad values? | `ecc_fuzz_identity.py` | 8 vectors, 4 categories: bad hex, wrong length, empty, boundary | inputs only, no ECC |
+| 805 | Do UID and content decisions agree? | `shadow_triage_identity.py` | mismatches grouped by result pair; total, mismatches, agreement rate | gate before cutover |
 
 ## 3. Perspectives
 
@@ -214,6 +215,7 @@ any new tool:
 | 802 | - | - | - | - | - | exact | rhyme |
 | 803 | - | - | - | - | - | exact | rhyme |
 | 804 | - | - | - | - | - | exact | rhyme |
+| 805 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -336,12 +338,13 @@ How to read the matrix:
   A key rotation sim (802) simulates time-bound keys.
   A round-trip canonical (803) checks export/import.
   An ECC fuzz (804) builds adversarial vectors.
+  A shadow triage (805) groups UID/content mismatches.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 81 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 82 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

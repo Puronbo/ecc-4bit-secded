@@ -3192,6 +3192,18 @@ implement ECC; it only produces inputs for a consumer.
 | empty | empty string and None |
 | boundary | all zero and all ff |
 
+## REAL-805: shadow triage for UID vs content
+
+`tools/shadow_triage_identity.py` groups UID/content mismatches and
+reports gate metrics: total, mismatches, agreement rate.
+
+| Case | Result |
+| --- | --- |
+| mismatch | uid_result != content_result |
+| groups | mismatches grouped by result pair |
+| metrics | total, mismatches, agreement rate |
+| gate | agreement must reach threshold |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
