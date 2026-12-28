@@ -2728,9 +2728,26 @@ is estimated, not measured on real hardware.
 | fault | one bit flipped in the sealed lineage repairs |
 | limit | cost is estimated, not measured |
 
+## REAL-771: quiet window for noise
+
+`tools/quiet_window_identity.py` collapses repeated identical observations
+of the same problem inside one time window into one entry with a repeat
+count. On a 9-observation stream the rows fall from 9 to 4 (56%
+reduction). Distinct problem classes are preserved. A window of 1 second
+collapses nothing. An empty or single observation is handled.
+
+| Case | Result |
+| --- | --- |
+| stream | 9 observations, window 30 s |
+| collapse | repeats inside the window collapse |
+| reduction | 9 rows -> 4 rows (56%) |
+| fidelity | distinct problem classes preserved |
+| small window | no collapse |
+| edge | empty and single handled |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-770 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-771 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
