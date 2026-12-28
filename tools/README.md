@@ -114,8 +114,9 @@ first; every tool has one.
 | `replay_cursor_identity.py` | replay cursor audits positional cursors |
 | `ledger_replay_identity.py` | ledger replay rebuilds state from entries |
 | `key_timeline_identity.py` | key timeline audits lifecycle event order |
+| `key_ref_identity.py` | key ref audits key references |
 
-The identity tools (REAL-724 to REAL-812) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-813) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -235,4 +236,5 @@ python3 tools/merkle_snapshot_identity.py run
 python3 tools/replay_cursor_identity.py run
 python3 tools/ledger_replay_identity.py run
 python3 tools/key_timeline_identity.py run
+python3 tools/key_ref_identity.py run
 ```

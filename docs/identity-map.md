@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-812) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-813) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -121,6 +121,7 @@ datum is the final anchor in every exact result below.
 | 810 | Do replay entries rely on positional cursors? | `replay_cursor_identity.py` | unbound, monotonic, duplicate cursor, valid | every entry needs a UID |
 | 811 | Does the ledger replay to the right state? | `ledger_replay_identity.py` | replay in seq order, digest, verify, remove no-op | out-of-order input sorted |
 | 812 | Are key lifecycle events in valid order? | `key_timeline_identity.py` | register, rotate, revoke order; duplicates; unknown kind; time | multi-key independent |
+| 813 | Do ledger entries reference valid keys? | `key_ref_identity.py` | unknown key, revoked key used, duplicate entry id | revoked key used after revocation time |
 
 ## 3. Perspectives
 
@@ -230,6 +231,7 @@ any new tool:
 | 810 | - | - | - | - | - | exact | rhyme |
 | 811 | - | - | - | - | - | exact | rhyme |
 | 812 | - | - | - | - | - | exact | rhyme |
+| 813 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -360,12 +362,13 @@ How to read the matrix:
   A replay cursor (810) audits positional cursors.
   A ledger replay (811) rebuilds state from entries.
   A key timeline (812) audits lifecycle event order.
+  A key ref (813) audits key references.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 89 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 90 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

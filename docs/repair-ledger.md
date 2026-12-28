@@ -3291,6 +3291,18 @@ bad order, duplicates, unknown kinds and non-increasing times.
 | duplicate | same key+kind twice |
 | time | non-decreasing per key |
 
+## REAL-813: key reference audit
+
+`tools/key_ref_identity.py` audits ledger entries that reference keys:
+unknown keys, revoked keys used after revocation, and duplicate entry ids.
+
+| Case | Result |
+| --- | --- |
+| unknown key | key_id not in keys |
+| revoked used | entry time >= revoked_at |
+| duplicate | same entry id twice |
+| valid | audit returns no problems |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
