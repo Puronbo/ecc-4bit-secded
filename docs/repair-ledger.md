@@ -2675,9 +2675,27 @@ membership, not that each claim is true.
 | fault | one zeroed sibling fails |
 | limit | shows membership, not truth of each claim |
 
+## REAL-768: reason string beside the policy check
+
+`tools/reason_string_identity.py` stores a human-readable reason string
+beside the policy check. The reason is not in the record, so it does not
+change the node datum. It is checked for presence and for a minimum length
+(8 chars). A missing or short reason fails. Changing the reason does not
+change the node datum. The reason explains the rule; it does not prove the
+choice was right.
+
+| Case | Result |
+| --- | --- |
+| policy | rule on the stored basis, stored beside the record |
+| reason | human-readable string beside the policy |
+| present | missing or empty reason fails |
+| length | reason shorter than 8 chars fails |
+| rhyme | reason explains the rule, not the choice |
+| anchor | outside datum catches a changed record |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-767 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-768 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

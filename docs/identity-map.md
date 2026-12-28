@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-767) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-768) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -76,6 +76,7 @@ datum is the final anchor in every exact result below.
 | 765 | Can the merge generalize to N branches with one rule? | `n_branch_merge_identity.py` | one rule for N sides: union of keys, conflict if values differ; basis names subset of sides or new; N from 2 to 6, conflict count grows with sides; N=3 has 3 conflicts (s0..s2), decision size 3; merge node records chosen system and basis; node exact for its record; 1-bit flip repairs | decision size is the conflict count |
 | 766 | Can redundant copies vote to repair a noisy channel? | `redundant_vote_identity.py` | 3 copies of one sealed lineage (exact, 1-bit flip, changed component); each repaired on its own; vote 2 of 3 accepted; 2 changed copies give no majority; cost about 3x; a 1-bit flip in one copy repairs | assumes independent faults; a shared fault fools every copy |
 | 767 | Can a prefix of outside claims be proven against one root? | `merkle_prefix_identity.py` | Merkle tree over 8 outside claims; prefix of 4 dedups and saves 160 bytes; prefix of 6 dedups further; every claim in the prefix verifies; a zeroed sibling fails | shows membership, not truth of each claim |
+| 768 | Can a reason string beside the policy explain why? | `reason_string_identity.py` | human-readable reason stored beside the policy; not in record or node; checked for presence and minimum length (8); missing or short reason fails; changing the reason does not change the node datum | reason explains the rule, not the choice |
 
 ## 3. Perspectives
 
@@ -140,6 +141,7 @@ any new tool:
 | 765 | exact | exact | exact | exact | - | exact | rhyme |
 | 766 | exact | exact | exact | exact | exact | - | rhyme |
 | 767 | exact | exact | exact | exact | exact | exact | rhyme |
+| 768 | exact | exact | exact | exact | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -212,12 +214,14 @@ How to read the matrix:
   cost about 3x.
   A Merkle prefix (767) proves a range of outside claims against one
   root; dedup saves 160 bytes on 4 claims.
+  A reason string (768) beside the policy explains why; checked for
+  presence and minimum length.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 44 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 45 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -307,9 +311,10 @@ blocks; the outside datum lives in its own failure domain with 6 independent
 links and 10 dependent claims; a base choice node records which base a
  criss-cross used; several branch tips share one anchor; a Merkle path
  proves a parent, child, or range; the pruned prefix is archived; two
- structures carry the same set; a policy beside the record says why; the
- merge generalizes to N branches; redundant copies vote; a Merkle prefix
- proves outside claims; cost and noise are measured; the person behind
+ structures carry the same set; a policy beside the record says why; a
+ reason string explains it; the merge generalizes to N branches;
+ redundant copies vote; a Merkle prefix proves outside claims; cost and
+ noise are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a
