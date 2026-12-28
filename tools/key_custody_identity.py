@@ -120,15 +120,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-PY
-cd /workspace/chats/83e05ca501d0a919e1012fbc/ecc && python3 tools/key_custody_identity.py selftest && python3 tools/key_custody_identity.py run >/dev/null && python3 - <<'PY'
-p="tools/key_custody_identity.py"
-s=open(p).read()
-idx=s.rfind('if __name__ == "__main__":')
-tail=s[idx:]
-end=tail.find("sys.exit(main())")+len("sys.exit(main())")
-s=s[:idx]+tail[:end]+"\n"
-open(p,"w").write(s)
-print("cleaned")
-PY
-python3 tools/key_custody_identity.py selftest && echo OK
