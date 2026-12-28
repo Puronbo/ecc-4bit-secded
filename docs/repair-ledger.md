@@ -2693,9 +2693,27 @@ choice was right.
 | rhyme | reason explains the rule, not the choice |
 | anchor | outside datum catches a changed record |
 
+## REAL-769: rotation walk end to end
+
+`tools/rotation_walk_identity.py` walks a full key rotation chain in one
+pass. It builds releases 1..4, finds the active key per release, verifies
+each release signature, and checks rotation and revocation notes. A clean
+chain passes all 4 releases. A release signed by a revoked key fails. A
+forged root anchor passes locally but fails against the stored key datum.
+One flip in the sealed key anchor repairs.
+
+| Case | Result |
+| --- | --- |
+| chain | releases 1..4, alice rotates at release 3 |
+| walk | active key, signature, notes, revocations per release |
+| clean | all 4 releases pass |
+| revoked | release 3 by the old key fails |
+| forged root | passes locally, fails against stored datum |
+| fault | one flip in the sealed key anchor repairs |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-768 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-769 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

@@ -70,8 +70,9 @@ first; every tool has one.
 | `redundant_vote_identity.py` | redundant copies repair and vote; majority wins |
 | `merkle_prefix_identity.py` | Merkle prefix multi-proof for outside claims; dedup saves bytes |
 | `reason_string_identity.py` | reason string beside the policy; checked for presence and length |
+| `rotation_walk_identity.py` | rotation walk verifies a key rotation chain end to end in one pass |
 
-The identity tools (REAL-724 to REAL-768) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-769) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -147,4 +148,5 @@ python3 tools/n_branch_merge_identity.py run
 python3 tools/redundant_vote_identity.py run
 python3 tools/merkle_prefix_identity.py run
 python3 tools/reason_string_identity.py run
+python3 tools/rotation_walk_identity.py run
 ```

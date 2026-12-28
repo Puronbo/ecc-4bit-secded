@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-768) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-769) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -77,6 +77,7 @@ datum is the final anchor in every exact result below.
 | 766 | Can redundant copies vote to repair a noisy channel? | `redundant_vote_identity.py` | 3 copies of one sealed lineage (exact, 1-bit flip, changed component); each repaired on its own; vote 2 of 3 accepted; 2 changed copies give no majority; cost about 3x; a 1-bit flip in one copy repairs | assumes independent faults; a shared fault fools every copy |
 | 767 | Can a prefix of outside claims be proven against one root? | `merkle_prefix_identity.py` | Merkle tree over 8 outside claims; prefix of 4 dedups and saves 160 bytes; prefix of 6 dedups further; every claim in the prefix verifies; a zeroed sibling fails | shows membership, not truth of each claim |
 | 768 | Can a reason string beside the policy explain why? | `reason_string_identity.py` | human-readable reason stored beside the policy; not in record or node; checked for presence and minimum length (8); missing or short reason fails; changing the reason does not change the node datum | reason explains the rule, not the choice |
+| 769 | Can a rotation chain be verified end to end in one pass? | `rotation_walk_identity.py` | walk releases 1..4; active key, signature, notes, revocations per release; clean chain passes all 4; revoked-key release fails; forged root passes locally, fails against stored datum; one flip repairs | one pass, one result |
 
 ## 3. Perspectives
 
@@ -142,6 +143,7 @@ any new tool:
 | 766 | exact | exact | exact | exact | exact | - | rhyme |
 | 767 | exact | exact | exact | exact | exact | exact | rhyme |
 | 768 | exact | exact | exact | exact | - | exact | rhyme |
+| 769 | exact | exact | exact | exact | exact | exact | rhyme |
 
 How to read the matrix:
 
@@ -216,12 +218,14 @@ How to read the matrix:
   root; dedup saves 160 bytes on 4 claims.
   A reason string (768) beside the policy explains why; checked for
   presence and minimum length.
+  A rotation walk (769) verifies a full key rotation chain end to end in
+  one pass.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 45 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 46 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -313,8 +317,9 @@ links and 10 dependent claims; a base choice node records which base a
  proves a parent, child, or range; the pruned prefix is archived; two
  structures carry the same set; a policy beside the record says why; a
  reason string explains it; the merge generalizes to N branches;
- redundant copies vote; a Merkle prefix proves outside claims; cost and
- noise are measured; the person behind
+ redundant copies vote; a Merkle prefix proves outside claims; a rotation
+ walk verifies a chain end to end; cost and noise are measured; the person
+ behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a
