@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-759) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-760) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -68,6 +68,7 @@ datum is the final anchor in every exact result below.
 | 757 | Does the outside datum live in its own failure domain? | `outside_domain_identity.py` | 6 parent links verify from the record alone (tree domain) and 10 claims (count, root, shape header, anchor datum) need the outside datum; with the outside datum absent the tree links still verify and the 10 claims are unverified; a dropped parent link is silent to the node check but the outside domain names parent count, child count, edge count and root; one hex char changed in the stored outside datum is caught by the stored datum while the tree checks pass; the tree sealed file (5607 bytes) and the outside sealed file (207 bytes) are disjoint byte ranges | The outside datum is trusted only through the stored datum held elsewhere; a fault in the tree does not edit the outside datum and a fault in the outside datum is caught only if the stored copy survives |
 | 758 | Can a criss-cross name the base it used? | `base_choice_identity.py` | a criss-cross has two lowest common ancestors (A1 and B1) and two merge results (base A1 gives c = charlie-3, base B1 gives c = charlie-2); a base choice node stores the chosen base id, choice, basis and the merged record; the node is exact for its own record; changing the base field passes the node check alone, and the outside lineage datum catches a changed base; one bit flipped in the sealed lineage repairs | The node records what was chosen, not that the choice was right; a base is a decision, like a tie |
 | 759 | Can several branch tips share one anchor? | `tip_anchor_identity.py` | two branch tips TA and TB, each with a sealed lineage from the root; one outside record seals the sorted set of tip datums and names the set; dropping one tip changes the anchor datum while the tip lineage still verifies; swapping one tip datum changes the anchor datum; one bit flipped in the sealed anchor repairs | the anchor names the set, not that each tip is honest; a tip never in the set is not named |
+| 760 | What does a checkpoint at every step cost? | `checkpoint_identity.py` | on an 8-node lineage, one sealed file is the baseline; sealing a checkpoint for every prefix costs 348.33% extra sealed bytes (full re-seal of each prefix, not a delta); dropping the last checkpoint leaves a one-node gap; each checkpoint is exact for its prefix; a 1-bit flip in a checkpoint repairs | cost is a measured byte count; the gap after the last surviving checkpoint is unverified |
 
 ## 3. Perspectives
 
@@ -124,6 +125,7 @@ any new tool:
 | 757 | exact | exact | exact | exact | - | - | rhyme |
 | 758 | exact | exact | exact | exact | exact | exact | rhyme |
 | 759 | exact | exact | exact | exact | exact | exact | rhyme |
+| 760 | exact | exact | exact | exact | exact | - | rhyme |
 
 How to read the matrix:
 
@@ -178,12 +180,15 @@ How to read the matrix:
   Several branch tips (759) share one outside anchor that names the
   sorted set of tip datums; a dropped or swapped tip changes the anchor
   datum while the tip lineage still verifies.
+  A checkpoint at every step (760) costs 348.33% extra sealed bytes on
+  an 8-node lineage (full re-seal); dropping the last checkpoint leaves
+  a one-node gap.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 36 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 37 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -222,7 +227,7 @@ and the length in the anchor are now built (REAL-739).
 
 | Idea | Closes | Perspective | First check |
 | --- | --- | --- | --- |
-| A checkpoint at every step, with the last one fixed at sealing time | 738 H | L, O, C | Cost 7.50%; loss after the last checkpoint must still show |
+| A checkpoint at every step, with the last one fixed at sealing time | 738 H | L, O, C | Cost 7.50%; loss after the last checkpoint must still show (built as REAL-760) |
 | Key rotation: several public keys per actor in the anchor, with a validity note | 740 H | A, O | An old signature must verify under the old key, and a revoked key must be refused |
 | A base choice node for a criss-cross merge: name which base was used (built as REAL-758) | 726, 741 | L, H | Two bases give different results; the node must record the chosen base and its result |
 | Seal several branch tips under one anchor, with a path per tip | 730, 739, 742 | L, O, C | Real history has 6 merges; each current tip needs a proof and the anchor names the set (built as REAL-759) |

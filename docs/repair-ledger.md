@@ -2519,9 +2519,29 @@ tip datums, and its datum names the set.
 The anchor names the set. A dropped or swapped tip changes the anchor
  datum. A tip that was never in the set is not named.
 
+## REAL-760: checkpoint at every step
+
+`tools/checkpoint_identity.py` measures the cost of a checkpoint at every
+step. On an 8-node lineage, sealing one file for the whole lineage is the
+baseline. Sealing a checkpoint for every prefix costs 348.33% extra sealed
+bytes, because each checkpoint re-seals its whole prefix. That is a full
+re-seal, not a delta. Dropping the last checkpoint leaves a one-node gap
+that only the final anchor covers. Each checkpoint is exact for its prefix,
+and a 1-bit flip in a checkpoint repairs.
+
+| Case | Result |
+| --- | --- |
+| baseline | one sealed file for the whole 8-node lineage |
+| every | one checkpoint per prefix (8 checkpoints) |
+| cost | 348.33% extra sealed bytes over the baseline |
+| note | full re-seal of each prefix, not a delta |
+| loss | dropping the last checkpoint leaves a one-node gap |
+| fault | one bit flipped in a checkpoint repairs |
+| limit | cost is a measured byte count, not a proof of safety |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-759 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-760 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
