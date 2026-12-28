@@ -2475,9 +2475,32 @@ The outside claims (10) are named only when the outside datum is present.
 
 Cost: about 0.1 s. No compiler or network is needed.
 
+## REAL-758: base choice node for a criss-cross merge
+
+`tools/base_choice_identity.py` closes the criss-cross gap (REAL-741): a
+criss-cross has two lowest common ancestors, and two bases give two
+different merge results. Today nothing records which base was chosen.
+This tool adds a base choice node that names the chosen base and the
+resulting merged system.
+
+| Case | Result |
+| --- | --- |
+| bases | a criss-cross has two lowest common ancestors: A1 and B1 |
+| base A1 | three-way merge gives c = b"charlie-3" |
+| base B1 | three-way merge gives c = b"charlie-2" |
+| results | the two merged systems differ |
+| choice node | stores base id, choice, basis, and the merged record |
+| node check | passes on a clean base choice lineage |
+| base change | changing the base field passes the node check alone |
+| outside datum | a changed base with a new datum gives a new sealed datum |
+| fault | one bit flipped in the sealed lineage repairs |
+
+The node is exact for its own record. The record says what was chosen,
+not that the choice was right. A base is a decision, like a tie.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-757 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-758 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

@@ -59,8 +59,9 @@ first; every tool has one.
 | `generator_identity.py` | the table generator against the header; 1088 entries, drift |
 | `compiled_identity.py` | build src/ecc.c and test the binary against SPEC.md |
 | `outside_domain_identity.py` | the outside datum in its own failure domain; 6 tree links, 10 outside claims |
+| `base_choice_identity.py` | base chosen in a criss-cross merge; two bases, two results |
 
-The identity tools (REAL-724 to REAL-757) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-758) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -125,4 +126,5 @@ python3 tools/root_rotation_identity.py run
 python3 tools/generator_identity.py run
 python3 tools/compiled_identity.py run
 python3 tools/outside_domain_identity.py run
+python3 tools/base_choice_identity.py run
 ```
