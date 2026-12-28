@@ -95,8 +95,9 @@ first; every tool has one.
 | `did_lint_identity.py` | DID lint checks DID document fields |
 | `key_lifecycle_identity.py` | key lifecycle checks key states and rotation |
 | `canonical_serial_identity.py` | canonical serial gives a stable digest |
+| `bundle_audit_identity.py` | bundle audit checks proofs against keys |
 
-The identity tools (REAL-724 to REAL-793) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-794) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -197,4 +198,5 @@ python3 tools/event_chain_identity.py run
 python3 tools/did_lint_identity.py run
 python3 tools/key_lifecycle_identity.py run
 python3 tools/canonical_serial_identity.py run
+python3 tools/bundle_audit_identity.py run
 ```

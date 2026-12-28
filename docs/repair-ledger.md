@@ -3052,6 +3052,19 @@ yield the same digest. List order is preserved.
 | equal | same digest for same content |
 | list order | preserved, not sorted |
 
+## REAL-794: bundle audit for proofs and keys
+
+`tools/bundle_audit_identity.py` audits an exported bundle of proofs and
+keys. It reports missing key references, duplicate proof ids and
+revocation-time anomalies.
+
+| Case | Result |
+| --- | --- |
+| missing key ref | proof references unknown key |
+| duplicate proof | same proof id twice |
+| revocation | proof time after key revoked |
+| created | proof time before key created |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
