@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-810) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-811) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -119,6 +119,7 @@ datum is the final anchor in every exact result below.
 | 808 | Is the store lineage graph sound? | `store_lineage_identity.py` | cycles, orphan parents, uncovered nodes, duplicate ids | acyclic and covered |
 | 809 | Does a Merkle snapshot commit all leaves? | `merkle_snapshot_identity.py` | root, proof, verify, tampered, single and odd counts | inclusion proof verifies one leaf |
 | 810 | Do replay entries rely on positional cursors? | `replay_cursor_identity.py` | unbound, monotonic, duplicate cursor, valid | every entry needs a UID |
+| 811 | Does the ledger replay to the right state? | `ledger_replay_identity.py` | replay in seq order, digest, verify, remove no-op | out-of-order input sorted |
 
 ## 3. Perspectives
 
@@ -226,6 +227,7 @@ any new tool:
 | 808 | - | - | - | - | - | exact | rhyme |
 | 809 | - | - | - | - | - | exact | rhyme |
 | 810 | - | - | - | - | - | exact | rhyme |
+| 811 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -354,12 +356,13 @@ How to read the matrix:
   A store lineage (808) audits the graph.
   A Merkle snapshot (809) commits leaves to a root.
   A replay cursor (810) audits positional cursors.
+  A ledger replay (811) rebuilds state from entries.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 87 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 88 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

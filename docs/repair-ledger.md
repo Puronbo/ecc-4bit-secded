@@ -3266,6 +3266,18 @@ non-monotonic cursors and duplicate cursors.
 | duplicate | same cursor twice |
 | valid | audit returns no problems |
 
+## REAL-811: ledger replay
+
+`tools/ledger_replay_identity.py` replays add/remove entries in seq order
+and checks the final state digest.
+
+| Case | Result |
+| --- | --- |
+| replay | apply entries in seq order |
+| digest | sha256 of canonical state |
+| verify | replayed digest == expected |
+| remove | missing key is no-op |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
