@@ -3762,6 +3762,23 @@ identities are flagged. Identity stays the raw (iss, sub) pair.
 | email-only | record keyed by email alone |
 | ok | no keying mistakes |
 
+## REAL-851: JWT algorithm policy audit
+
+`tools/jwt_algorithm_policy_identity.py` audits a JWT verifier policy and
+token headers. A valid signature is not enough: the verifier must accept
+only approved algorithms, refuse `none`, and bind each key to its
+algorithm. It flags empty or wildcard allow lists, `none` acceptance,
+unknown or missing `kid`, algorithm not allowed, key/algorithm mismatch,
+and one key bound to several algorithms.
+
+| Case | Result |
+| --- | --- |
+| none | `none` accepted by policy |
+| wildcard | wildcard algorithm allowed |
+| mismatch | key is for one algorithm, token uses another |
+| several | one key bound to several algorithms |
+| ok | token alg matches allowed list and key binding |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
