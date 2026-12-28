@@ -138,8 +138,9 @@ first; every tool has one.
 | `merkle_proof_identity.py` | Merkle proof verifies inclusion |
 | `append_audit_identity.py` | append audit validates appends |
 | `fixture_runner_identity.py` | fixture runner runs fixtures |
+| `replay_diff_harness_identity.py` | replay diff harness compares replays |
 
-The identity tools (REAL-724 to REAL-836) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-837) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -283,4 +284,5 @@ python3 tools/history_audit_identity.py run
 python3 tools/merkle_proof_identity.py run
 python3 tools/append_audit_identity.py run
 python3 tools/fixture_runner_identity.py run
+python3 tools/replay_diff_harness_identity.py run
 ```

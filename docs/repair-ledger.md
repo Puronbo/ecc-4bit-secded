@@ -3583,6 +3583,18 @@ pass/fail counts.
 | counts | passed / total |
 | empty | zero fixtures |
 
+## REAL-837: replay diff harness
+
+`tools/replay_diff_harness_identity.py` compares expected and actual event
+lists and reports added, removed and changed events by id.
+
+| Case | Result |
+| --- | --- |
+| added | events in actual not expected |
+| removed | events in expected not actual |
+| changed | same id, different content |
+| identical | no differences |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

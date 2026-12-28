@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-836) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-837) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -145,6 +145,7 @@ datum is the final anchor in every exact result below.
 | 834 | Does a Merkle proof verify? | `merkle_proof_identity.py` | inclusion proof, tampered leaf/sibling, empty path | Merkle proof |
 | 835 | Is the append valid? | `append_audit_identity.py` | prefix changed, seq regression, tail gap, not increasing | append audit |
 | 836 | Do fixtures pass? | `fixture_runner_identity.py` | run all, report, counts, empty | fixture runner |
+| 837 | Do replays match? | `replay_diff_harness_identity.py` | added, removed, changed, identical | replay diff harness |
 
 ## 3. Perspectives
 
@@ -278,6 +279,7 @@ any new tool:
 | 834 | - | - | - | - | - | exact | rhyme |
 | 835 | - | - | - | - | - | exact | rhyme |
 | 836 | - | - | - | - | - | exact | rhyme |
+| 837 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -432,12 +434,13 @@ How to read the matrix:
   A Merkle proof (834) verifies inclusion.
   An append audit (835) validates appends.
   A fixture runner (836) runs fixtures.
+  A replay diff harness (837) compares replays.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 113 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 114 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
