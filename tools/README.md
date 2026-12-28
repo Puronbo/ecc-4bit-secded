@@ -83,8 +83,9 @@ first; every tool has one.
 | `evidence_subrecord_identity.py` | evidence sub-record attaches proof to a claim |
 | `provenance_envelope_identity.py` | provenance envelope records who asserted a claim and when |
 | `lifecycle_audit_identity.py` | lifecycle audit links status changes with reason and hash |
+| `rollback_raid_identity.py` | rollback raid shows in-place backdate breaks the chain |
 
-The identity tools (REAL-724 to REAL-781) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-782) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -173,4 +174,5 @@ python3 tools/coercion_scope_identity.py run
 python3 tools/evidence_subrecord_identity.py run
 python3 tools/provenance_envelope_identity.py run
 python3 tools/lifecycle_audit_identity.py run
+python3 tools/rollback_raid_identity.py run
 ```

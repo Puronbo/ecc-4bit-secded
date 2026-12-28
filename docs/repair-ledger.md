@@ -2897,6 +2897,19 @@ reported as a gap. Tampering breaks the chain.
 | has_gap | true if a seq is missing |
 | tamper | changing a field breaks chain_ok |
 
+## REAL-782: rollback raid on repaired state
+
+`tools/rollback_raid_identity.py` models a state log with timestamps and
+hashes. An in-place edit (backdate) breaks the chain. A compensation
+entry keeps the chain valid. Repair should be a new entry, not an edit.
+
+| Case | Result |
+| --- | --- |
+| append | new state linked to previous |
+| backdate | rewrite in place breaks chain |
+| compensate | new entry keeps chain valid |
+| chain_ok | recomputes hashes and links |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

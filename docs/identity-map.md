@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-781) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-782) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -90,6 +90,7 @@ datum is the final anchor in every exact result below.
 | 779 | Does a claim carry proof? | `evidence_subrecord_identity.py` | evidence with type, id, check details; attach refused if invalid; has_evidence check | type must be one of four known types |
 | 780 | Who asserted a claim and when? | `provenance_envelope_identity.py` | envelope with attestor, key, sig, times, delegation; valid requires attestor/key/sig; time order check | optional delegation chain |
 | 781 | How is a status change audited? | `lifecycle_audit_identity.py` | append links entries with seq and hash; chain_ok; gap detection; tamper breaks chain | empty log is valid |
+| 782 | Can a repaired state be backdated? | `rollback_raid_identity.py` | in-place backdate breaks chain; compensation entry keeps chain valid | repair must be a new entry |
 
 ## 3. Perspectives
 
@@ -168,6 +169,7 @@ any new tool:
 | 779 | - | - | - | - | - | exact | rhyme |
 | 780 | - | - | - | - | - | exact | rhyme |
 | 781 | - | - | - | - | - | exact | rhyme |
+| 782 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -267,12 +269,13 @@ How to read the matrix:
   A provenance envelope (780) records attestor, key, sig and times.
   A lifecycle audit (781) links status changes with reason, actor and
   hash chain.
+  A rollback raid (782) shows in-place backdate breaks the chain.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 58 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 59 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
