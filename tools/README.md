@@ -103,8 +103,9 @@ first; every tool has one.
 | `uid_ingest_identity.py` | UID ingest audits ingest invariants |
 | `append_only_identity.py` | append-only audits seqs and links |
 | `signed_ledger_identity.py` | signed ledger audits signatures too |
+| `key_rotation_sim_identity.py` | key rotation sim simulates time-bound keys |
 
-The identity tools (REAL-724 to REAL-801) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-802) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -213,4 +214,5 @@ python3 tools/rollover_carry_identity.py run
 python3 tools/uid_ingest_identity.py run
 python3 tools/append_only_identity.py run
 python3 tools/signed_ledger_identity.py run
+python3 tools/key_rotation_sim_identity.py run
 ```

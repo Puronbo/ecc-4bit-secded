@@ -3153,6 +3153,19 @@ duplicate seqs and signatures (via a shared secret per key).
 | signature | sig matches recomputed signature |
 | unknown key | key_id not in keys |
 
+## REAL-802: key rotation simulator
+
+`tools/key_rotation_sim_identity.py` simulates create, rotate and revoke
+over time. A key is valid at T if created <= T < revoked_at. Rotation
+revokes the old key and adds a new one.
+
+| Case | Result |
+| --- | --- |
+| valid_at | created <= T < revoked_at |
+| rotate | old key revoked, new key added |
+| revoke | sets revoked_at = T |
+| valid_keys | list of keys valid at T |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

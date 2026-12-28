@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-801) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-802) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -110,6 +110,7 @@ datum is the final anchor in every exact result below.
 | 799 | Does UID ingest respect invariants? | `uid_ingest_identity.py` | consume once, preserve fresh tail, hold frontier | audit returns problems |
 | 800 | Is the ledger append-only? | `append_only_identity.py` | seqs increasing, no gaps/dups, links, digests | append never edits |
 | 801 | Is the signed ledger valid? | `signed_ledger_identity.py` | links, digests, signatures, unknown key, duplicate seq | shared-secret sigs |
+| 802 | Are keys valid at a given time? | `key_rotation_sim_identity.py` | valid_at, rotate, revoke, valid_keys_at | time-bound validity |
 
 ## 3. Perspectives
 
@@ -208,6 +209,7 @@ any new tool:
 | 799 | - | - | - | - | - | exact | rhyme |
 | 800 | - | - | - | - | - | exact | rhyme |
 | 801 | - | - | - | - | - | exact | rhyme |
+| 802 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -327,12 +329,13 @@ How to read the matrix:
   A UID ingest (799) audits ingest invariants.
   An append-only (800) audits seqs and links.
   A signed ledger (801) audits signatures too.
+  A key rotation sim (802) simulates time-bound keys.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 78 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 79 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
