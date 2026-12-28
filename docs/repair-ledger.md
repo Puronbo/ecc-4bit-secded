@@ -3328,6 +3328,18 @@ the body.
 | import | returns body if valid |
 | roundtrip | import(export(obj)) == obj |
 
+## REAL-816: legacy census
+
+`tools/legacy_census_identity.py` counts records by kind (native-recovery,
+pre-v4, v4) and reports whether it is safe to retire legacy readers.
+
+| Case | Result |
+| --- | --- |
+| census | counts per kind |
+| safe | no native-recovery and no pre-v4 |
+| unknown kind | counted but does not block safety |
+| empty | safe |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

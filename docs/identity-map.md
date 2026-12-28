@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-815) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-816) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -124,6 +124,7 @@ datum is the final anchor in every exact result below.
 | 813 | Do ledger entries reference valid keys? | `key_ref_identity.py` | unknown key, revoked key used, duplicate entry id | revoked key used after revocation time |
 | 814 | Is a public key well-formed? | `pubkey_fingerprint_identity.py` | hex format, 32 or 64 bytes, sha256 fingerprint | fingerprint of decoded bytes |
 | 815 | Does a snapshot manifest round-trip? | `snapshot_manifest_identity.py` | export, verify, import, roundtrip, tampered | checksum protects body |
+| 816 | Can legacy readers be retired? | `legacy_census_identity.py` | census by kind, safe if no native-recovery/pre-v4 | unknown kind counted |
 
 ## 3. Perspectives
 
@@ -236,6 +237,7 @@ any new tool:
 | 813 | - | - | - | - | - | exact | rhyme |
 | 814 | - | - | - | - | - | exact | rhyme |
 | 815 | - | - | - | - | - | exact | rhyme |
+| 816 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -369,12 +371,13 @@ How to read the matrix:
   A key ref (813) audits key references.
   A pubkey fingerprint (814) lints keys.
   A snapshot manifest (815) protects exports.
+  A legacy census (816) counts legacy records.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 92 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 93 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
