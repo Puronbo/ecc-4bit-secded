@@ -3141,6 +3141,18 @@ digests.
 | gap | no missing seqs |
 | link/digest | valid links and matching digests |
 
+## REAL-801: signed ledger audit
+
+`tools/signed_ledger_identity.py` audits a signed ledger: links, digests,
+duplicate seqs and signatures (via a shared secret per key).
+
+| Case | Result |
+| --- | --- |
+| link | prev_hash matches previous hash |
+| digest | hash matches recomputed digest |
+| signature | sig matches recomputed signature |
+| unknown key | key_id not in keys |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

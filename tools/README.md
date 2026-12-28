@@ -102,8 +102,9 @@ first; every tool has one.
 | `rollover_carry_identity.py` | rollover carry tracks carried commits |
 | `uid_ingest_identity.py` | UID ingest audits ingest invariants |
 | `append_only_identity.py` | append-only audits seqs and links |
+| `signed_ledger_identity.py` | signed ledger audits signatures too |
 
-The identity tools (REAL-724 to REAL-800) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-801) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -211,4 +212,5 @@ python3 tools/uid_binding_identity.py run
 python3 tools/rollover_carry_identity.py run
 python3 tools/uid_ingest_identity.py run
 python3 tools/append_only_identity.py run
+python3 tools/signed_ledger_identity.py run
 ```
