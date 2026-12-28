@@ -3845,10 +3845,10 @@ count, and a missing README row or command.
 
 ## REAL-856: combined identity audit pipeline
 
-`tools/combined_identity_audit_pipeline_identity.py` runs five identity
+`tools/combined_identity_audit_pipeline_identity.py` runs six identity
 audits on one sample record: issuer-subject, JWT algorithm, OIDC nonce,
-DPoP proof, and token time. It returns each tool result together and
-lists the failed tools.
+DPoP proof, token time, and OIDC redirect URI. It returns each tool
+result together and lists the failed tools.
 
 | Case | Result |
 | --- | --- |
@@ -3857,6 +3857,7 @@ lists the failed tools.
 | oidc-nonce | login nonce problems |
 | dpop | proof claim and replay problems |
 | token-time | expiry and clock problems |
+| oidc-redirect | redirect URI exact-match problems |
 | ok | all audits pass on one record |
 
 ## REAL-857: OIDC redirect URI policy audit

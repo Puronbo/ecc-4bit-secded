@@ -2,11 +2,13 @@
 """Combined identity audit pipeline: run several audits on one record.
 
 One identity record can fail in several ways at once. This tool runs
-the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, and token
-time audits on one sample record and returns each result together.
+the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
+and OIDC redirect URI audits on one sample record and returns each
+result together.
 
   sample        dict with policy, tokens, flows, proof, request,
-                seen, claims, time_policy, records
+                seen, claims, time_policy, records,
+                redirect_policy, redirect_uri
   audit         list of (tool name, problems) pairs
   ok            True if every audit has no problems
   failed        tools with at least one problem
@@ -28,6 +30,7 @@ import identity_token_time_policy_identity as times
 import issuer_subject_namespace_audit_identity as issuer
 import jwt_algorithm_policy_identity as jwt
 import oidc_nonce_policy_identity as oidc
+import oidc_redirect_uri_policy_identity as redirect
 
 
 def audit(sample):
@@ -41,6 +44,9 @@ def audit(sample):
                                            sample.get("seen", set()))))
     out.append(("token-time", times.lifetime_problems(
         sample.get("claims", {}), sample.get("time_policy", {}))))
+    out.append(("oidc-redirect", redirect.audit(
+        sample.get("redirect_policy", {}),
+        sample.get("redirect_uri", ""))))
     return out
 
 
@@ -71,6 +77,11 @@ def sample_record():
         "claims": {"iat": 900, "exp": 1900},
         "time_policy": {"now": 1000, "max_lifetime": 3600,
                         "max_skew": 60},
+        "redirect_policy": {
+            "registered": ["https://a.example/callback"],
+            "allow_localhost_http": True,
+        },
+        "redirect_uri": "https://a.example/callback",
     }
 
 
@@ -108,11 +119,19 @@ def selftest():
     assert "oidc-nonce" in names2
     assert "dpop" in names2
     assert "token-time" in names2
+    # bad redirect URI: unregistered prefix
+    bad3 = sample_record()
+    bad3["redirect_uri"] = "https://a.example/callback/evil"
+    names3 = failed(bad3)
+    assert "oidc-redirect" in names3
+    assert len(names3) == 1
     out = audit(good)
     assert [name for name, _ in out] == [
-        "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time"]
+        "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
+        "oidc-redirect"]
     print("selftest PASS")
-    print("  issuer-subject, jwt, oidc-nonce, dpop, token-time")
+    print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
+    print("  oidc-redirect")
     print("  all ok, single failure, multi failure")
     return 0
 
