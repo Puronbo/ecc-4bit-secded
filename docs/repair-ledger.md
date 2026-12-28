@@ -2745,9 +2745,25 @@ collapses nothing. An empty or single observation is handled.
 | small window | no collapse |
 | edge | empty and single handled |
 
+## REAL-772: interruption counter for human touches
+
+`tools/interruption_counter_identity.py` counts human touches per closed
+case and tags each extra touch by cause. On a sample of 5 low-risk cases,
+80% have at most one human touch. Extra touches are tagged (missing info,
+approval, review, sign-off). Empty cases and missing causes are handled.
+
+| Case | Result |
+| --- | --- |
+| cases | 6 cases, 5 low risk |
+| count | human touches per case |
+| extra | touches after the first, tagged by cause |
+| tags | missing info, approval, review, sign-off |
+| low-risk | 80% have at most one human touch |
+| edge | empty and missing cause handled |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-771 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-772 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-771) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-772) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -80,6 +80,7 @@ datum is the final anchor in every exact result below.
 | 769 | Can a rotation chain be verified end to end in one pass? | `rotation_walk_identity.py` | walk releases 1..4; active key, signature, notes, revocations per release; clean chain passes all 4; revoked-key release fails; forged root passes locally, fails against stored datum; one flip repairs | one pass, one result |
 | 770 | Can a repair's cost be metered per method? | `cost_meter_identity.py` | 8-node lineage; full rebuild 13792 units; path repair 6896 units; path cheaper; a 1-bit flip repairs | cost is estimated, not measured |
 | 771 | Can repeated observations be quieted by a time window? | `quiet_window_identity.py` | 9 observations collapse to 4 entries (56% reduction); distinct classes preserved; small window collapses nothing; empty and single handled | a real change inside the window can be hidden |
+| 772 | Can human touches per case be counted and tagged? | `interruption_counter_identity.py` | 6 cases, 5 low risk; human touches counted; extra touches tagged by cause; 80% of low-risk cases have at most one human touch; empty and missing cause handled | tags are free text; a vague cause hides the reason |
 
 ## 3. Perspectives
 
@@ -148,6 +149,7 @@ any new tool:
 | 769 | exact | exact | exact | exact | exact | exact | rhyme |
 | 770 | exact | exact | exact | exact | exact | - | rhyme |
 | 771 | exact | exact | - | exact | exact | - | rhyme |
+| 772 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -228,12 +230,14 @@ How to read the matrix:
   the path method costs less than a full rebuild.
   A quiet window (771) collapses repeats inside a time window; rows fall
   56% on the sample stream.
+  An interruption counter (772) counts human touches per case and tags
+  each extra touch by cause; 80% of low-risk cases have one touch.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 48 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 49 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -327,7 +331,8 @@ links and 10 dependent claims; a base choice node records which base a
  reason string explains it; the merge generalizes to N branches;
  redundant copies vote; a Merkle prefix proves outside claims; a rotation
  walk verifies a chain end to end; a cost meter records repair cost; a
- quiet window cuts noise; cost and noise are measured; the person behind
+ quiet window cuts noise; an interruption counter counts human touches;
+ cost and noise are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a
