@@ -3217,6 +3217,18 @@ mismatches.
 | stale anchor | source is empty or None |
 | category total | count mismatch per category |
 
+## REAL-807: replay differential harness
+
+`tools/replay_diff_identity.py` compares UID and legacy planner outputs.
+It reports missing, duplicate, mismatched and extra decisions.
+
+| Case | Result |
+| --- | --- |
+| missing | legacy decision absent in uid |
+| duplicate | same id twice in uid |
+| mismatch | different result for same id |
+| extra | uid decision absent in legacy |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

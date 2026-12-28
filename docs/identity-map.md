@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-806) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-807) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -115,6 +115,7 @@ datum is the final anchor in every exact result below.
 | 804 | Are ECC inputs fuzzed for bad values? | `ecc_fuzz_identity.py` | 8 vectors, 4 categories: bad hex, wrong length, empty, boundary | inputs only, no ECC |
 | 805 | Do UID and content decisions agree? | `shadow_triage_identity.py` | mismatches grouped by result pair; total, mismatches, agreement rate | gate before cutover |
 | 806 | Is the inventory free of drift? | `inventory_drift_identity.py` | duplicate/missing/extra ids, stale anchors, category totals | inventory must match expected |
+| 807 | Do UID and legacy planners agree? | `replay_diff_identity.py` | missing, duplicate, mismatched, extra decisions | no loss, no duplicates |
 
 ## 3. Perspectives
 
@@ -218,6 +219,7 @@ any new tool:
 | 804 | - | - | - | - | - | exact | rhyme |
 | 805 | - | - | - | - | - | exact | rhyme |
 | 806 | - | - | - | - | - | exact | rhyme |
+| 807 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -342,12 +344,13 @@ How to read the matrix:
   An ECC fuzz (804) builds adversarial vectors.
   A shadow triage (805) groups UID/content mismatches.
   An inventory drift (806) checks rule ids and totals.
+  A replay diff (807) compares planners.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 83 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 84 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
