@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-825) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-826) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -134,6 +134,7 @@ datum is the final anchor in every exact result below.
 | 823 | Are lifecycle sequences valid? | `lifecycle_anomaly_identity.py` | missing register, before register, after revoke, duplicate | lifecycle anomaly |
 | 824 | Which records are affected by revocation? | `revocation_impact_identity.py` | impact list, count, unknown key, empty | revocation impact |
 | 825 | Are ledger records consistent? | `ledger_consistency_identity.py` | store id, session, lineage, self lineage | ledger consistency |
+| 826 | Are snapshot records valid? | `snapshot_audit_identity.py` | uid format, duplicate uid/binding, metadata | snapshot audit |
 
 ## 3. Perspectives
 
@@ -256,6 +257,7 @@ any new tool:
 | 823 | - | - | - | - | - | exact | rhyme |
 | 824 | - | - | - | - | - | exact | rhyme |
 | 825 | - | - | - | - | - | exact | rhyme |
+| 826 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -399,12 +401,13 @@ How to read the matrix:
   A lifecycle anomaly (823) checks sequences.
   A revocation impact (824) lists affected records.
   A ledger consistency (825) checks records.
+  A snapshot audit (826) checks snapshots.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 102 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 103 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

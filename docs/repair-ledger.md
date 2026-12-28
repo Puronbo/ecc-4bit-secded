@@ -3450,6 +3450,18 @@ session and conversation ownership, and lineage links.
 | lineage | parent must exist |
 | self lineage | record cannot be its own parent |
 
+## REAL-826: snapshot audit
+
+`tools/snapshot_audit_identity.py` audits snapshot records for UID format,
+duplicate UIDs and bindings, and required metadata keys.
+
+| Case | Result |
+| --- | --- |
+| bad uid | uid not 32 hex chars |
+| duplicate uid | same uid twice |
+| duplicate binding | same binding twice |
+| missing meta | required key absent |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
