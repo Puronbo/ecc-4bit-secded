@@ -80,8 +80,9 @@ first; every tool has one.
 | `timestamp_bind_identity.py` | timestamp bind checks that signing time sits in signed bytes |
 | `key_custody_identity.py` | key custody tracks holders, issue and revoke |
 | `coercion_scope_identity.py` | coercion scope lists attacks a signature cannot see |
+| `evidence_subrecord_identity.py` | evidence sub-record attaches proof to a claim |
 
-The identity tools (REAL-724 to REAL-778) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-779) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -167,4 +168,5 @@ python3 tools/forge_quote_identity.py run
 python3 tools/timestamp_bind_identity.py run
 python3 tools/key_custody_identity.py run
 python3 tools/coercion_scope_identity.py run
+python3 tools/evidence_subrecord_identity.py run
 ```

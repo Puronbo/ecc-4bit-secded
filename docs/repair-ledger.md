@@ -2855,6 +2855,20 @@ replay, backdated timestamp). The tool states the assurance level plainly.
 | check | each in-scope attack names a control |
 | honest | a signature proves origin and integrity only |
 
+## REAL-779: evidence sub-record for claims
+
+`tools/evidence_subrecord_identity.py` adds an evidence object to a claim.
+Evidence carries a type (required), an optional source id, and check
+details (check_id and time). A claim with evidence is distinguishable from
+one without.
+
+| Case | Result |
+| --- | --- |
+| make | evidence with type, id, checks |
+| valid | type must be one of four known types |
+| attach | refused if evidence is invalid |
+| has | true only if evidence is present and valid |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
