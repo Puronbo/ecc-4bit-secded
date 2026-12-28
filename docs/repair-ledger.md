@@ -3438,6 +3438,18 @@ revoked key and counts them. Evidence is not modified.
 | unknown key | not included |
 | empty | no impact |
 
+## REAL-825: ledger consistency
+
+`tools/ledger_consistency_identity.py` audits ledger records for store id,
+session and conversation ownership, and lineage links.
+
+| Case | Result |
+| --- | --- |
+| store id | must be present |
+| session | session maps to one conversation |
+| lineage | parent must exist |
+| self lineage | record cannot be its own parent |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

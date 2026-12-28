@@ -126,8 +126,9 @@ first; every tool has one.
 | `order_audit_identity.py` | order audit checks event order |
 | `lifecycle_anomaly_identity.py` | lifecycle anomaly checks sequences |
 | `revocation_impact_identity.py` | revocation impact lists affected records |
+| `ledger_consistency_identity.py` | ledger consistency checks records |
 
-The identity tools (REAL-724 to REAL-824) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-825) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -259,4 +260,5 @@ python3 tools/ec_point_identity.py run
 python3 tools/order_audit_identity.py run
 python3 tools/lifecycle_anomaly_identity.py run
 python3 tools/revocation_impact_identity.py run
+python3 tools/ledger_consistency_identity.py run
 ```
