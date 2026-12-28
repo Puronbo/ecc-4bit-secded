@@ -3353,6 +3353,18 @@ bad signature format, duplicate proof ids.
 | created | proof time < created |
 | sig format | must be 64 hex chars |
 
+## REAL-818: schema audit
+
+`tools/schema_audit_identity.py` audits records against a schema of
+required fields and expected types.
+
+| Case | Result |
+| --- | --- |
+| missing | required field absent |
+| wrong type | field type mismatch |
+| not a dict | record is not a dict |
+| extra | extra fields allowed |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

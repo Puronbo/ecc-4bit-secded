@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-817) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-818) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -126,6 +126,7 @@ datum is the final anchor in every exact result below.
 | 815 | Does a snapshot manifest round-trip? | `snapshot_manifest_identity.py` | export, verify, import, roundtrip, tampered | checksum protects body |
 | 816 | Can legacy readers be retired? | `legacy_census_identity.py` | census by kind, safe if no native-recovery/pre-v4 | unknown kind counted |
 | 817 | Do proofs respect key validity over time? | `proof_timeline_identity.py` | unknown key, revocation, created, sig format, duplicate id | proofs checked against key timeline |
+| 818 | Do records match the schema? | `schema_audit_identity.py` | required fields, types, not-a-dict, extra allowed | schema-driven validation |
 
 ## 3. Perspectives
 
@@ -240,6 +241,7 @@ any new tool:
 | 815 | - | - | - | - | - | exact | rhyme |
 | 816 | - | - | - | - | - | exact | rhyme |
 | 817 | - | - | - | - | - | exact | rhyme |
+| 818 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -375,12 +377,13 @@ How to read the matrix:
   A snapshot manifest (815) protects exports.
   A legacy census (816) counts legacy records.
   A proof timeline (817) audits proofs over time.
+  A schema audit (818) checks record fields.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 94 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 95 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
