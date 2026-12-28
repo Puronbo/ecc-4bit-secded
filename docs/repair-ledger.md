@@ -3607,6 +3607,18 @@ required fields, key existence, timestamps and signature format.
 | created | item before key created |
 | revocation | item after revocation |
 
+## REAL-839: malformed fixture
+
+`tools/malformed_fixture_identity.py` generates valid and malformed
+ledger records for parser and audit testing.
+
+| Case | Result |
+| --- | --- |
+| valid | well-formed records |
+| missing field | record lacks required field |
+| bad type | field has wrong type |
+| duplicate id | same id twice |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

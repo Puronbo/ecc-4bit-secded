@@ -140,8 +140,9 @@ first; every tool has one.
 | `fixture_runner_identity.py` | fixture runner runs fixtures |
 | `replay_diff_harness_identity.py` | replay diff harness compares replays |
 | `evidence_bundle_identity.py` | evidence bundle audits bundles |
+| `malformed_fixture_identity.py` | malformed fixture generates fixtures |
 
-The identity tools (REAL-724 to REAL-838) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-839) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -287,4 +288,5 @@ python3 tools/append_audit_identity.py run
 python3 tools/fixture_runner_identity.py run
 python3 tools/replay_diff_harness_identity.py run
 python3 tools/evidence_bundle_identity.py run
+python3 tools/malformed_fixture_identity.py run
 ```
