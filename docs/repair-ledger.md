@@ -3859,9 +3859,27 @@ lists the failed tools.
 | token-time | expiry and clock problems |
 | ok | all audits pass on one record |
 
+## REAL-857: OIDC redirect URI policy audit
+
+`tools/oidc_redirect_uri_policy_identity.py` checks that an OIDC client
+registers exact redirect URIs and that a request URI equals one of them.
+It flags a wildcard, a fragment, userinfo, a non-loopback plain http URL,
+a case-only difference, and an unregistered URI. Loopback http can be
+allowed by policy.
+
+| Case | Result |
+| --- | --- |
+| exact | URI equals one registered value |
+| unregistered | prefix, suffix, or host change |
+| wildcard | `*` in a registered or request URI |
+| shape | fragment, userinfo, or missing host |
+| scheme | plain http on a non-loopback host, or other scheme |
+| policy | no registered URI, duplicate, or empty registered URI |
+| ok | URI and policy pass every check |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-857 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
