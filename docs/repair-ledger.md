@@ -2711,9 +2711,26 @@ One flip in the sealed key anchor repairs.
 | forged root | passes locally, fails against stored datum |
 | fault | one flip in the sealed key anchor repairs |
 
+## REAL-770: cost meter for repairs
+
+`tools/cost_meter_identity.py` records three cost parts per repair: bytes
+read, bytes written, and calls made. On an 8-node lineage, a full rebuild
+costs 13792 units, while a path repair of one node costs 6896 units. The
+path method is cheaper. A 1-bit flip in the sealed lineage repairs. Cost
+is estimated, not measured on real hardware.
+
+| Case | Result |
+| --- | --- |
+| lineage | 8 nodes, one sealed datum |
+| full | rebuild all nodes: 13792 units |
+| path | rebuild one node and its path: 6896 units |
+| compare | path cheaper than full |
+| fault | one bit flipped in the sealed lineage repairs |
+| limit | cost is estimated, not measured |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-769 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-770 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

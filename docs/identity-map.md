@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-769) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-770) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -78,6 +78,7 @@ datum is the final anchor in every exact result below.
 | 767 | Can a prefix of outside claims be proven against one root? | `merkle_prefix_identity.py` | Merkle tree over 8 outside claims; prefix of 4 dedups and saves 160 bytes; prefix of 6 dedups further; every claim in the prefix verifies; a zeroed sibling fails | shows membership, not truth of each claim |
 | 768 | Can a reason string beside the policy explain why? | `reason_string_identity.py` | human-readable reason stored beside the policy; not in record or node; checked for presence and minimum length (8); missing or short reason fails; changing the reason does not change the node datum | reason explains the rule, not the choice |
 | 769 | Can a rotation chain be verified end to end in one pass? | `rotation_walk_identity.py` | walk releases 1..4; active key, signature, notes, revocations per release; clean chain passes all 4; revoked-key release fails; forged root passes locally, fails against stored datum; one flip repairs | one pass, one result |
+| 770 | Can a repair's cost be metered per method? | `cost_meter_identity.py` | 8-node lineage; full rebuild 13792 units; path repair 6896 units; path cheaper; a 1-bit flip repairs | cost is estimated, not measured |
 
 ## 3. Perspectives
 
@@ -144,6 +145,7 @@ any new tool:
 | 767 | exact | exact | exact | exact | exact | exact | rhyme |
 | 768 | exact | exact | exact | exact | - | exact | rhyme |
 | 769 | exact | exact | exact | exact | exact | exact | rhyme |
+| 770 | exact | exact | exact | exact | exact | - | rhyme |
 
 How to read the matrix:
 
@@ -220,12 +222,14 @@ How to read the matrix:
   presence and minimum length.
   A rotation walk (769) verifies a full key rotation chain end to end in
   one pass.
+  A cost meter (770) records bytes read, written and calls per repair;
+  the path method costs less than a full rebuild.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 46 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 47 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -318,8 +322,8 @@ links and 10 dependent claims; a base choice node records which base a
  structures carry the same set; a policy beside the record says why; a
  reason string explains it; the merge generalizes to N branches;
  redundant copies vote; a Merkle prefix proves outside claims; a rotation
- walk verifies a chain end to end; cost and noise are measured; the person
- behind
+ walk verifies a chain end to end; a cost meter records repair cost; cost
+ and noise are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a
