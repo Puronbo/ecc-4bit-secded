@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-794) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-795) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -103,6 +103,7 @@ datum is the final anchor in every exact result below.
 | 792 | Is a key within its lifecycle and rotation policy? | `key_lifecycle_identity.py` | 5 states, allowed transitions, stale active key, rotated needs day | rotation window 90 days |
 | 793 | Is ledger serialization deterministic? | `canonical_serial_identity.py` | canonical sorted keys, digest, equal, list order preserved | same content same digest |
 | 794 | Is the exported bundle consistent? | `bundle_audit_identity.py` | missing key ref, duplicate proof id, revocation anomaly, proof before key | proofs respect keys |
+| 795 | Is the frontier set well-formed? | `frontier_lineage_identity.py` | missing owner, orphan entry, orphan child, duplicate frontier id | frontiers need owners |
 
 ## 3. Perspectives
 
@@ -194,6 +195,7 @@ any new tool:
 | 792 | - | - | - | - | - | exact | rhyme |
 | 793 | - | - | - | - | - | exact | rhyme |
 | 794 | - | - | - | - | - | exact | rhyme |
+| 795 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -306,12 +308,13 @@ How to read the matrix:
   A key lifecycle (792) checks key states and rotation.
   A canonical serial (793) gives a stable digest.
   A bundle audit (794) checks proofs against keys.
+  A frontier lineage (795) audits frontier ownership.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 71 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 72 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

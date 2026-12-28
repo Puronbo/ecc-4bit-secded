@@ -3065,6 +3065,18 @@ revocation-time anomalies.
 | revocation | proof time after key revoked |
 | created | proof time before key created |
 
+## REAL-795: frontier lineage audit
+
+`tools/frontier_lineage_identity.py` audits a frontier set for missing
+owners, orphan entries, orphan children and duplicate frontier ids.
+
+| Case | Result |
+| --- | --- |
+| owner | every frontier needs an owner |
+| entry | every entry needs a known frontier |
+| child | every child needs a known parent |
+| duplicate | no duplicate frontier ids |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
