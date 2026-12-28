@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-796) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-797) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -105,6 +105,7 @@ datum is the final anchor in every exact result below.
 | 794 | Is the exported bundle consistent? | `bundle_audit_identity.py` | missing key ref, duplicate proof id, revocation anomaly, proof before key | proofs respect keys |
 | 795 | Is the frontier set well-formed? | `frontier_lineage_identity.py` | missing owner, orphan entry, orphan child, duplicate frontier id | frontiers need owners |
 | 796 | Does a commit proof verify? | `commit_proof_verify_identity.py` | digest, count limit, compatible version, legacy flag | version 3 is legacy |
+| 797 | Are UID bindings consistent? | `uid_binding_identity.py` | inconsistent UIDs, content fallback, duplicate binding | one UID per entity |
 
 ## 3. Perspectives
 
@@ -198,6 +199,7 @@ any new tool:
 | 794 | - | - | - | - | - | exact | rhyme |
 | 795 | - | - | - | - | - | exact | rhyme |
 | 796 | - | - | - | - | - | exact | rhyme |
+| 797 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -312,12 +314,13 @@ How to read the matrix:
   A bundle audit (794) checks proofs against keys.
   A frontier lineage (795) audits frontier ownership.
   A commit-proof verify (796) checks digest, count, version.
+  A UID binding (797) audits consistent bindings.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 73 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 74 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

@@ -3090,6 +3090,19 @@ Legacy versions are flagged.
 | version_ok | version in compatible set |
 | legacy | version 3 is legacy |
 
+## REAL-797: UID binding audit
+
+`tools/uid_binding_identity.py` audits bindings for inconsistent UIDs
+(same entity, different UID) and content fallback (no UID but content).
+It also flags duplicate bindings.
+
+| Case | Result |
+| --- | --- |
+| inconsistent | entity bound to more than one UID |
+| fallback | binding with no UID but content |
+| duplicate | same binding twice |
+| valid | audit returns no problems |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
