@@ -65,8 +65,9 @@ first; every tool has one.
 | `merkle_path_identity.py` | Merkle path for a parent, child, or range; dedup saves bytes |
 | `archive_prefix_identity.py` | archive the pruned prefix under its own anchor; rebuilds full |
 | `two_structure_identity.py` | tree for parents plus chain for order; same set; cost doubles |
+| `policy_check_identity.py` | policy check for why beside the record; rule on basis |
 
-The identity tools (REAL-724 to REAL-763) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-764) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -137,4 +138,5 @@ python3 tools/checkpoint_identity.py run
 python3 tools/merkle_path_identity.py run
 python3 tools/archive_prefix_identity.py run
 python3 tools/two_structure_identity.py run
+python3 tools/policy_check_identity.py run
 ```

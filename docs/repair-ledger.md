@@ -2598,9 +2598,28 @@ datum only. A 1-bit flip in the tree repairs.
 | fault | one bit flipped in the sealed tree repairs |
 | limit | each structure checks one thing; neither checks the other |
 
+## REAL-764: policy check for why beside the record
+
+`tools/policy_check_identity.py` checks a rule on the stored basis, stored
+beside the record. A record says what was chosen. A policy beside it says
+why. The policy is not inside the record, so it does not change the node
+datum. It proves the rule, not that the choice was right. Policy passes
+for bases B and new, fails for A (under a rule that forbids A). A basis
+change keeps the node exact but fails the policy. The outside datum still
+catches a changed record.
+
+| Case | Result |
+| --- | --- |
+| record | node is exact for its own record |
+| basis | where each chosen value came from: A, B, or new |
+| policy | a rule on the basis, stored beside the record |
+| pass | bases B and new pass; basis A fails |
+| rhyme | policy proves the rule, not that the choice was right |
+| anchor | outside datum catches a changed record or basis |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-763 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-764 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
