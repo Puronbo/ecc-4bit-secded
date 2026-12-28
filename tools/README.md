@@ -131,8 +131,9 @@ first; every tool has one.
 | `continuity_audit_identity.py` | continuity audit checks chains |
 | `invariant_audit_identity.py` | invariant audit checks invariants |
 | `tamper_audit_identity.py` | tamper audit checks tampering |
+| `jsonl_chain_identity.py` | JSONL chain checks JSONL |
 
-The identity tools (REAL-724 to REAL-829) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-830) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -269,4 +270,5 @@ python3 tools/snapshot_audit_identity.py run
 python3 tools/continuity_audit_identity.py run
 python3 tools/invariant_audit_identity.py run
 python3 tools/tamper_audit_identity.py run
+python3 tools/jsonl_chain_identity.py run
 ```

@@ -3498,6 +3498,18 @@ events by recomputing hashes and checking sequence continuity.
 | seq gap/extra | non-consecutive sequence |
 | bad genesis | first event prev_hash wrong |
 
+## REAL-830: JSONL chain audit
+
+`tools/jsonl_chain_identity.py` parses JSONL text and audits ordering,
+hash links, duplicate ids and tampering.
+
+| Case | Result |
+| --- | --- |
+| parse error | invalid JSON line |
+| hash mismatch | hash does not match payload |
+| broken link | prev_hash != prior hash |
+| duplicate id | same id twice |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

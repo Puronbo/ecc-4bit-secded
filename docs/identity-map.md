@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-829) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-830) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -138,6 +138,7 @@ datum is the final anchor in every exact result below.
 | 827 | Is the chain continuous? | `continuity_audit_identity.py` | seq gap, broken continuity, duplicate id/seq | continuity audit |
 | 828 | Do ledger invariants hold? | `invariant_audit_identity.py` | duplicate id, missing field, broken parent, revoke w/o register | invariant audit |
 | 829 | Are events tampered? | `tamper_audit_identity.py` | tampered hash, removed/inserted, seq gap, bad genesis | tamper audit |
+| 830 | Is the JSONL chain valid? | `jsonl_chain_identity.py` | parse error, hash mismatch, broken link, duplicate id | JSONL chain |
 
 ## 3. Perspectives
 
@@ -264,6 +265,7 @@ any new tool:
 | 827 | - | - | - | - | - | exact | rhyme |
 | 828 | - | - | - | - | - | exact | rhyme |
 | 829 | - | - | - | - | - | exact | rhyme |
+| 830 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -411,12 +413,13 @@ How to read the matrix:
   A continuity audit (827) checks chains.
   An invariant audit (828) checks invariants.
   A tamper audit (829) checks tampering.
+  A JSONL chain (830) checks JSONL.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 106 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 107 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
