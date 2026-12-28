@@ -3730,6 +3730,22 @@ Confusable handles are not merged; each stays its own identity.
 | mixed script | handle uses more than one script |
 | ok | no confusable or mixed-script handles |
 
+## REAL-849: identity number-theory payload scan
+
+`tools/identity_number_theory_payload_scan_identity.py` reads an identity
+identifier as an integer and scans for candidate hidden payloads: low bits,
+residues modulo small primes, and digits in other bases (including a
+letter view). A candidate is a hint, not proof: coincidence is possible.
+No identity is collapsed; the raw value stays the identity key.
+
+| Case | Result |
+| --- | --- |
+| low bits | last n bits of the value |
+| residue | value mod m |
+| base-N | digits of the value in a base |
+| ascii runs | printable runs inside a representation |
+| ok | no alignment, divisibility, or text markers |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
