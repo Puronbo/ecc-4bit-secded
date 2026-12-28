@@ -2300,9 +2300,68 @@ present generator. The audit recomputes the entries from `SPEC.md` instead.
 The tool needs no compiler. It reads `src/ecc64_tables.h`, `src/ecc.c` and
 `tools/gen_tables.py`, and calls the Python binding for the library checks.
 
+## REAL-754: root set rotation by a quorum of the old roots
+
+`tools/root_rotation_identity.py` closes rank 1 of the idea map. In REAL-752
+the root set is fixed in the sealed key anchor: no root key can retire and
+no new root can join. This tool adds root change notes to the same anchor:
+
+```
+root_changes  [{from, old, new, threshold, signers}]
+              old      names of the active root set
+              new      the next root set
+              signers  {name: sig} by k of the old roots
+```
+
+A change note is checked against the set that it retires: the `old` names
+must equal the active set, and k of that set must sign, where k is its
+threshold. A root action (recovery note, revocation, or a later change) is
+checked against the set that is active at its own `from` release. A root
+that is no longer active is named, and its signature does not count.
+
+| Object | Size |
+| --- | --- |
+| base anchor (3 roots, 2 keys, no change) | 1460 raw, 1656 sealed bytes |
+| owner anchor (root change from release 3, recovery note from 5) | 4345 raw, 4905 sealed bytes (+2885 raw, +3249 sealed) |
+| root change note | 908 raw bytes, two signatures (512 hex chars) |
+| release 5 package | 6786 raw, 7650 sealed bytes (same as REAL-751 and REAL-752) |
+
+Key datums change on each run (fresh keys). Sizes do not change.
+
+| Test | Result |
+| --- | --- |
+| owner anchor: release 1 by alice0, release 5 by alice1 (note signed by s1, s2) | both verify; release 5 by alice0: `key of alice is not active at release 5 (key from release 1)` |
+| change signed by one old root (r1) | `root change 0 has 1 of 2 required root signatures` |
+| forged second signer (r1 signs, a forger signs as r2) | `bad root signature from r2 in root change 0`, then 1 of 2 required |
+| edited old-name list (`old` says r1, r2) | `root change 0 names old roots r1,r2, active set is r1,r2,r3` |
+| unknown signer r9 | `unknown root signer r9 in root change 0`, then 1 of 2 required |
+| new set with threshold 4 of 3 keys | `root change 0 has a bad new root set` |
+| recovery note from release 5 signed by the old roots r1, r2 | `root r1 is not active at release 5 ...`, `root r2 ...`, then `recovery note for alice has 0 of 2 required root signatures` |
+| second change from release 6 signed by r1, r2 | both named as not active at release 6; 0 of 2 required |
+| second change from release 6 signed by s1, s2 | no problem; the set from release 6 is t1 |
+| second change with release 3 (not after the first) | `root change 1 has release 3 after 3` |
+| stolen quorum (r1, r2) changes the roots to the thief's key and signs release 5 | local check passes against the thief's key datum; against the stored key datum: `key anchor datum differs from the stored one` |
+| one bit flipped in the sealed owner anchor or release package | both repaired (545 and 850 blocks) |
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| A quorum of the old roots can change the root set | `exact` | the change verifies; release 1 and release 5 verify |
+| One old root cannot change the set | `exact` | 1 of 2 required |
+| An old root cannot act after the change | `exact` | its signature is named and does not count at release 5 and 6 |
+| A change from the new roots is accepted | `exact` | the second change from release 6 verifies |
+| A stolen quorum is harmless | `no` | it builds a full anchor; only the stored key datum catches it |
+| The first trust in the roots | `rhyme` | unchanged from REAL-751 and REAL-752 |
+| The signer is alice the person | `rhyme` | unchanged from REAL-748 |
+
+Cost: the old set, the new set (three keys each) and two signatures per
+change. The owner anchor grows by 2885 raw and 3249 sealed bytes, most of it
+the six public keys. A release package does not change: root signatures and
+changes live in the key anchor. A quorum of the old roots can rewrite the
+set, so the stored key datum stays the final check.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-753 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-754 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
