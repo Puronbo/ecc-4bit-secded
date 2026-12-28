@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-761) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-762) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -70,6 +70,7 @@ datum is the final anchor in every exact result below.
 | 759 | Can several branch tips share one anchor? | `tip_anchor_identity.py` | two branch tips TA and TB, each with a sealed lineage from the root; one outside record seals the sorted set of tip datums and names the set; dropping one tip changes the anchor datum while the tip lineage still verifies; swapping one tip datum changes the anchor datum; one bit flipped in the sealed anchor repairs | the anchor names the set, not that each tip is honest; a tip never in the set is not named |
 | 760 | What does a checkpoint at every step cost? | `checkpoint_identity.py` | on an 8-node lineage, one sealed file is the baseline; sealing a checkpoint for every prefix costs 348.33% extra sealed bytes (full re-seal of each prefix, not a delta); dropping the last checkpoint leaves a one-node gap; each checkpoint is exact for its prefix; a 1-bit flip in a checkpoint repairs | cost is a measured byte count; the gap after the last surviving checkpoint is unverified |
 | 761 | Can a parent, child, or range be proven against one root? | `merkle_path_identity.py` | binary Merkle tree over 8 leaves; parent proof for one leaf uses 3 siblings (96 bytes) and verifies; child proof for one internal node uses 2 siblings (64 bytes) and verifies; range proof for 4 leaves uses 10 deduplicated sibling entries (320 bytes) vs 12 individual (384 bytes), saving 64 bytes; a zeroed sibling fails verification | a proof shows membership, not order beyond the tree shape |
+| 762 | Can the pruned prefix of a line be archived and checked? | `archive_prefix_identity.py` | on an 8-node lineage, pruning the first 3 leaves 5 active nodes; the prefix verifies alone; the active line has one dangling parent; prefix + active rebuild the full lineage and datum; losing the archive loses the prefix check; archive + active cost 9486 sealed bytes vs 9459 full; a 1-bit flip in the archive repairs | the archive names the prefix, not that it is honest |
 
 ## 3. Perspectives
 
@@ -128,6 +129,7 @@ any new tool:
 | 759 | exact | exact | exact | exact | exact | exact | rhyme |
 | 760 | exact | exact | exact | exact | exact | - | rhyme |
 | 761 | exact | exact | exact | exact | exact | exact | rhyme |
+| 762 | exact | exact | exact | exact | exact | - | rhyme |
 
 How to read the matrix:
 
@@ -188,12 +190,14 @@ How to read the matrix:
   A Merkle path (761) proves a parent, a child, or a range against one
   root; a range proof deduplicates shared siblings and saves 64 bytes on
   4 leaves.
+  An archived prefix (762) keeps the pruned part checkable under its own
+  anchor; prefix + active rebuild the full lineage and datum.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 38 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 39 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -236,7 +240,7 @@ and the length in the anchor are now built (REAL-739).
 | Key rotation: several public keys per actor in the anchor, with a validity note | 740 H | A, O | An old signature must verify under the old key, and a revoked key must be refused |
 | A base choice node for a criss-cross merge: name which base was used (built as REAL-758) | 726, 741 | L, H | Two bases give different results; the node must record the chosen base and its result |
 | Seal several branch tips under one anchor, with a path per tip | 730, 739, 742 | L, O, C | Real history has 6 merges; each current tip needs a proof and the anchor names the set (built as REAL-759) |
-| Archive the pruned prefix under its own anchor | 736, 743 | L, O, C | The prefix must verify alone and its last node must meet R150; the cost is the stored prefix |
+| Archive the pruned prefix under its own anchor | 736, 743 | L, O, C | The prefix must verify alone and its last node must meet R150; the cost is the stored prefix (built as REAL-762) |
 | Generalize to N branches: one rule for N sides, with a basis that names any subset | 725, 744 | L, C, H | Every side adds a branch node and a parent link; measure the conflict count and decision size as sides grow |
 | A Merkle path for a parent, a child, or a range of nodes | 736, 737 C | R, L, O, C | Two paths already check a parent link (739); a range needs a multi-proof (built as REAL-761) |
 | Two structures from the same decisions: the tree for parents, the chain for order | 729, 733 H | L, H | Both must carry the same set; cost about doubles |
@@ -282,8 +286,8 @@ equals its output; the compiled binary matches the spec map on 4352 measured
 blocks; the outside datum lives in its own failure domain with 6 independent
 links and 10 dependent claims; a base choice node records which base a
  criss-cross used; several branch tips share one anchor; a Merkle path
- proves a parent, child, or range; cost and noise are measured; the person
- behind
+ proves a parent, child, or range; the pruned prefix is archived; cost and
+ noise are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a

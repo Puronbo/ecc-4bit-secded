@@ -2556,9 +2556,30 @@ and records three proofs against one root:
 Each proof recomputes the root. Sharing siblings across a range lowers
 the byte cost.
 
+## REAL-762: archive the pruned prefix under its own anchor
+
+`tools/archive_prefix_identity.py` archives the pruned prefix of a line
+under its own sealed file and anchor. On an 8-node lineage, pruning the
+first 3 nodes leaves 5 active nodes. The prefix verifies alone. The active
+line has one dangling parent (its first node's parent is in the archive).
+Prefix + active rebuild the full lineage and its datum. Losing the archive
+loses the prefix check. The archive + active cost 9486 sealed bytes vs
+9459 for the full line. A 1-bit flip in the archive repairs.
+
+| Case | Result |
+| --- | --- |
+| full | one sealed file for the whole 8-node lineage (9459 bytes) |
+| prune | drop the first 3 nodes; 5 active nodes remain |
+| archive | the pruned prefix sealed on its own (verifies alone) |
+| active | the remaining nodes sealed on their own (one dangling parent) |
+| rebuild | prefix + active reconstruct the full lineage and datum |
+| loss | archive lost -> prefix unverified |
+| cost | archive + active = 9486 bytes vs 9459 full |
+| fault | one bit flipped in the archive repairs |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-761 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-762 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
