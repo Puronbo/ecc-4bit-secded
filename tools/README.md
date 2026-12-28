@@ -128,8 +128,9 @@ first; every tool has one.
 | `revocation_impact_identity.py` | revocation impact lists affected records |
 | `ledger_consistency_identity.py` | ledger consistency checks records |
 | `snapshot_audit_identity.py` | snapshot audit checks snapshots |
+| `continuity_audit_identity.py` | continuity audit checks chains |
 
-The identity tools (REAL-724 to REAL-826) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-827) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -263,4 +264,5 @@ python3 tools/lifecycle_anomaly_identity.py run
 python3 tools/revocation_impact_identity.py run
 python3 tools/ledger_consistency_identity.py run
 python3 tools/snapshot_audit_identity.py run
+python3 tools/continuity_audit_identity.py run
 ```

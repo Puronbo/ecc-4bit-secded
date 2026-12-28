@@ -3462,6 +3462,18 @@ duplicate UIDs and bindings, and required metadata keys.
 | duplicate binding | same binding twice |
 | missing meta | required key absent |
 
+## REAL-827: continuity audit
+
+`tools/continuity_audit_identity.py` audits chain continuity: consecutive
+sequence numbers, links between events, no gaps or duplicates.
+
+| Case | Result |
+| --- | --- |
+| seq gap | missing sequence number |
+| broken continuity | prev_id != prior id |
+| duplicate id | same id twice |
+| duplicate seq | same seq twice |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
