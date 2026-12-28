@@ -2400,9 +2400,46 @@ library outside the Python standard library. The table check reuses
 `c_audit_identity.py` for the independent recompute, and `c_audit_identity.py`
 now reports that the generator matches the header.
 
+## REAL-756: build the C code and test the binary
+
+`tools/compiled_identity.py` closes the first open limit of the map. REAL-755
+made the table generator print the header exactly, but no compiler ran. This
+tool compiles `src/ecc.c` with a small harness and tests the binary. The
+build goes to a temporary directory; no file in the repository is written.
+
+| Step | Result |
+| --- | --- |
+| header against the generator | equal, 16731 bytes |
+| build | `cc -O2 -std=c99 -Wall -Wextra`, harness plus `src/ecc.c` |
+| four compiled table hashes (FNV-1a of the table bytes) | all four equal the header and the generator |
+| 4352 blocks (256 single nibble, 4096 splitmix64) | 9-byte codewords equal the Python binding 4352 of 4352 |
+| one flipped bit in each block, position `i mod 72` | value returned, `corrected = 1`, and position `bit + 1`: 4352 of 4352 |
+| two flipped bits in each block | refused 4352 of 4352 |
+| all 2556 pairs on the zero codeword | refused 2556 of 2556 |
+| `SPEC.md` (9691 bytes) through the raw buffer API | encoded bytes equal the binding; decoded bytes equal the binding and hold the file; bad index 0 |
+| a copy of the header with one edited entry | the compiled `ecc64_enc_lo` hash differs, so a build sees a header that does not match the generator |
+
+The table hash is needed because an edit can pass an XOR sum: the XOR of all
+entries of each table is zero. The hash of the bytes changes for any single
+edited entry.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| The compiled binary encodes like the spec map | `exact` on 4352 blocks | every codeword equals the binding |
+| The compiled binary repairs one flipped bit | `exact` on 4352 blocks | value, flag and position all match |
+| The compiled binary refuses two flipped bits | `exact` on 4352 blocks and 2556 zero pairs | every case refused |
+| The binary holds the generated header | `exact` | four table hashes equal the header |
+| A build catches a header that differs from the generator | `exact` | one edited entry gives a different table hash |
+| The binary equals the spec for all 2^64 blocks | `rhyme` | a sample of 4352 blocks was measured |
+| The binary has no undefined behaviour in every build | `rhyme` | one compiler, one machine, no sanitizer |
+
+Cost: two builds, about 0.2 s each, and about 2 s for the tests. The tool
+needs a C compiler (`cc` or `gcc`). If neither is present, it stops with a
+clear message.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-755 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-756 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

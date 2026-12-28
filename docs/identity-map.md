@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-755) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-756) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -63,7 +63,8 @@ datum is the final anchor in every exact result below.
 | 752 | Can one stolen root key be stopped? | `quorum_identity.py` | Root set r1, r2, r3 with threshold 2: 2 of 3 signatures verify releases 1 and 4; one signer gives `1 of 2 required`; a forged r2 and an unknown r4 are named; one stolen root key cannot revoke or rotate; a threshold rewrite to 1 and a two-key theft anchor pass locally and fail the stored key datum; quorum anchor 3722 raw / 4203 sealed bytes (+1224 sealed over 1 of 1), package unchanged | Two stolen root keys build a full anchor and only the stored key datum catches it; the threshold is a number in the sealed anchor |
 | 753 | Do the C tables and code match SPEC.md? | `c_audit_identity.py` | Four tables in `src/ecc64_tables.h` equal the SPEC.md XOR equations in 1088 of 1088 entries; 13 rule statements in the 64-bit functions of `src/ecc.c` appear the wanted number of times; the compiled library matches the spec map on 756 blocks and repairs 756 of 756 single flips; at REAL-753 the table header claimed `tools/gen_tables.py`, which was then a 43-line stub (REAL-755 rebuilt it) | The source check is a text reading; the compiled binary match is measured on 756 blocks only; the tables now rebuild byte for byte (REAL-755) |
 | 754 | Can the root set change? | `root_rotation_identity.py` | Old roots r1, r2, r3 (2 of 3) sign a change to s1, s2, s3 from release 3; a recovery note from release 5 is signed by the new roots and verifies; one old root alone fails; a forged r2, an edited old-name list, an unknown r9 and a bad new set are named; old roots cannot sign at release 5 or 6 (0 of 2); a second change from the new roots verifies; a stolen quorum rewrite passes locally and fails the stored key datum; owner anchor 4345 raw / 4905 sealed bytes (+2885 raw, +3249 sealed over the base anchor) | The root set and each change live in the sealed anchor; a stolen quorum of the active set can change it; the first trust in the roots is not proved |
-| 755 | Can the tables be rebuilt from the spec? | `generator_identity.py` | `tools/gen_tables.py` now prints the four tables from the SPEC.md equations; its output equals `src/ecc64_tables.h` byte for byte (16731 bytes, one datum); the four tables equal an independent recompute in 1088 of 1088 entries; one edited entry is named at its cell; an inserted comment line keeps the entries and fails the datum; a generator without overall parity gives 128 mismatches; two runs agree; `--check` exits 0 | The generator is checked against the SPEC.md text; no build was run; the datum is the only check on the file |
+| 755 | Can the tables be rebuilt from the spec? | `generator_identity.py` | `tools/gen_tables.py` now prints the four tables from the SPEC.md equations; its output equals `src/ecc64_tables.h` byte for byte (16731 bytes, one datum); the four tables equal an independent recompute in 1088 of 1088 entries; one edited entry is named at its cell; an inserted comment line keeps the entries and fails the datum; a generator without overall parity gives 128 mismatches; two runs agree; `--check` exits 0 | The generator is checked against the SPEC.md text; the datum is the only check on the file (a build ran at REAL-756) |
+| 756 | Does the compiled binary match the spec? | `compiled_identity.py` | `src/ecc.c` builds with `cc -O2 -std=c99 -Wall -Wextra`; four compiled table hashes (FNV-1a) equal the header and the generator; 4352 blocks encode like the Python binding, 4352 of 4352; one flipped bit in each block repairs with the right value, flag and position; two flipped bits refuse 4352 of 4352 and all 2556 zero pairs refuse; `SPEC.md` (9691 bytes) round-trips through the raw buffer API; a copied header with one edited entry gives a different table hash at build time | One compiler on one machine; no sanitizer; the match covers 4352 of 2^64 blocks; an XOR sum would miss an edit, so the check uses a hash |
 
 ## 3. Perspectives
 
@@ -116,6 +117,7 @@ any new tool:
 | 753 | exact | - | - | - | exact | - | rhyme |
 | 754 | exact | exact | exact | exact | exact | exact | rhyme |
 | 755 | exact | - | exact | - | exact | - | rhyme |
+| 756 | exact | - | - | - | exact | - | rhyme |
 
 How to read the matrix:
 
@@ -158,13 +160,14 @@ How to read the matrix:
   Root rotation (754) makes the active root set per release exact;
   a stolen quorum and the first trust in the roots stay a rhyme.
   The table generator (755) makes the header and its output one
-  exact text; a build with the new header stays a rhyme.
+  exact text. The compiled binary (756) matches the spec map on
+  4352 measured blocks; a match for all 2^64 blocks stays a rhyme.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 32 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 33 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -184,15 +187,17 @@ REAL-747 (`shape_identity.py`), the signed release is REAL-748
 (`revocation_identity.py`), the threshold quorum is REAL-752
 (`quorum_identity.py`), the C audit is REAL-753 (`c_audit_identity.py`),
 the root rotation is REAL-754 (`root_rotation_identity.py`), the table
-generator repair is REAL-755 (`generator_identity.py`), and the line count
-went into the 739 anchor.
+generator repair is REAL-755 (`generator_identity.py`), the compiled binary
+check is REAL-756 (`compiled_identity.py`), and the line count went into the
+739 anchor.
 
 No ranked idea is open. Every idea from the first list is now a tool.
-The line below stays open as a limit, not as a task:
+Two limits stay open. They need other resources, not another tool:
 
-| Idea | Closes | Perspective | Needs | Limit |
-| --- | --- | --- | --- | --- |
-| Build with the generated header and test the compiled binary | 753, 755 | R, C | a C compiler and a test build | No compiler was run here; the binary match stays measured on samples |
+| Limit | Closes | Needs | Why it stays open |
+| --- | --- | --- | --- |
+| A second compiler and a sanitizer run | 756 | another compiler and `-fsanitize=undefined` | one compiler and one machine were used here |
+| A match for all 2^64 blocks | 753, 756 | an exhaustive or formal run | the match is measured on 4352 blocks and one file |
 
 ### Possibilities the matrix makes visible
 
@@ -247,7 +252,8 @@ merge rule holds for all alphabets and sides and the repair bound holds for
 every codeword of the code; the C tables and rules equal the spec in 1088
 entries and 13 statements; a quorum of old roots changes the root set and
 old roots stop signing; the table generator prints the header and the file
-equals its output; cost and noise are measured; the person behind
+equals its output; the compiled binary matches the spec map on 4352 measured
+blocks; cost and noise are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a

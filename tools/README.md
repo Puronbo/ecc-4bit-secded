@@ -57,8 +57,9 @@ first; every tool has one.
 | `c_audit_identity.py` | C tables and code against SPEC.md; generator check |
 | `root_rotation_identity.py` | root set change by k of the old roots; old roots stop signing |
 | `generator_identity.py` | the table generator against the header; 1088 entries, drift |
+| `compiled_identity.py` | build src/ecc.c and test the binary against SPEC.md |
 
-The identity tools (REAL-724 to REAL-755) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-756) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -121,4 +122,5 @@ python3 tools/quorum_identity.py run
 python3 tools/c_audit_identity.py run
 python3 tools/root_rotation_identity.py run
 python3 tools/generator_identity.py run
+python3 tools/compiled_identity.py run
 ```
