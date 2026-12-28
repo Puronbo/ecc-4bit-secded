@@ -3691,6 +3691,18 @@ generator matrix on those columns has full rank.
 | FAIL | surviving columns are dependent |
 | too few | fewer than k survivors |
 
+## REAL-846: repair-set diversity
+
+`tools/repair_set_diversity_identity.py` audits local repair groups: a
+group is diverse when no two nodes share a failure domain; symbols with
+fewer than the required diverse groups are flagged.
+
+| Case | Result |
+| --- | --- |
+| diverse | group has no shared failure domain |
+| invalid | group shares a failure domain |
+| flagged | diverse count below minimum |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
