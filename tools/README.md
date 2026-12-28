@@ -133,8 +133,9 @@ first; every tool has one.
 | `tamper_audit_identity.py` | tamper audit checks tampering |
 | `jsonl_chain_identity.py` | JSONL chain checks JSONL |
 | `scalar_range_identity.py` | scalar range checks scalars |
+| `state_machine_identity.py` | state machine checks transitions |
 
-The identity tools (REAL-724 to REAL-831) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-832) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -273,4 +274,5 @@ python3 tools/invariant_audit_identity.py run
 python3 tools/tamper_audit_identity.py run
 python3 tools/jsonl_chain_identity.py run
 python3 tools/scalar_range_identity.py run
+python3 tools/state_machine_identity.py run
 ```

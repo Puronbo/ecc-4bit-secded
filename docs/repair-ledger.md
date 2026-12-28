@@ -3522,6 +3522,18 @@ must be an integer with 1 <= d < n (curve order).
 | too large | d >= n |
 | type | must be int, not bool |
 
+## REAL-832: state machine
+
+`tools/state_machine_identity.py` validates key lifecycle transitions:
+unregistered -> registered -> active -> revoked.
+
+| Case | Result |
+| --- | --- |
+| invalid transition | event not allowed in current state |
+| use before activate | use in registered state |
+| rotate before activate | rotate in registered state |
+| post-revoke action | any action in revoked state |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
