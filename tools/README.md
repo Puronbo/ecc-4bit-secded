@@ -109,8 +109,9 @@ first; every tool has one.
 | `shadow_triage_identity.py` | shadow triage groups UID/content mismatches |
 | `inventory_drift_identity.py` | inventory drift checks rule ids and totals |
 | `replay_diff_identity.py` | replay diff compares planners |
+| `store_lineage_identity.py` | store lineage audits the graph |
 
-The identity tools (REAL-724 to REAL-807) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-808) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -225,4 +226,5 @@ python3 tools/ecc_fuzz_identity.py run
 python3 tools/shadow_triage_identity.py run
 python3 tools/inventory_drift_identity.py run
 python3 tools/replay_diff_identity.py run
+python3 tools/store_lineage_identity.py run
 ```

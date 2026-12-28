@@ -3229,6 +3229,18 @@ It reports missing, duplicate, mismatched and extra decisions.
 | mismatch | different result for same id |
 | extra | uid decision absent in legacy |
 
+## REAL-808: store lineage auditor
+
+`tools/store_lineage_identity.py` audits a store's lineage graph for
+cycles, orphan parents, uncovered nodes and duplicate ids.
+
+| Case | Result |
+| --- | --- |
+| cycle | a path that returns to its start |
+| orphan parent | parent id does not exist |
+| uncovered | node not reachable from a root |
+| duplicate | same id twice |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
