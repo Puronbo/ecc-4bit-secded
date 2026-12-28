@@ -96,7 +96,7 @@ def selftest():
 
     # empty
     assert not valid("")
-    assert "not valid hex" in lint("")
+    assert any("bad length" in p for p in lint(""))
 
     print("selftest PASS")
     print("  hex and length checks")

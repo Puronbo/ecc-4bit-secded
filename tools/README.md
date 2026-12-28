@@ -146,6 +146,7 @@ first; every tool has one.
 | `merkle_root_identity.py` | Merkle root builds roots |
 | `snapshot_diff_identity.py` | snapshot diff compares snapshots |
 | `checkpoint_audit_identity.py` | checkpoint audit verifies checkpoints |
+| `run_all_selftests.py` | run selftest for every tool that has one |
 | `erasure_rank_identity.py` | erasure rank audits recoverability |
 | `repair_set_diversity_identity.py` | repair-set diversity audits groups |
 | `repair_window_provenance_audit_identity.py` | repair-window provenance audits windows |

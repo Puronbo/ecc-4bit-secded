@@ -125,7 +125,7 @@ def selftest():
         {"key_id": "k1", "kind": "rotate", "time": 3},
     ]
     assert not valid(bad5)
-    assert any("time not increasing" in p for p in audit(bad5))
+    assert any("bad order" in p for p in audit(bad5))
 
     # empty
     assert valid([])

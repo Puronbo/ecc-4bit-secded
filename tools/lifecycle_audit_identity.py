@@ -53,11 +53,15 @@ def chain_ok(log):
         return True
     if log[0]["prev_hash"] != "0" * 64:
         return False
-    for i in range(1, len(log)):
-        if log[i]["prev_hash"] != log[i - 1]["hash"]:
+    for i, e in enumerate(log):
+        if entry_hash(e["status"], e["reason"], e["actor"],
+                     e["seq"], e["prev_hash"]) != e["hash"]:
             return False
-        if log[i]["seq"] != log[i - 1]["seq"] + 1:
-            return False
+        if i > 0:
+            if e["prev_hash"] != log[i - 1]["hash"]:
+                return False
+            if e["seq"] != log[i - 1]["seq"] + 1:
+                return False
     return True
 
 

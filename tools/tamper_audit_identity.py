@@ -124,7 +124,7 @@ def selftest():
 
     # removed event (seq gap)
     bad3 = [chain[0], chain[2]]
-    bad3[1]["seq"] = 2
+    bad3[1]["seq"] = 3
     bad3[1]["prev_hash"] = chain[0]["hash"]
     bad3[1]["hash"] = compute_hash("c", chain[0]["hash"])
     assert not valid(bad3)
