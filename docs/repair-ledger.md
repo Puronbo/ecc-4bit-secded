@@ -3401,6 +3401,18 @@ in range and on curve y^2 = x^3 + 7 (mod p). Infinity is optional.
 | type | coordinates are ints |
 | infinity | allowed only if requested |
 
+## REAL-822: order audit
+
+`tools/order_audit_identity.py` audits event order: strictly increasing
+sequence numbers, non-decreasing timestamps, gap and duplicate detection.
+
+| Case | Result |
+| --- | --- |
+| seq gap | missing sequence number |
+| duplicate seq | same seq twice |
+| duplicate id | same id twice |
+| time regression | timestamp decreased |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
