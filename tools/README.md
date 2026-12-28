@@ -130,8 +130,9 @@ first; every tool has one.
 | `snapshot_audit_identity.py` | snapshot audit checks snapshots |
 | `continuity_audit_identity.py` | continuity audit checks chains |
 | `invariant_audit_identity.py` | invariant audit checks invariants |
+| `tamper_audit_identity.py` | tamper audit checks tampering |
 
-The identity tools (REAL-724 to REAL-828) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-829) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -267,4 +268,5 @@ python3 tools/ledger_consistency_identity.py run
 python3 tools/snapshot_audit_identity.py run
 python3 tools/continuity_audit_identity.py run
 python3 tools/invariant_audit_identity.py run
+python3 tools/tamper_audit_identity.py run
 ```

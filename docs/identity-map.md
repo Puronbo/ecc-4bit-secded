@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-828) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-829) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -137,6 +137,7 @@ datum is the final anchor in every exact result below.
 | 826 | Are snapshot records valid? | `snapshot_audit_identity.py` | uid format, duplicate uid/binding, metadata | snapshot audit |
 | 827 | Is the chain continuous? | `continuity_audit_identity.py` | seq gap, broken continuity, duplicate id/seq | continuity audit |
 | 828 | Do ledger invariants hold? | `invariant_audit_identity.py` | duplicate id, missing field, broken parent, revoke w/o register | invariant audit |
+| 829 | Are events tampered? | `tamper_audit_identity.py` | tampered hash, removed/inserted, seq gap, bad genesis | tamper audit |
 
 ## 3. Perspectives
 
@@ -262,6 +263,7 @@ any new tool:
 | 826 | - | - | - | - | - | exact | rhyme |
 | 827 | - | - | - | - | - | exact | rhyme |
 | 828 | - | - | - | - | - | exact | rhyme |
+| 829 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -408,12 +410,13 @@ How to read the matrix:
   A snapshot audit (826) checks snapshots.
   A continuity audit (827) checks chains.
   An invariant audit (828) checks invariants.
+  A tamper audit (829) checks tampering.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 105 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 106 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

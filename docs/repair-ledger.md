@@ -3486,6 +3486,18 @@ required fields, parent links, and lifecycle ordering.
 | broken parent | parent does not exist |
 | revoke w/o register | revoke before any register |
 
+## REAL-829: tamper audit
+
+`tools/tamper_audit_identity.py` detects tampered, removed or inserted
+events by recomputing hashes and checking sequence continuity.
+
+| Case | Result |
+| --- | --- |
+| tampered hash | hash does not match payload |
+| removed/inserted | broken link between events |
+| seq gap/extra | non-consecutive sequence |
+| bad genesis | first event prev_hash wrong |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
