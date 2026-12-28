@@ -2498,9 +2498,30 @@ resulting merged system.
 The node is exact for its own record. The record says what was chosen,
 not that the choice was right. A base is a decision, like a tie.
 
+## REAL-759: several branch tips under one anchor
+
+`tools/tip_anchor_identity.py` seals several branch tips under one outside
+anchor. A real history has more than one current tip. Each tip carries its
+own sealed lineage from the root. One outside record seals the sorted set of
+tip datums, and its datum names the set.
+
+| Case | Result |
+| --- | --- |
+| tips | two branch tips TA and TB, each a node with no child |
+| lineage | each tip has a sealed lineage from the root (root, branch, tip) |
+| node check | the full history verifies clean |
+| anchor | one record seals the sorted set of tip datums |
+| drop | removing one tip changes the anchor datum; the tip lineage still verifies |
+| swap | replacing one tip datum changes the anchor datum |
+| fault | one bit flipped in the sealed anchor repairs |
+| limit | the anchor names the set, not that each tip is honest |
+
+The anchor names the set. A dropped or swapped tip changes the anchor
+ datum. A tip that was never in the set is not named.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-758 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-759 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

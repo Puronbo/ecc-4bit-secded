@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-758) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-759) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -67,6 +67,7 @@ datum is the final anchor in every exact result below.
 | 756 | Does the compiled binary match the spec? | `compiled_identity.py` | `src/ecc.c` builds with `cc -O2 -std=c99 -Wall -Wextra`; four compiled table hashes (FNV-1a) equal the header and the generator; 4352 blocks encode like the Python binding, 4352 of 4352; one flipped bit in each block repairs with the right value, flag and position; two flipped bits refuse 4352 of 4352 and all 2556 zero pairs refuse; `SPEC.md` (9691 bytes) round-trips through the raw buffer API; a copied header with one edited entry gives a different table hash at build time | One compiler on one machine; no sanitizer; the match covers 4352 of 2^64 blocks; an XOR sum would miss an edit, so the check uses a hash |
 | 757 | Does the outside datum live in its own failure domain? | `outside_domain_identity.py` | 6 parent links verify from the record alone (tree domain) and 10 claims (count, root, shape header, anchor datum) need the outside datum; with the outside datum absent the tree links still verify and the 10 claims are unverified; a dropped parent link is silent to the node check but the outside domain names parent count, child count, edge count and root; one hex char changed in the stored outside datum is caught by the stored datum while the tree checks pass; the tree sealed file (5607 bytes) and the outside sealed file (207 bytes) are disjoint byte ranges | The outside datum is trusted only through the stored datum held elsewhere; a fault in the tree does not edit the outside datum and a fault in the outside datum is caught only if the stored copy survives |
 | 758 | Can a criss-cross name the base it used? | `base_choice_identity.py` | a criss-cross has two lowest common ancestors (A1 and B1) and two merge results (base A1 gives c = charlie-3, base B1 gives c = charlie-2); a base choice node stores the chosen base id, choice, basis and the merged record; the node is exact for its own record; changing the base field passes the node check alone, and the outside lineage datum catches a changed base; one bit flipped in the sealed lineage repairs | The node records what was chosen, not that the choice was right; a base is a decision, like a tie |
+| 759 | Can several branch tips share one anchor? | `tip_anchor_identity.py` | two branch tips TA and TB, each with a sealed lineage from the root; one outside record seals the sorted set of tip datums and names the set; dropping one tip changes the anchor datum while the tip lineage still verifies; swapping one tip datum changes the anchor datum; one bit flipped in the sealed anchor repairs | the anchor names the set, not that each tip is honest; a tip never in the set is not named |
 
 ## 3. Perspectives
 
@@ -122,6 +123,7 @@ any new tool:
 | 756 | exact | - | - | - | exact | - | rhyme |
 | 757 | exact | exact | exact | exact | - | - | rhyme |
 | 758 | exact | exact | exact | exact | exact | exact | rhyme |
+| 759 | exact | exact | exact | exact | exact | exact | rhyme |
 
 How to read the matrix:
 
@@ -173,12 +175,15 @@ How to read the matrix:
   The base choice node (758) records which base a criss-cross used and
   the merged result; two bases give two results; the node is exact for
   its record, and the outside datum catches a changed base.
+  Several branch tips (759) share one outside anchor that names the
+  sorted set of tip datums; a dropped or swapped tip changes the anchor
+  datum while the tip lineage still verifies.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 35 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 36 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -220,7 +225,7 @@ and the length in the anchor are now built (REAL-739).
 | A checkpoint at every step, with the last one fixed at sealing time | 738 H | L, O, C | Cost 7.50%; loss after the last checkpoint must still show |
 | Key rotation: several public keys per actor in the anchor, with a validity note | 740 H | A, O | An old signature must verify under the old key, and a revoked key must be refused |
 | A base choice node for a criss-cross merge: name which base was used (built as REAL-758) | 726, 741 | L, H | Two bases give different results; the node must record the chosen base and its result |
-| Seal several branch tips under one anchor, with a path per tip | 730, 739, 742 | L, O, C | Real history has 6 merges; each current tip needs a proof and the anchor names the set |
+| Seal several branch tips under one anchor, with a path per tip | 730, 739, 742 | L, O, C | Real history has 6 merges; each current tip needs a proof and the anchor names the set (built as REAL-759) |
 | Archive the pruned prefix under its own anchor | 736, 743 | L, O, C | The prefix must verify alone and its last node must meet R150; the cost is the stored prefix |
 | Generalize to N branches: one rule for N sides, with a basis that names any subset | 725, 744 | L, C, H | Every side adds a branch node and a parent link; measure the conflict count and decision size as sides grow |
 | A Merkle path for a parent, a child, or a range of nodes | 736, 737 C | R, L, O, C | Two paths already check a parent link (739); a range needs a multi-proof |
@@ -266,7 +271,8 @@ old roots stop signing; the table generator prints the header and the file
 equals its output; the compiled binary matches the spec map on 4352 measured
 blocks; the outside datum lives in its own failure domain with 6 independent
 links and 10 dependent claims; a base choice node records which base a
- criss-cross used; cost and noise are measured; the person behind
+ criss-cross used; several branch tips share one anchor; cost and noise
+ are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a
