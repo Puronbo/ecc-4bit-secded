@@ -2539,9 +2539,26 @@ and a 1-bit flip in a checkpoint repairs.
 | fault | one bit flipped in a checkpoint repairs |
 | limit | cost is a measured byte count, not a proof of safety |
 
+## REAL-761: Merkle path for a parent, child, or range
+
+`tools/merkle_path_identity.py` builds a binary Merkle tree over 8 leaves
+and records three proofs against one root:
+
+| Case | Result |
+| --- | --- |
+| tree | 8 leaves, 4 levels, one root |
+| parent | proof for one leaf: 3 siblings, 96 bytes, verifies |
+| child | proof for one internal node: 2 siblings, 64 bytes, verifies |
+| range | proof for 4 leaves: 10 sibling entries dedup vs 12 individual, 320 vs 384 bytes, saves 64 bytes |
+| fault | one sibling replaced with zeros fails verification |
+| limit | a proof shows membership, not order beyond the tree shape |
+
+Each proof recomputes the root. Sharing siblings across a range lowers
+the byte cost.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-760 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-761 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

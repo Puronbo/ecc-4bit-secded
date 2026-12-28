@@ -62,8 +62,9 @@ first; every tool has one.
 | `base_choice_identity.py` | base chosen in a criss-cross merge; two bases, two results |
 | `tip_anchor_identity.py` | several branch tips under one anchor; the anchor names the set |
 | `checkpoint_identity.py` | checkpoint at every step; 348.33% extra bytes on 8 nodes |
+| `merkle_path_identity.py` | Merkle path for a parent, child, or range; dedup saves bytes |
 
-The identity tools (REAL-724 to REAL-760) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-761) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -131,4 +132,5 @@ python3 tools/outside_domain_identity.py run
 python3 tools/base_choice_identity.py run
 python3 tools/tip_anchor_identity.py run
 python3 tools/checkpoint_identity.py run
+python3 tools/merkle_path_identity.py run
 ```
