@@ -77,8 +77,9 @@ first; every tool has one.
 | `cost_noise_rank_identity.py` | cost-noise ranker scores open items as cost divided by signals |
 | `fix_lifetime_identity.py` | fix-lifetime tracker reports days held per problem class |
 | `forge_quote_identity.py` | forge quote tabulates the dollar cost of forging an identity |
+| `timestamp_bind_identity.py` | timestamp bind checks that signing time sits in signed bytes |
 
-The identity tools (REAL-724 to REAL-775) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-776) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -161,4 +162,5 @@ python3 tools/interruption_counter_identity.py run
 python3 tools/cost_noise_rank_identity.py run
 python3 tools/fix_lifetime_identity.py run
 python3 tools/forge_quote_identity.py run
+python3 tools/timestamp_bind_identity.py run
 ```

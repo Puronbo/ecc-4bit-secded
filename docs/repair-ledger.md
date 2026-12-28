@@ -2811,6 +2811,21 @@ flag. Rows filter by document, kind and source.
 | filter | by document, kind, source |
 | limit | estimates from dated studies, not live markets |
 
+## REAL-776: timestamp binding for claims
+
+`tools/timestamp_bind_identity.py` checks that the signing time sits inside
+the signed bytes. A time outside the signature can be stripped, swapped or
+re-stamped. Two claims agree or disagree on time. A freshness nonce stops
+replay of a signing request.
+
+| Case | Result |
+| --- | --- |
+| inside signature | verify holds; tampering time breaks it |
+| outside signature | verify holds; tampering time does not break it |
+| agree | two claims share one signing time |
+| disagree | two claims with different signing times |
+| nonce | first use allowed; replay rejected |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
