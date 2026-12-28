@@ -3365,6 +3365,18 @@ required fields and expected types.
 | not a dict | record is not a dict |
 | extra | extra fields allowed |
 
+## REAL-819: reference integrity
+
+`tools/ref_integrity_identity.py` audits cross-record references: every
+reference must resolve, no self-references, no duplicate ids.
+
+| Case | Result |
+| --- | --- |
+| dangling | reference does not resolve |
+| self ref | record references itself |
+| duplicate | same id twice |
+| valid | audit returns no problems |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

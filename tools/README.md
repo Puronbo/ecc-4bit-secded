@@ -120,8 +120,9 @@ first; every tool has one.
 | `legacy_census_identity.py` | legacy census counts legacy records |
 | `proof_timeline_identity.py` | proof timeline audits proofs over time |
 | `schema_audit_identity.py` | schema audit checks record fields |
+| `ref_integrity_identity.py` | ref integrity checks references |
 
-The identity tools (REAL-724 to REAL-818) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-819) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -247,4 +248,5 @@ python3 tools/snapshot_manifest_identity.py run
 python3 tools/legacy_census_identity.py run
 python3 tools/proof_timeline_identity.py run
 python3 tools/schema_audit_identity.py run
+python3 tools/ref_integrity_identity.py run
 ```
