@@ -3655,6 +3655,18 @@ returns the root. Odd levels duplicate the last node.
 | odd count | duplicate last node |
 | empty | None |
 
+## REAL-843: snapshot diff
+
+`tools/snapshot_diff_identity.py` compares two snapshots and reports
+added, removed and changed entries.
+
+| Case | Result |
+| --- | --- |
+| added | entries in new not old |
+| removed | entries in old not new |
+| changed | same key, different value |
+| identical | no differences |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

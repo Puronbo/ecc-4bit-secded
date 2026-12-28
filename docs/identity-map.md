@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-842) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-843) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -151,6 +151,7 @@ datum is the final anchor in every exact result below.
 | 840 | Do key intervals overlap? | `rotation_timeline_identity.py` | overlap, adjacent, revoked before created, different identity | rotation timeline |
 | 841 | Do records have UIDs? | `uid_coverage_audit_identity.py` | missing uid, duplicate uid, coverage, empty | UID coverage audit |
 | 842 | What is the Merkle root? | `merkle_root_identity.py` | single, two, odd count, empty, levels | Merkle root |
+| 843 | How do snapshots differ? | `snapshot_diff_identity.py` | added, removed, changed, identical | snapshot diff |
 
 ## 3. Perspectives
 
@@ -290,6 +291,7 @@ any new tool:
 | 840 | - | - | - | - | - | exact | rhyme |
 | 841 | - | - | - | - | - | exact | rhyme |
 | 842 | - | - | - | - | - | exact | rhyme |
+| 843 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -450,12 +452,13 @@ How to read the matrix:
   A rotation timeline (840) checks intervals.
   A UID coverage audit (841) checks UIDs.
   A Merkle root (842) builds roots.
+  A snapshot diff (843) compares snapshots.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 119 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 120 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
