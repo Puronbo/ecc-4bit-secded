@@ -3,12 +3,13 @@
 
 One identity record can fail in several ways at once. This tool runs
 the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
-OIDC redirect URI, and OIDC state audits on one sample record and
-returns each result together.
+OIDC redirect URI, OIDC state, and ID token binding audits on one
+sample record and returns each result together.
 
   sample        dict with policy, tokens, flows, proof, request,
                 seen, claims, time_policy, records,
-                redirect_policy, redirect_uri, state_flows
+                redirect_policy, redirect_uri, state_flows,
+                id_tokens, id_token_policy
   audit         list of (tool name, problems) pairs
   ok            True if every audit has no problems
   failed        tools with at least one problem
@@ -32,6 +33,7 @@ import jwt_algorithm_policy_identity as jwt
 import oidc_nonce_policy_identity as oidc
 import oidc_redirect_uri_policy_identity as redirect
 import oidc_state_policy_identity as state
+import id_token_binding_identity as idtoken
 
 
 def audit(sample):
@@ -49,6 +51,9 @@ def audit(sample):
         sample.get("redirect_policy", {}),
         sample.get("redirect_uri", ""))))
     out.append(("oidc-state", state.audit(sample.get("state_flows", []))))
+    out.append(("id-token", idtoken.audit(sample.get("id_tokens", []),
+                                           sample.get("id_token_policy",
+                                                      {}))))
     return out
 
 
@@ -91,6 +96,17 @@ def sample_record():
             "validated": True,
             "redirect_uri": "https://a.example/callback",
             "bound_redirect_uri": "https://a.example/callback",
+        }],
+        "id_token_policy": {
+            "issuer": "https://a.example",
+            "client_id": "client-1",
+            "nonce": "n1",
+        },
+        "id_tokens": [{
+            "iss": "https://a.example",
+            "sub": "1",
+            "aud": "client-1",
+            "nonce": "n1",
         }],
     }
 
@@ -142,13 +158,20 @@ def selftest():
     names4 = failed(bad4)
     assert "oidc-state" in names4
     assert len(names4) == 1
+    # bad ID token: issuer suffix, wrong audience, nonce not echoed
+    bad5 = sample_record()
+    tok = dict(bad5["id_tokens"][0])
+    bad5["id_tokens"] = [dict(tok, iss="https://a.example.evil",
+                              aud="client-2", nonce="n2")]
+    names5 = failed(bad5)
+    assert names5 == ["id-token"]
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
-        "oidc-redirect", "oidc-state"]
+        "oidc-redirect", "oidc-state", "id-token"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
-    print("  oidc-redirect, oidc-state")
+    print("  oidc-redirect, oidc-state, id-token")
     print("  all ok, single failure, multi failure")
     return 0
 

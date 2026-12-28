@@ -3845,10 +3845,10 @@ count, and a missing README row or command.
 
 ## REAL-856: combined identity audit pipeline
 
-`tools/combined_identity_audit_pipeline_identity.py` runs seven identity
+`tools/combined_identity_audit_pipeline_identity.py` runs eight identity
 audits on one sample record: issuer-subject, JWT algorithm, OIDC nonce,
-DPoP proof, token time, OIDC redirect URI, and OIDC state. It returns
-each tool result together and lists the failed tools.
+DPoP proof, token time, OIDC redirect URI, OIDC state, and ID token
+binding. It returns each tool result together and lists the failed tools.
 
 | Case | Result |
 | --- | --- |
@@ -3859,6 +3859,7 @@ each tool result together and lists the failed tools.
 | token-time | expiry and clock problems |
 | oidc-redirect | redirect URI exact-match problems |
 | oidc-state | login state binding problems |
+| id-token | ID token claim binding problems |
 | ok | all audits pass on one record |
 
 ## REAL-857: OIDC redirect URI policy audit
@@ -3897,9 +3898,29 @@ bound URI.
 | shape | missing state, empty flow, or non-dict flow |
 | ok | every flow passes all checks |
 
+## REAL-860: ID token binding audit
+
+`tools/id_token_binding_identity.py` audits ID token claim sets against
+the client that requested them. The issuer must equal the policy issuer
+byte for byte. The audience list must hold the client id, and a token
+with several audiences must name an `azp` equal to the client id. When
+the policy stores a nonce, the token must echo it exactly. Identity stays
+the raw (iss, sub) pair, never an email.
+
+| Case | Result |
+| --- | --- |
+| issuer | missing issuer or any difference from the policy issuer |
+| audience | missing aud, bad type, or client id not in the list |
+| azp | missing with several audiences, or not equal to client id |
+| nonce | missing echo or a different value |
+| pair | raw (iss, sub) pair; missing issuer or subject flagged |
+| policy | non-dict policy or missing issuer or client id |
+| shape | non-dict token |
+| ok | every token matches the client policy |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-858 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-860 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
