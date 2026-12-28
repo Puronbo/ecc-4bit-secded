@@ -2910,6 +2910,19 @@ entry keeps the chain valid. Repair should be a new entry, not an edit.
 | compensate | new entry keeps chain valid |
 | chain_ok | recomputes hashes and links |
 
+## REAL-783: takedown map for identity removal
+
+`tools/takedown_map_identity.py` maps actors to the actions they may take
+on an identity: suppress, revoke, erase. Only the court may erase in this
+model. The attacker has no powers. Suppression is not revocation.
+
+| Case | Result |
+| --- | --- |
+| permissions | per actor set of actions |
+| attacker | no powers |
+| court | suppress, revoke, erase |
+| erase | requires court authority |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

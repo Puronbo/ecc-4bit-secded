@@ -84,8 +84,9 @@ first; every tool has one.
 | `provenance_envelope_identity.py` | provenance envelope records who asserted a claim and when |
 | `lifecycle_audit_identity.py` | lifecycle audit links status changes with reason and hash |
 | `rollback_raid_identity.py` | rollback raid shows in-place backdate breaks the chain |
+| `takedown_map_identity.py` | takedown map maps who may suppress, revoke or erase |
 
-The identity tools (REAL-724 to REAL-782) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-783) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -175,4 +176,5 @@ python3 tools/evidence_subrecord_identity.py run
 python3 tools/provenance_envelope_identity.py run
 python3 tools/lifecycle_audit_identity.py run
 python3 tools/rollback_raid_identity.py run
+python3 tools/takedown_map_identity.py run
 ```
