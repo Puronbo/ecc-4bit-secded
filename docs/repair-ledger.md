@@ -3631,6 +3631,18 @@ flags overlapping intervals for the same identity.
 | revoked before created | invalid interval |
 | different identity | no overlap check |
 
+## REAL-841: UID coverage audit
+
+`tools/uid_coverage_audit_identity.py` audits records for UID presence and
+uniqueness. Reports coverage fraction.
+
+| Case | Result |
+| --- | --- |
+| missing uid | record has no uid |
+| duplicate uid | same uid twice |
+| coverage | fraction with uid |
+| empty | full coverage |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

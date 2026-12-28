@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-840) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-841) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -149,6 +149,7 @@ datum is the final anchor in every exact result below.
 | 838 | Are evidence bundle items valid? | `evidence_bundle_identity.py` | missing, unknown key, created, revocation, sig | evidence bundle |
 | 839 | Are malformed fixtures generated? | `malformed_fixture_identity.py` | valid, missing field, bad type, duplicate id, empty id | malformed fixture |
 | 840 | Do key intervals overlap? | `rotation_timeline_identity.py` | overlap, adjacent, revoked before created, different identity | rotation timeline |
+| 841 | Do records have UIDs? | `uid_coverage_audit_identity.py` | missing uid, duplicate uid, coverage, empty | UID coverage audit |
 
 ## 3. Perspectives
 
@@ -286,6 +287,7 @@ any new tool:
 | 838 | - | - | - | - | - | exact | rhyme |
 | 839 | - | - | - | - | - | exact | rhyme |
 | 840 | - | - | - | - | - | exact | rhyme |
+| 841 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -444,12 +446,13 @@ How to read the matrix:
   An evidence bundle (838) audits bundles.
   A malformed fixture (839) generates fixtures.
   A rotation timeline (840) checks intervals.
+  A UID coverage audit (841) checks UIDs.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 117 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 118 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
