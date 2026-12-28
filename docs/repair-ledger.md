@@ -3254,6 +3254,18 @@ verifies that a leaf is in the tree.
 | verify | recompute root from leaf + proof |
 | tampered | wrong leaf fails verify |
 
+## REAL-810: replay cursor audit
+
+`tools/replay_cursor_identity.py` audits replay entries for missing UIDs,
+non-monotonic cursors and duplicate cursors.
+
+| Case | Result |
+| --- | --- |
+| unbound | entry with no uid |
+| monotonic | cursors strictly increasing |
+| duplicate | same cursor twice |
+| valid | audit returns no problems |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

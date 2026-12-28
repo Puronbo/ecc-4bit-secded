@@ -111,8 +111,9 @@ first; every tool has one.
 | `replay_diff_identity.py` | replay diff compares planners |
 | `store_lineage_identity.py` | store lineage audits the graph |
 | `merkle_snapshot_identity.py` | Merkle snapshot commits leaves to a root |
+| `replay_cursor_identity.py` | replay cursor audits positional cursors |
 
-The identity tools (REAL-724 to REAL-809) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-810) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -229,4 +230,5 @@ python3 tools/inventory_drift_identity.py run
 python3 tools/replay_diff_identity.py run
 python3 tools/store_lineage_identity.py run
 python3 tools/merkle_snapshot_identity.py run
+python3 tools/replay_cursor_identity.py run
 ```
