@@ -3546,6 +3546,18 @@ event in a key's history. No operation may follow a revocation.
 | multiple revokes | more than one revocation |
 | no revoke | allowed |
 
+## REAL-834: Merkle proof
+
+`tools/merkle_proof_identity.py` verifies an inclusion proof by
+recomputing the Merkle root from a leaf and a proof path.
+
+| Case | Result |
+| --- | --- |
+| verify | computed root == expected root |
+| tampered leaf | root mismatch |
+| tampered sibling | root mismatch |
+| empty path | leaf is root |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

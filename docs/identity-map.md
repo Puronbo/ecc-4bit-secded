@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-833) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-834) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -142,6 +142,7 @@ datum is the final anchor in every exact result below.
 | 831 | Is a scalar in range? | `scalar_range_identity.py` | range [1,n-1], type, bool rejection | scalar range |
 | 832 | Are lifecycle transitions valid? | `state_machine_identity.py` | invalid transition, post-revoke action | state machine |
 | 833 | Is revocation the final event? | `history_audit_identity.py` | event after revoke, revoke not last, multiple revokes | history audit |
+| 834 | Does a Merkle proof verify? | `merkle_proof_identity.py` | inclusion proof, tampered leaf/sibling, empty path | Merkle proof |
 
 ## 3. Perspectives
 
@@ -272,6 +273,7 @@ any new tool:
 | 831 | - | - | - | - | - | exact | rhyme |
 | 832 | - | - | - | - | - | exact | rhyme |
 | 833 | - | - | - | - | - | exact | rhyme |
+| 834 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -423,12 +425,13 @@ How to read the matrix:
   A scalar range (831) checks scalars.
   A state machine (832) checks transitions.
   A history audit (833) checks revocation finality.
+  A Merkle proof (834) verifies inclusion.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 110 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 111 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
