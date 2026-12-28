@@ -91,8 +91,9 @@ first; every tool has one.
 | `rotation_lineage_identity.py` | rotation lineage audits session chains across rotation |
 | `replay_drift_identity.py` | replay drift compares UID and tuple matching |
 | `ledger_integrity_identity.py` | ledger integrity audits links and digests |
+| `event_chain_identity.py` | event chain audits seqs, ids, links and digests |
 
-The identity tools (REAL-724 to REAL-789) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-790) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -189,4 +190,5 @@ python3 tools/commit_proof_lint_identity.py run
 python3 tools/rotation_lineage_identity.py run
 python3 tools/replay_drift_identity.py run
 python3 tools/ledger_integrity_identity.py run
+python3 tools/event_chain_identity.py run
 ```

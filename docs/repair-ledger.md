@@ -3001,6 +3001,18 @@ digest of id, prev_hash and payload.
 | audit | list of problems (empty if valid) |
 | valid | audit returns no problems |
 
+## REAL-790: event chain auditor
+
+`tools/event_chain_identity.py` audits an event chain for duplicate ids,
+non-contiguous sequences, broken links and bad digests.
+
+| Case | Result |
+| --- | --- |
+| duplicate id | same id twice |
+| sequence | must be contiguous |
+| link | prev_hash must match previous hash |
+| digest | hash must match recomputed digest |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
