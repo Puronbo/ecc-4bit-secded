@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-822) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-823) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -131,6 +131,7 @@ datum is the final anchor in every exact result below.
 | 820 | Are hash-chained events intact? | `hash_link_audit_identity.py` | hash mismatch, broken link, duplicate, fork | hash link audit |
 | 821 | Is an EC point on secp256k1? | `ec_point_identity.py` | on curve, range, type, infinity | EC point validation |
 | 822 | Are events in valid order? | `order_audit_identity.py` | seq gap, duplicate seq/id, time regression | order audit |
+| 823 | Are lifecycle sequences valid? | `lifecycle_anomaly_identity.py` | missing register, before register, after revoke, duplicate | lifecycle anomaly |
 
 ## 3. Perspectives
 
@@ -250,6 +251,7 @@ any new tool:
 | 820 | - | - | - | - | - | exact | rhyme |
 | 821 | - | - | - | - | - | exact | rhyme |
 | 822 | - | - | - | - | - | exact | rhyme |
+| 823 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -390,12 +392,13 @@ How to read the matrix:
   A hash link audit (820) checks chains.
   An EC point (821) validates curve points.
   An order audit (822) checks event order.
+  A lifecycle anomaly (823) checks sequences.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 99 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 100 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

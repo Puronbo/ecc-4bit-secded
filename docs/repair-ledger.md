@@ -3413,6 +3413,19 @@ sequence numbers, non-decreasing timestamps, gap and duplicate detection.
 | duplicate id | same id twice |
 | time regression | timestamp decreased |
 
+## REAL-823: lifecycle anomaly
+
+`tools/lifecycle_anomaly_identity.py` detects impossible key lifecycle
+sequences: missing register, event before register, use or rotate after
+revoke, duplicate register or revoke, unknown kind.
+
+| Case | Result |
+| --- | --- |
+| missing register | no register event |
+| before register | event precedes register |
+| after revoke | use or rotate after revoke |
+| duplicate | duplicate register or revoke |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
