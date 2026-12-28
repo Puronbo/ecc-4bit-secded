@@ -3510,6 +3510,18 @@ hash links, duplicate ids and tampering.
 | broken link | prev_hash != prior hash |
 | duplicate id | same id twice |
 
+## REAL-831: scalar range
+
+`tools/scalar_range_identity.py` validates a private scalar on secp256k1:
+must be an integer with 1 <= d < n (curve order).
+
+| Case | Result |
+| --- | --- |
+| valid | 1 <= d < n |
+| too small | d < 1 |
+| too large | d >= n |
+| type | must be int, not bool |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
