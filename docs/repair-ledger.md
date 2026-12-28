@@ -3103,6 +3103,19 @@ It also flags duplicate bindings.
 | duplicate | same binding twice |
 | valid | audit returns no problems |
 
+## REAL-798: rollover carry-over for commits
+
+`tools/rollover_carry_identity.py` compares parent and child commit sets on
+rollover. It reports carried, unadopted and extra commits, and supports
+reset and empty child.
+
+| Case | Result |
+| --- | --- |
+| carried | commits in both parent and child |
+| unadopted | commits in parent not in child |
+| extra | commits in child not in parent |
+| reset | clears commits and adopted set |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

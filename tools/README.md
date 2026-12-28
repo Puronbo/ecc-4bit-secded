@@ -99,8 +99,9 @@ first; every tool has one.
 | `frontier_lineage_identity.py` | frontier lineage audits frontier ownership |
 | `commit_proof_verify_identity.py` | commit-proof verify checks digest, count, version |
 | `uid_binding_identity.py` | UID binding audits consistent bindings |
+| `rollover_carry_identity.py` | rollover carry tracks carried commits |
 
-The identity tools (REAL-724 to REAL-797) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-798) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -205,4 +206,5 @@ python3 tools/bundle_audit_identity.py run
 python3 tools/frontier_lineage_identity.py run
 python3 tools/commit_proof_verify_identity.py run
 python3 tools/uid_binding_identity.py run
+python3 tools/rollover_carry_identity.py run
 ```
