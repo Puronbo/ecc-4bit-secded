@@ -2289,12 +2289,15 @@ bit 72 flip.
 `ECC64_CODE_BITS` and a comment. The header cannot be rebuilt from the
 present generator. The audit recomputes the entries from `SPEC.md` instead.
 
+REAL-755 later rebuilt the generator. The finding above stays as the
+record of REAL-753.
+
 | Claim | Label | Reason |
 | --- | --- | --- |
 | The four tables equal the SPEC.md equations | `exact` | 1088 of 1088 entries |
 | The C functions carry the table XOR and the table decode rule | `exact` as a text reading | 13 of 13 statements match the wanted count |
 | The compiled library encodes like the spec map | `exact` for 756 blocks | 256 single nibble, 500 hashed |
-| The tables can be rebuilt from `tools/gen_tables.py` | `no` | the generator is a stub of 43 lines with no tables |
+| The tables can be rebuilt from `tools/gen_tables.py` | `no` at REAL-753 | the generator was a stub of 43 lines; REAL-755 rebuilt it |
 | The compiled binary equals the spec for all 2^64 blocks | `rhyme` | tables exact and 756 blocks measured; a build difference is not excluded |
 
 The tool needs no compiler. It reads `src/ecc64_tables.h`, `src/ecc.c` and
@@ -2359,9 +2362,47 @@ the six public keys. A release package does not change: root signatures and
 changes live in the key anchor. A quorum of the old roots can rewrite the
 set, so the stored key datum stays the final check.
 
+## REAL-755: rebuild the table generator and check its output
+
+`tools/generator_identity.py` closes rank 1 of the idea map. REAL-753 found
+that `src/ecc64_tables.h` says it is generated, but `tools/gen_tables.py`
+printed only two lines. This tool follows the repair.
+
+`tools/gen_tables.py` now computes the four tables from the SPEC.md
+equations and prints the whole header. For each data bit it builds the
+72-bit codeword: the data bit at its position, the check bits for each set
+bit of the position, and the overall parity bit. Each table entry is the XOR
+of the contributions of the set bits of one nibble, so the code stays
+linear. The script has a `--check` mode that compares its output with
+`src/ecc64_tables.h` and exits 1 on a difference.
+
+| Check | Result |
+| --- | --- |
+| generator output against `src/ecc64_tables.h` | equal byte for byte: 16731 bytes, one datum `b16f26b1...` |
+| four tables against an independent SPEC.md recompute | 1088 entries, 0 mismatches |
+| one edited entry in the header text | 1 mismatch, named: `ecc64_enc_lo[1][0] has 0x1, want 0x0` |
+| an inserted comment line | 1088 entries still equal; text and datum differ, so the datum is the check on the file |
+| generator with the overall parity bit removed | 128 mismatches: the check also sees a broken spec |
+| two runs of the generator | equal text and equal datum |
+| `python3 tools/gen_tables.py --check` | exit 0 |
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| `tools/gen_tables.py` prints the four tables | `exact` | the output parses as four tables of the stated shape |
+| The header equals the generator output | `exact` | 16731 bytes, one datum |
+| The tables equal the SPEC.md equations | `exact` | 1088 of 1088 entries from an independent recompute |
+| An edited file is caught | `exact` | an edited value and an edited comment line both fail |
+| The generator is right for every possible table | `rhyme` | it is checked against the SPEC.md text only |
+| The build uses the new header | `rhyme` | no compiler was run here |
+
+Cost: the generator is 136 lines and prints 16731 bytes. It needs no
+library outside the Python standard library. The table check reuses
+`c_audit_identity.py` for the independent recompute, and `c_audit_identity.py`
+now reports that the generator matches the header.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-754 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-755 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

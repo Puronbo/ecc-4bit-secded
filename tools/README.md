@@ -56,8 +56,9 @@ first; every tool has one.
 | `quorum_identity.py` | recovery by k of n root keys: threshold, signers, stolen roots |
 | `c_audit_identity.py` | C tables and code against SPEC.md; generator check |
 | `root_rotation_identity.py` | root set change by k of the old roots; old roots stop signing |
+| `generator_identity.py` | the table generator against the header; 1088 entries, drift |
 
-The identity tools (REAL-724 to REAL-754) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-755) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -119,4 +120,5 @@ python3 tools/revocation_identity.py run
 python3 tools/quorum_identity.py run
 python3 tools/c_audit_identity.py run
 python3 tools/root_rotation_identity.py run
+python3 tools/generator_identity.py run
 ```
