@@ -2841,6 +2841,20 @@ Revoked keys cannot sign and do not verify.
 | sign | None if the key is not live |
 | verify | live key and right holder only |
 
+## REAL-778: coercion scope for signature checks
+
+`tools/coercion_scope_identity.py` lists attacks a signature cannot see:
+coerced signer, staged scene, photo of a photo, sub-sensor tampering and
+a compromised signing service. Three attacks are in scope (stolen key,
+replay, backdated timestamp). The tool states the assurance level plainly.
+
+| Case | Result |
+| --- | --- |
+| in scope | 3 attacks signature can detect |
+| out of scope | 5 attacks signature cannot detect |
+| check | each in-scope attack names a control |
+| honest | a signature proves origin and integrity only |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
