@@ -136,8 +136,9 @@ first; every tool has one.
 | `state_machine_identity.py` | state machine checks transitions |
 | `history_audit_identity.py` | history audit checks revocation finality |
 | `merkle_proof_identity.py` | Merkle proof verifies inclusion |
+| `append_audit_identity.py` | append audit validates appends |
 
-The identity tools (REAL-724 to REAL-834) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-835) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -279,4 +280,5 @@ python3 tools/scalar_range_identity.py run
 python3 tools/state_machine_identity.py run
 python3 tools/history_audit_identity.py run
 python3 tools/merkle_proof_identity.py run
+python3 tools/append_audit_identity.py run
 ```

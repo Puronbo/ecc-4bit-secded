@@ -3558,6 +3558,19 @@ recomputing the Merkle root from a leaf and a proof path.
 | tampered sibling | root mismatch |
 | empty path | leaf is root |
 
+## REAL-835: append audit
+
+`tools/append_audit_identity.py` validates an append-only extension: the
+old prefix must be unchanged and new events must have strictly
+increasing sequence numbers greater than the old tail.
+
+| Case | Result |
+| --- | --- |
+| old prefix changed | prefix modified |
+| new seq not greater | tail starts too low |
+| tail seq gap | missing sequence in tail |
+| tail not increasing | tail out of order |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
