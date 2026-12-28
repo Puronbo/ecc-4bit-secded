@@ -3039,6 +3039,19 @@ its rotation window and a rotated key missing its rotation day.
 | stale | active key older than window |
 | audit | list of problems (empty if valid) |
 
+## REAL-793: canonical serialization for ledger entries
+
+`tools/canonical_serial_identity.py` canonicalizes a dict with sorted keys
+and compact separators, then hashes it. Two dicts with the same content
+yield the same digest. List order is preserved.
+
+| Case | Result |
+| --- | --- |
+| canonical | sorted keys, no spaces |
+| digest | sha256 of canonical string |
+| equal | same digest for same content |
+| list order | preserved, not sorted |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
