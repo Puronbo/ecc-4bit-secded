@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-832) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-833) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -141,6 +141,7 @@ datum is the final anchor in every exact result below.
 | 830 | Is the JSONL chain valid? | `jsonl_chain_identity.py` | parse error, hash mismatch, broken link, duplicate id | JSONL chain |
 | 831 | Is a scalar in range? | `scalar_range_identity.py` | range [1,n-1], type, bool rejection | scalar range |
 | 832 | Are lifecycle transitions valid? | `state_machine_identity.py` | invalid transition, post-revoke action | state machine |
+| 833 | Is revocation the final event? | `history_audit_identity.py` | event after revoke, revoke not last, multiple revokes | history audit |
 
 ## 3. Perspectives
 
@@ -270,6 +271,7 @@ any new tool:
 | 830 | - | - | - | - | - | exact | rhyme |
 | 831 | - | - | - | - | - | exact | rhyme |
 | 832 | - | - | - | - | - | exact | rhyme |
+| 833 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -420,12 +422,13 @@ How to read the matrix:
   A JSONL chain (830) checks JSONL.
   A scalar range (831) checks scalars.
   A state machine (832) checks transitions.
+  A history audit (833) checks revocation finality.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 109 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 110 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

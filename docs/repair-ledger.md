@@ -3534,6 +3534,18 @@ unregistered -> registered -> active -> revoked.
 | rotate before activate | rotate in registered state |
 | post-revoke action | any action in revoked state |
 
+## REAL-833: history audit
+
+`tools/history_audit_identity.py` audits that revocation is the final
+event in a key's history. No operation may follow a revocation.
+
+| Case | Result |
+| --- | --- |
+| event after revoke | operation follows revocation |
+| revoke not last | revocation is not final |
+| multiple revokes | more than one revocation |
+| no revoke | allowed |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
