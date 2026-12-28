@@ -115,8 +115,9 @@ first; every tool has one.
 | `ledger_replay_identity.py` | ledger replay rebuilds state from entries |
 | `key_timeline_identity.py` | key timeline audits lifecycle event order |
 | `key_ref_identity.py` | key ref audits key references |
+| `pubkey_fingerprint_identity.py` | pubkey fingerprint lints keys |
 
-The identity tools (REAL-724 to REAL-813) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-814) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -237,4 +238,5 @@ python3 tools/replay_cursor_identity.py run
 python3 tools/ledger_replay_identity.py run
 python3 tools/key_timeline_identity.py run
 python3 tools/key_ref_identity.py run
+python3 tools/pubkey_fingerprint_identity.py run
 ```

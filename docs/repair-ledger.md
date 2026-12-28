@@ -3303,6 +3303,18 @@ unknown keys, revoked keys used after revocation, and duplicate entry ids.
 | duplicate | same entry id twice |
 | valid | audit returns no problems |
 
+## REAL-814: public key fingerprint
+
+`tools/pubkey_fingerprint_identity.py` lints a public key for hex format
+and allowed length (32 or 64 bytes) and computes a SHA-256 fingerprint.
+
+| Case | Result |
+| --- | --- |
+| hex | valid hex string |
+| length | 32 or 64 bytes |
+| fingerprint | sha256 of decoded bytes |
+| valid | lint returns no problems |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
