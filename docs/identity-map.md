@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-790) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-791) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -99,6 +99,7 @@ datum is the final anchor in every exact result below.
 | 788 | Do UID and tuple matching agree? | `replay_drift_identity.py` | by uid, by tuple, drift count, matched/missing/extra | rewritten rows cause drift |
 | 789 | Is the ledger intact? | `ledger_integrity_identity.py` | link_ok, digest_ok, audit, valid; SHA-256 over id/prev/payload | tamper breaks digest or link |
 | 790 | Is the event chain intact? | `event_chain_identity.py` | duplicate ids, contiguous seqs, links, digests | unique ids and contiguous seqs |
+| 791 | Does a DID document carry the right fields? | `did_lint_identity.py` | required id and verificationMethod; id starts with did:; vm has id/type/controller/key | multibase or jwk accepted |
 
 ## 3. Perspectives
 
@@ -186,6 +187,7 @@ any new tool:
 | 788 | - | - | - | - | - | exact | rhyme |
 | 789 | - | - | - | - | - | exact | rhyme |
 | 790 | - | - | - | - | - | exact | rhyme |
+| 791 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -294,12 +296,13 @@ How to read the matrix:
   A replay drift (788) compares UID and tuple matching.
   A ledger integrity (789) audits links and digests.
   An event chain (790) audits seqs, ids, links and digests.
+  A DID lint (791) checks DID document fields.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 67 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 68 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

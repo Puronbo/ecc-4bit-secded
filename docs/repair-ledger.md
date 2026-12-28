@@ -3013,6 +3013,19 @@ non-contiguous sequences, broken links and bad digests.
 | link | prev_hash must match previous hash |
 | digest | hash must match recomputed digest |
 
+## REAL-791: DID document linter
+
+`tools/did_lint_identity.py` lints a DID document for required fields: id
+(must start with did:) and verificationMethod (list of objects with id,
+type, controller and a public key).
+
+| Case | Result |
+| --- | --- |
+| required | id and verificationMethod |
+| id | must start with did: |
+| vm | list of objects with id, type, controller, key |
+| valid | lint returns no errors |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
