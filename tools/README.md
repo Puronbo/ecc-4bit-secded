@@ -93,8 +93,9 @@ first; every tool has one.
 | `ledger_integrity_identity.py` | ledger integrity audits links and digests |
 | `event_chain_identity.py` | event chain audits seqs, ids, links and digests |
 | `did_lint_identity.py` | DID lint checks DID document fields |
+| `key_lifecycle_identity.py` | key lifecycle checks key states and rotation |
 
-The identity tools (REAL-724 to REAL-791) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-792) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -193,4 +194,5 @@ python3 tools/replay_drift_identity.py run
 python3 tools/ledger_integrity_identity.py run
 python3 tools/event_chain_identity.py run
 python3 tools/did_lint_identity.py run
+python3 tools/key_lifecycle_identity.py run
 ```

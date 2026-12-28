@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-791) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-792) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -100,6 +100,7 @@ datum is the final anchor in every exact result below.
 | 789 | Is the ledger intact? | `ledger_integrity_identity.py` | link_ok, digest_ok, audit, valid; SHA-256 over id/prev/payload | tamper breaks digest or link |
 | 790 | Is the event chain intact? | `event_chain_identity.py` | duplicate ids, contiguous seqs, links, digests | unique ids and contiguous seqs |
 | 791 | Does a DID document carry the right fields? | `did_lint_identity.py` | required id and verificationMethod; id starts with did:; vm has id/type/controller/key | multibase or jwk accepted |
+| 792 | Is a key within its lifecycle and rotation policy? | `key_lifecycle_identity.py` | 5 states, allowed transitions, stale active key, rotated needs day | rotation window 90 days |
 
 ## 3. Perspectives
 
@@ -188,6 +189,7 @@ any new tool:
 | 789 | - | - | - | - | - | exact | rhyme |
 | 790 | - | - | - | - | - | exact | rhyme |
 | 791 | - | - | - | - | - | exact | rhyme |
+| 792 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -297,12 +299,13 @@ How to read the matrix:
   A ledger integrity (789) audits links and digests.
   An event chain (790) audits seqs, ids, links and digests.
   A DID lint (791) checks DID document fields.
+  A key lifecycle (792) checks key states and rotation.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 68 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 69 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

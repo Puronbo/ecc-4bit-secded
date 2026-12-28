@@ -3026,6 +3026,19 @@ type, controller and a public key).
 | vm | list of objects with id, type, controller, key |
 | valid | lint returns no errors |
 
+## REAL-792: key lifecycle and rotation policy
+
+`tools/key_lifecycle_identity.py` checks key states and transitions:
+pending, active, rotated, revoked, expired. It flags an active key past
+its rotation window and a rotated key missing its rotation day.
+
+| Case | Result |
+| --- | --- |
+| states | pending, active, rotated, revoked, expired |
+| transitions | allowed if in TRANSITIONS |
+| stale | active key older than window |
+| audit | list of problems (empty if valid) |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
