@@ -3128,6 +3128,19 @@ preserve the fresh tail, hold the frontier.
 | frontier | frontier entries not consumed |
 | valid | audit returns no problems |
 
+## REAL-800: append-only audit
+
+`tools/append_only_identity.py` audits a ledger for append-only property:
+strictly increasing seqs, no gaps or duplicates, valid links and matching
+digests.
+
+| Case | Result |
+| --- | --- |
+| seq | strictly increasing by 1 |
+| duplicate | no duplicate seqs |
+| gap | no missing seqs |
+| link/digest | valid links and matching digests |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
