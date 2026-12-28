@@ -2869,6 +2869,20 @@ one without.
 | attach | refused if evidence is invalid |
 | has | true only if evidence is present and valid |
 
+## REAL-780: provenance envelope for claims
+
+`tools/provenance_envelope_identity.py` wraps a claim with attestor, key
+id, signature, action/captured/written times, and an optional delegation
+chain. The envelope is valid only if attestor, key and signature are
+present. Times must be in non-decreasing order.
+
+| Case | Result |
+| --- | --- |
+| envelope | attestor, key, sig, times, delegation |
+| valid | requires attestor, key, sig, claim |
+| delegation | optional list of credential refs |
+| time order | action <= captured <= written |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

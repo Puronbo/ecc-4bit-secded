@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-779) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-780) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -88,6 +88,7 @@ datum is the final anchor in every exact result below.
 | 777 | Who holds the signing key? | `key_custody_identity.py` | issue, revoke, live; sign returns None if not live; verify needs live key and right holder | revoked keys cannot sign or verify |
 | 778 | What can a signature not see? | `coercion_scope_identity.py` | 8 attacks: 3 in scope, 5 out of scope; each in-scope attack names a control | states assurance level plainly |
 | 779 | Does a claim carry proof? | `evidence_subrecord_identity.py` | evidence with type, id, check details; attach refused if invalid; has_evidence check | type must be one of four known types |
+| 780 | Who asserted a claim and when? | `provenance_envelope_identity.py` | envelope with attestor, key, sig, times, delegation; valid requires attestor/key/sig; time order check | optional delegation chain |
 
 ## 3. Perspectives
 
@@ -164,6 +165,7 @@ any new tool:
 | 777 | - | - | - | - | - | exact | rhyme |
 | 778 | - | - | - | - | - | exact | rhyme |
 | 779 | - | - | - | - | - | exact | rhyme |
+| 780 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -260,12 +262,13 @@ How to read the matrix:
   scope, 5 out.
   An evidence sub-record (779) attaches type, id and check details to a
   claim.
+  A provenance envelope (780) records attestor, key, sig and times.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 56 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 57 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
