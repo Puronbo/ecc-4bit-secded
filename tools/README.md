@@ -143,8 +143,9 @@ first; every tool has one.
 | `malformed_fixture_identity.py` | malformed fixture generates fixtures |
 | `rotation_timeline_identity.py` | rotation timeline checks intervals |
 | `uid_coverage_audit_identity.py` | UID coverage audit checks UIDs |
+| `merkle_root_identity.py` | Merkle root builds roots |
 
-The identity tools (REAL-724 to REAL-841) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-842) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -293,4 +294,5 @@ python3 tools/evidence_bundle_identity.py run
 python3 tools/malformed_fixture_identity.py run
 python3 tools/rotation_timeline_identity.py run
 python3 tools/uid_coverage_audit_identity.py run
+python3 tools/merkle_root_identity.py run
 ```

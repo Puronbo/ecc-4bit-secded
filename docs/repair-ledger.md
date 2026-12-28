@@ -3643,6 +3643,18 @@ uniqueness. Reports coverage fraction.
 | coverage | fraction with uid |
 | empty | full coverage |
 
+## REAL-842: Merkle root
+
+`tools/merkle_root_identity.py` builds a Merkle tree from leaf hashes and
+returns the root. Odd levels duplicate the last node.
+
+| Case | Result |
+| --- | --- |
+| single | leaf is root |
+| two | hash of pair |
+| odd count | duplicate last node |
+| empty | None |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
