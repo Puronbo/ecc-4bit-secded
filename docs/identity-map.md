@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-764) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-765) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -73,6 +73,7 @@ datum is the final anchor in every exact result below.
 | 762 | Can the pruned prefix of a line be archived and checked? | `archive_prefix_identity.py` | on an 8-node lineage, pruning the first 3 leaves 5 active nodes; the prefix verifies alone; the active line has one dangling parent; prefix + active rebuild the full lineage and datum; losing the archive loses the prefix check; archive + active cost 9486 sealed bytes vs 9459 full; a 1-bit flip in the archive repairs | the archive names the prefix, not that it is honest |
 | 763 | Can two structures carry the same set, one for parents and one for order? | `two_structure_identity.py` | tree and chain built from the same 8 datums; both carry the same set; tree checks parents; chain checks order; cost about doubles; dropping a parent link changes the tree datum only; dropping an order entry changes the chain datum only; a 1-bit flip in the tree repairs | each structure checks one thing; neither checks the other |
 | 764 | Can a policy beside the record say why a choice was made? | `policy_check_identity.py` | policy is a rule on the stored basis, stored beside the record; node is exact for its record; policy passes for bases B and new, fails for A; policy is not in the record or node; changing the policy does not change the node datum; a basis change keeps the node exact but fails the policy; outside datum catches a changed record | policy proves the rule, not that the choice was right |
+| 765 | Can the merge generalize to N branches with one rule? | `n_branch_merge_identity.py` | one rule for N sides: union of keys, conflict if values differ; basis names subset of sides or new; N from 2 to 6, conflict count grows with sides; N=3 has 1 conflict (c), decision size 1; merge node records chosen system and basis; node exact for its record; 1-bit flip repairs | decision size is the conflict count |
 
 ## 3. Perspectives
 
@@ -134,6 +135,7 @@ any new tool:
 | 762 | exact | exact | exact | exact | exact | - | rhyme |
 | 763 | exact | exact | exact | exact | - | - | rhyme |
 | 764 | exact | exact | exact | exact | - | exact | rhyme |
+| 765 | exact | exact | exact | exact | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -200,12 +202,14 @@ How to read the matrix:
   for order; each checks one thing; cost about doubles.
   A policy check (764) beside the record says why: a rule on the stored
   basis; it proves the rule, not the choice.
+  An N-branch merge (765) uses one rule for N sides; conflict count and
+  decision size grow with the sides.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 41 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 42 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -249,7 +253,7 @@ and the length in the anchor are now built (REAL-739).
 | A base choice node for a criss-cross merge: name which base was used (built as REAL-758) | 726, 741 | L, H | Two bases give different results; the node must record the chosen base and its result |
 | Seal several branch tips under one anchor, with a path per tip | 730, 739, 742 | L, O, C | Real history has 6 merges; each current tip needs a proof and the anchor names the set (built as REAL-759) |
 | Archive the pruned prefix under its own anchor | 736, 743 | L, O, C | The prefix must verify alone and its last node must meet R150; the cost is the stored prefix (built as REAL-762) |
-| Generalize to N branches: one rule for N sides, with a basis that names any subset | 725, 744 | L, C, H | Every side adds a branch node and a parent link; measure the conflict count and decision size as sides grow |
+| Generalize to N branches: one rule for N sides, with a basis that names any subset | 725, 744 | L, C, H | Every side adds a branch node and a parent link; measure the conflict count and decision size as sides grow (built as REAL-765) |
 | A Merkle path for a parent, a child, or a range of nodes | 736, 737 C | R, L, O, C | Two paths already check a parent link (739); a range needs a multi-proof (built as REAL-761) |
 | Two structures from the same decisions: the tree for parents, the chain for order | 729, 733 H | L, H | Both must carry the same set; cost about doubles (built as REAL-763) |
 | A policy check for "why" beside the record (like the allow list) | 727, 728 H | H, A | A rule on the stored basis proves the rule, not the choice (built as REAL-764) |
@@ -295,8 +299,9 @@ blocks; the outside datum lives in its own failure domain with 6 independent
 links and 10 dependent claims; a base choice node records which base a
  criss-cross used; several branch tips share one anchor; a Merkle path
  proves a parent, child, or range; the pruned prefix is archived; two
- structures carry the same set; a policy beside the record says why; cost
- and noise are measured; the person behind
+ structures carry the same set; a policy beside the record says why; the
+ merge generalizes to N branches; cost and noise are measured; the person
+ behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a

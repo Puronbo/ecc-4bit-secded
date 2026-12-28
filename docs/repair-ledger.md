@@ -2617,9 +2617,29 @@ catches a changed record.
 | rhyme | policy proves the rule, not that the choice was right |
 | anchor | outside datum catches a changed record or basis |
 
+## REAL-765: generalize the merge to N branches
+
+`tools/n_branch_merge_identity.py` uses one rule for N sides. Union of all
+keys; a name conflicts if two sides disagree. The basis names the subset of
+sides a chosen value came from, or "new". On N from 2 to 6, conflict count
+grows with the sides. For N=3 there is 1 conflict (c) and decision size 1.
+The merge node records the chosen system and its basis. The node is exact
+for its record. A 1-bit flip in the sealed lineage repairs.
+
+| Case | Result |
+| --- | --- |
+| sides | N branch systems, each with a shared c and a unique x_i |
+| rule | union of all keys; conflict if values differ |
+| conflict | names with more than one distinct value |
+| decision | one choice per conflict; size = conflict count |
+| basis | subset of side indices, or "new" |
+| growth | conflict count and decision size as N grows 2 to 6 |
+| node | merge node records chosen system and basis |
+| fault | one bit flipped in the sealed lineage repairs |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-764 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-765 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
