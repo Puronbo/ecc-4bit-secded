@@ -2636,9 +2636,29 @@ for its record. A 1-bit flip in the sealed lineage repairs.
 | node | merge node records chosen system and basis |
 | fault | one bit flipped in the sealed lineage repairs |
 
+## REAL-766: redundant copies with a vote
+
+`tools/redundant_vote_identity.py` stores N copies of one sealed lineage.
+Each copy is repaired on its own. The copies then vote on the repaired
+result. A majority wins. On 3 copies (exact, 1-bit flip, changed
+component) the vote is 2 of 3 and is accepted. With 2 changed copies there
+is no majority. Cost is about 3x. A 1-bit flip in one copy repairs. A
+shared fault fools every copy.
+
+| Case | Result |
+| --- | --- |
+| truth | one sealed lineage file (reference) |
+| copies | 3 sealed copies (exact, 1-bit flip, changed component) |
+| repair | each copy decoded and checked against its datum |
+| vote | 2 of 3 agree -> accepted |
+| refuse | 2 changed copies -> no majority |
+| cost | 3 copies = 3x bytes vs 1 |
+| fault | 1-bit flip in one copy repairs |
+| limit | assumes independent faults; a shared fault fools every copy |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-765 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-766 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open

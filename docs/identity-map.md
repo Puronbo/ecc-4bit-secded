@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-765) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-766) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -74,6 +74,7 @@ datum is the final anchor in every exact result below.
 | 763 | Can two structures carry the same set, one for parents and one for order? | `two_structure_identity.py` | tree and chain built from the same 8 datums; both carry the same set; tree checks parents; chain checks order; cost about doubles; dropping a parent link changes the tree datum only; dropping an order entry changes the chain datum only; a 1-bit flip in the tree repairs | each structure checks one thing; neither checks the other |
 | 764 | Can a policy beside the record say why a choice was made? | `policy_check_identity.py` | policy is a rule on the stored basis, stored beside the record; node is exact for its record; policy passes for bases B and new, fails for A; policy is not in the record or node; changing the policy does not change the node datum; a basis change keeps the node exact but fails the policy; outside datum catches a changed record | policy proves the rule, not that the choice was right |
 | 765 | Can the merge generalize to N branches with one rule? | `n_branch_merge_identity.py` | one rule for N sides: union of keys, conflict if values differ; basis names subset of sides or new; N from 2 to 6, conflict count grows with sides; N=3 has 3 conflicts (s0..s2), decision size 3; merge node records chosen system and basis; node exact for its record; 1-bit flip repairs | decision size is the conflict count |
+| 766 | Can redundant copies vote to repair a noisy channel? | `redundant_vote_identity.py` | 3 copies of one sealed lineage (exact, 1-bit flip, changed component); each repaired on its own; vote 2 of 3 accepted; 2 changed copies give no majority; cost about 3x; a 1-bit flip in one copy repairs | assumes independent faults; a shared fault fools every copy |
 
 ## 3. Perspectives
 
@@ -136,6 +137,7 @@ any new tool:
 | 763 | exact | exact | exact | exact | - | - | rhyme |
 | 764 | exact | exact | exact | exact | - | exact | rhyme |
 | 765 | exact | exact | exact | exact | - | exact | rhyme |
+| 766 | exact | exact | exact | exact | exact | - | rhyme |
 
 How to read the matrix:
 
@@ -204,12 +206,14 @@ How to read the matrix:
   basis; it proves the rule, not the choice.
   An N-branch merge (765) uses one rule for N sides; conflict count and
   decision size grow with the sides.
+  Redundant copies (766) repair each copy and vote; a majority wins;
+  cost about 3x.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 42 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 43 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -258,7 +262,7 @@ and the length in the anchor are now built (REAL-739).
 | Two structures from the same decisions: the tree for parents, the chain for order | 729, 733 H | L, H | Both must carry the same set; cost about doubles (built as REAL-763) |
 | A policy check for "why" beside the record (like the allow list) | 727, 728 H | H, A | A rule on the stored basis proves the rule, not the choice (built as REAL-764) |
 | Separate failure domain for the outside datum | all O | O, N | Built as REAL-757 (`outside_domain_identity.py`): 6 tree links, 10 outside claims, disjoint sealed byte ranges |
-| Repeat the anchored object across independent copies with a vote | all N | N, O | Repair per copy, then vote (`redundant_datum.py`) |
+| Repeat the anchored object across independent copies with a vote | all N | N, O | Repair per copy, then vote (`redundant_datum.py`) (built as REAL-766) |
 
 ### What no possibility in this repository can do
 
@@ -300,8 +304,8 @@ links and 10 dependent claims; a base choice node records which base a
  criss-cross used; several branch tips share one anchor; a Merkle path
  proves a parent, child, or range; the pruned prefix is archived; two
  structures carry the same set; a policy beside the record says why; the
- merge generalizes to N branches; cost and noise are measured; the person
- behind
+ merge generalizes to N branches; redundant copies vote; cost and noise
+ are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a
