@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-756) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-757) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -65,6 +65,7 @@ datum is the final anchor in every exact result below.
 | 754 | Can the root set change? | `root_rotation_identity.py` | Old roots r1, r2, r3 (2 of 3) sign a change to s1, s2, s3 from release 3; a recovery note from release 5 is signed by the new roots and verifies; one old root alone fails; a forged r2, an edited old-name list, an unknown r9 and a bad new set are named; old roots cannot sign at release 5 or 6 (0 of 2); a second change from the new roots verifies; a stolen quorum rewrite passes locally and fails the stored key datum; owner anchor 4345 raw / 4905 sealed bytes (+2885 raw, +3249 sealed over the base anchor) | The root set and each change live in the sealed anchor; a stolen quorum of the active set can change it; the first trust in the roots is not proved |
 | 755 | Can the tables be rebuilt from the spec? | `generator_identity.py` | `tools/gen_tables.py` now prints the four tables from the SPEC.md equations; its output equals `src/ecc64_tables.h` byte for byte (16731 bytes, one datum); the four tables equal an independent recompute in 1088 of 1088 entries; one edited entry is named at its cell; an inserted comment line keeps the entries and fails the datum; a generator without overall parity gives 128 mismatches; two runs agree; `--check` exits 0 | The generator is checked against the SPEC.md text; the datum is the only check on the file (a build ran at REAL-756) |
 | 756 | Does the compiled binary match the spec? | `compiled_identity.py` | `src/ecc.c` builds with `cc -O2 -std=c99 -Wall -Wextra`; four compiled table hashes (FNV-1a) equal the header and the generator; 4352 blocks encode like the Python binding, 4352 of 4352; one flipped bit in each block repairs with the right value, flag and position; two flipped bits refuse 4352 of 4352 and all 2556 zero pairs refuse; `SPEC.md` (9691 bytes) round-trips through the raw buffer API; a copied header with one edited entry gives a different table hash at build time | One compiler on one machine; no sanitizer; the match covers 4352 of 2^64 blocks; an XOR sum would miss an edit, so the check uses a hash |
+| 757 | Does the outside datum live in its own failure domain? | `outside_domain_identity.py` | 6 parent links verify from the record alone (tree domain) and 10 claims (count, root, shape header, anchor datum) need the outside datum; with the outside datum absent the tree links still verify and the 10 claims are unverified; a dropped parent link is silent to the node check but the outside domain names parent count, child count, edge count and root; one hex char changed in the stored outside datum is caught by the stored datum while the tree checks pass; the tree sealed file (5607 bytes) and the outside sealed file (207 bytes) are disjoint byte ranges | The outside datum is trusted only through the stored datum held elsewhere; a fault in the tree does not edit the outside datum and a fault in the outside datum is caught only if the stored copy survives |
 
 ## 3. Perspectives
 
@@ -118,6 +119,7 @@ any new tool:
 | 754 | exact | exact | exact | exact | exact | exact | rhyme |
 | 755 | exact | - | exact | - | exact | - | rhyme |
 | 756 | exact | - | - | - | exact | - | rhyme |
+| 757 | exact | exact | exact | exact | - | - | rhyme |
 
 How to read the matrix:
 
@@ -162,12 +164,16 @@ How to read the matrix:
   The table generator (755) makes the header and its output one
   exact text. The compiled binary (756) matches the spec map on
   4352 measured blocks; a match for all 2^64 blocks stays a rhyme.
+  The failure domain (757) labels 6 tree links as independent and 10
+  outside claims as dependent; the two sealed byte ranges are disjoint;
+  a tampered outside datum is caught by the stored datum, and a dropped
+  parent link is named by the outside domain.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 33 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 34 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
@@ -215,7 +221,7 @@ and the length in the anchor are now built (REAL-739).
 | A Merkle path for a parent, a child, or a range of nodes | 736, 737 C | R, L, O, C | Two paths already check a parent link (739); a range needs a multi-proof |
 | Two structures from the same decisions: the tree for parents, the chain for order | 729, 733 H | L, H | Both must carry the same set; cost about doubles |
 | A policy check for "why" beside the record (like the allow list) | 727, 728 H | H, A | A rule on the stored basis proves the rule, not the choice |
-| Separate failure domain for the outside datum | all O | O, N | The datum must not share the channel of the tree (`two_channel.py`) |
+| Separate failure domain for the outside datum | all O | O, N | Built as REAL-757 (`outside_domain_identity.py`): 6 tree links, 10 outside claims, disjoint sealed byte ranges |
 | Repeat the anchored object across independent copies with a vote | all N | N, O | Repair per copy, then vote (`redundant_datum.py`) |
 
 ### What no possibility in this repository can do
@@ -253,7 +259,8 @@ every codeword of the code; the C tables and rules equal the spec in 1088
 entries and 13 statements; a quorum of old roots changes the root set and
 old roots stop signing; the table generator prints the header and the file
 equals its output; the compiled binary matches the spec map on 4352 measured
-blocks; cost and noise are measured; the person behind
+blocks; the outside datum lives in its own failure domain with 6 independent
+links and 10 dependent claims; cost and noise are measured; the person behind
 the key, the why, the merge base, the pruned prefix, the shape inside the
 record, the trust in the first key and the root set, the match of the
 compiled binary to the spec for all inputs, and the table generator stay a

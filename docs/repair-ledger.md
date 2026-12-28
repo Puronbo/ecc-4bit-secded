@@ -2437,9 +2437,47 @@ Cost: two builds, about 0.2 s each, and about 2 s for the tests. The tool
 needs a C compiler (`cc` or `gcc`). If neither is present, it stops with a
 clear message.
 
+## REAL-757: separate failure domain for the outside datum
+
+`tools/outside_domain_identity.py` closes the "separate failure domain for
+the outside datum" idea from the map. The outside datum (the anchor) must
+not share a failure domain with the tree. This tool labels every link in
+the 5-node triple lineage by domain and shows what survives when one domain
+fails while the other stays intact.
+
+| Domain | Links or claims | Count |
+| --- | --- | --- |
+| tree (independent) | parent links that verify from the record alone | 6 |
+| outside (dependent) | count, root, shape header (nodes, edges, 5 parents), anchor datum | 10 |
+
+| Case | Tree domain | Outside domain |
+| --- | --- | --- |
+| clean (outside datum present) | none | none |
+| outside datum absent | none | skipped; 10 claims unverified |
+| drop one parent link at the merge node, outside datum present | silent (node check) | parent count, child count, edge count, root |
+| one hex char changed in the stored outside datum, tree intact | none | stored datum differs from rebuilt |
+| one bit flipped in each sealed byte range | repaired if 1 bit | repaired if 1 bit; ranges are disjoint |
+
+The two sealed byte ranges are disjoint: the tree sealed file is 5607 bytes
+and the outside sealed file is 207 bytes. A fault in one does not edit the
+other. The tree links (6 parent links) verify without the outside datum.
+The outside claims (10) are named only when the outside datum is present.
+
+| Claim | Label | Reason |
+| --- | --- | --- |
+| Tree links verify without the outside datum | `exact` | 6 of 6 parent links checked |
+| Outside claims are named when the outside datum is present | `exact` | count, root, shape, and anchor datum checked |
+| A dropped parent link is silent to the tree check | `exact` | node check returns none |
+| A tampered outside datum is caught by the stored datum | `exact` | stored datum differs |
+| The two domains are disjoint byte ranges | `exact` | sealed files differ and sizes differ |
+| The outside datum survives a fault in the tree | `rhyme` | only the stored datum catches a tree fault, and only if it is kept elsewhere |
+| The outside datum itself is correct | `no` | no tool proves the first trust in the roots |
+
+Cost: about 0.1 s. No compiler or network is needed.
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-756 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-757 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
