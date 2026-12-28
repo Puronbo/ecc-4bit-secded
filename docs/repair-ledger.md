@@ -2936,6 +2936,19 @@ can drop steps below a threshold.
 | longest | step with most minutes |
 | reduce | drop steps under threshold |
 
+## REAL-785: UID coverage for replay rows and tool calls
+
+`tools/uid_coverage_identity.py` audits a fixture for unbound replay rows,
+duplicate occurrence UIDs and tool calls with no UID. It reports coverage
+and orphan row UIDs.
+
+| Case | Result |
+| --- | --- |
+| unbound | rows with no occurrence uid |
+| duplicate | uids used by more than one row |
+| missing | tool calls with no uid |
+| coverage | fraction of rows that are bound |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
