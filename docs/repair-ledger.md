@@ -3703,6 +3703,20 @@ fewer than the required diverse groups are flagged.
 | invalid | group shares a failure domain |
 | flagged | diverse count below minimum |
 
+## REAL-847: repair-window provenance
+
+`tools/repair_window_provenance_audit_identity.py` audits repair input
+windows: the actual source ESIs must equal the declared contiguous
+window; gaps, stale symbols, count, and order mismatches are flagged.
+
+| Case | Result |
+| --- | --- |
+| ok | inputs equal the window |
+| gap | missing ESI in window |
+| stale | extra ESI outside window |
+| count mismatch | input count != declared |
+| order mismatch | same set, wrong order |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

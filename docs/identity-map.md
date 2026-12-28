@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-846) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-847) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -155,6 +155,7 @@ datum is the final anchor in every exact result below.
 | 844 | Does the checkpoint match? | `checkpoint_audit_identity.py` | root mismatch, count mismatch, missing seq/root | checkpoint audit |
 | 845 | Which erasure patterns recover? | `erasure_rank_identity.py` | recoverable, FAIL, too few | erasure rank |
 | 846 | Are repair sets diverse? | `repair_set_diversity_identity.py` | diverse, invalid, flagged | repair-set diversity |
+| 847 | Does the repair window match? | `repair_window_provenance_audit_identity.py` | ok, gap, stale, count, order | repair-window provenance |
 
 ## 3. Perspectives
 
@@ -298,6 +299,7 @@ any new tool:
 | 844 | - | - | - | - | - | exact | rhyme |
 | 845 | - | - | - | - | - | exact | rhyme |
 | 846 | - | - | - | - | - | exact | rhyme |
+| 847 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
