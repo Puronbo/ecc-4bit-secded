@@ -3179,6 +3179,19 @@ tampered and truncated bytes.
 | truncated | incomplete bytes fail to parse |
 | empty | empty object round trips |
 
+## REAL-804: ECC fuzz vectors
+
+`tools/ecc_fuzz_identity.py` builds adversarial vectors for keys and
+signatures: bad hex, wrong length, empty and boundary. It does not
+implement ECC; it only produces inputs for a consumer.
+
+| Case | Result |
+| --- | --- |
+| bad_hex | odd length and non-hex |
+| wrong_length | too short and too long |
+| empty | empty string and None |
+| boundary | all zero and all ff |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

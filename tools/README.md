@@ -105,8 +105,9 @@ first; every tool has one.
 | `signed_ledger_identity.py` | signed ledger audits signatures too |
 | `key_rotation_sim_identity.py` | key rotation sim simulates time-bound keys |
 | `roundtrip_canonical_identity.py` | round-trip canonical checks export/import |
+| `ecc_fuzz_identity.py` | ECC fuzz builds adversarial vectors |
 
-The identity tools (REAL-724 to REAL-803) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-804) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -217,4 +218,5 @@ python3 tools/append_only_identity.py run
 python3 tools/signed_ledger_identity.py run
 python3 tools/key_rotation_sim_identity.py run
 python3 tools/roundtrip_canonical_identity.py run
+python3 tools/ecc_fuzz_identity.py run
 ```
