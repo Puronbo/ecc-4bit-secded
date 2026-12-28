@@ -2962,6 +2962,19 @@ known values and digest format (64 hex chars).
 | digest | 64 hex chars |
 | valid | lint returns no errors |
 
+## REAL-787: rotation lineage for session chains
+
+`tools/rotation_lineage_identity.py` audits sessions for missing parents,
+placeholder ids and DAG coverage from the root. A session with no parent
+is a root; rotated sessions keep a rotated_from link.
+
+| Case | Result |
+| --- | --- |
+| roots | sessions with no parent |
+| orphans | sessions whose parent is missing |
+| placeholders | sessions with empty id |
+| coverage | fraction reachable from root |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

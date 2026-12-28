@@ -88,8 +88,9 @@ first; every tool has one.
 | `wait_time_identity.py` | wait time sums human minutes across repair steps |
 | `uid_coverage_identity.py` | UID coverage audits replay rows and tool calls for UIDs |
 | `commit_proof_lint_identity.py` | commit-proof lint checks proof fields and digest |
+| `rotation_lineage_identity.py` | rotation lineage audits session chains across rotation |
 
-The identity tools (REAL-724 to REAL-786) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-787) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -183,4 +184,5 @@ python3 tools/takedown_map_identity.py run
 python3 tools/wait_time_identity.py run
 python3 tools/uid_coverage_identity.py run
 python3 tools/commit_proof_lint_identity.py run
+python3 tools/rotation_lineage_identity.py run
 ```
