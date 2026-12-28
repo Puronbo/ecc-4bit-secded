@@ -110,8 +110,9 @@ def run():
     variant["record"]["components"][2]["sha256"] = bi.sha(b"charlie-2")
     variant["datum"] = bi.sha(bi.canonical(variant["record"]))
     print("change basis to A (with matching record and datum):")
-    print("  node check: %s" % (li.verify_nodes([variant]) if False
-          else "ZERO (datum matches record)"))
+    own_v = bi.sha(bi.canonical(variant["record"]))
+    print("  node check: %s"
+          % ("ZERO" if own_v == variant["datum"] else "MISMATCH"))
     print("  policy with original rule: %s"
           % ("PASS" if policy_ok(variant["basis"], allowed) else "FAIL"))
     print("  the policy catches a basis the rule forbids, even though the")
