@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Combined identity audit pipeline: run several audits on one record.
+
+One identity record can fail in several ways at once. This tool runs
+the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, and token
+time audits on one sample record and returns each result together.
+
+  sample        dict with policy, tokens, flows, proof, request,
+                seen, claims, time_policy, records
+  audit         list of (tool name, problems) pairs
+  ok            True if every audit has no problems
+  failed        tools with at least one problem
+
+Commands:
+  run       run the cases
+  selftest  fixed checks
+
+Exit 0 on success. No file is written.
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import dpop_proof_policy_identity as dpop
+import identity_token_time_policy_identity as times
+import issuer_subject_namespace_audit_identity as issuer
+import jwt_algorithm_policy_identity as jwt
+import oidc_nonce_policy_identity as oidc
+
+
+def audit(sample):
+    out = []
+    out.append(("issuer-subject", issuer.audit(sample.get("records", []))))
+    out.append(("jwt", jwt.audit(sample.get("policy", {}),
+                                 sample.get("tokens", []))))
+    out.append(("oidc-nonce", oidc.audit(sample.get("flows", []))))
+    out.append(("dpop", dpop.proof_problems(sample.get("proof", {}),
+                                           sample.get("request", {}),
+                                           sample.get("seen", set()))))
+    out.append(("token-time", times.lifetime_problems(
+        sample.get("claims", {}), sample.get("time_policy", {}))))
+    return out
+
+
+def ok(sample):
+    return all(probs == [] for _, probs in audit(sample))
+
+
+def failed(sample):
+    return [name for name, probs in audit(sample) if probs]
+
+
+def sample_record():
+    header = jwt.make_token("RS256", "k1")
+    return {
+        "records": [{"iss": "https://a.example", "sub": "1",
+                     "email": "x@e.com"}],
+        "policy": {"allowed": ["RS256"],
+                   "keys": {"k1": "RS256"}},
+        "tokens": [header],
+        "flows": [{"nonce": "n1", "stored": True, "used": False,
+                   "validated": True}],
+        "proof": {"jti": "p1", "htm": "POST",
+                  "htu": "https://a.example/api", "iat": 990},
+        "request": {"method": "POST",
+                    "url": "https://a.example/api",
+                    "now": 1000, "max_age": 300},
+        "seen": set(),
+        "claims": {"iat": 900, "exp": 1900},
+        "time_policy": {"now": 1000, "max_lifetime": 3600,
+                        "max_skew": 60},
+    }
+
+
+def run():
+    sample = sample_record()
+    print("audits:")
+    for name, probs in audit(sample):
+        print("  %s: %s" % (name, "ok" if not probs else probs))
+    print("ok: %s" % ok(sample))
+    print("failed: %s" % failed(sample))
+    print("")
+    print("one record is checked by all audits together.")
+    return 0
+
+
+def selftest():
+    good = sample_record()
+    assert ok(good) is True
+    assert failed(good) == []
+    # one bad issuer record and bad JWT token
+    bad = sample_record()
+    bad["records"] = [{"email": "z@e.com"}]
+    bad["tokens"] = [jwt.make_token("HS256", "k1")]
+    assert ok(bad) is False
+    names = failed(bad)
+    assert "issuer-subject" in names and "jwt" in names
+    # bad nonce, proof, and time
+    bad2 = sample_record()
+    bad2["flows"] = [{"nonce": "n1", "stored": True, "used": True,
+                      "validated": True}]
+    bad2["proof"] = {"jti": "p1", "htm": "GET",
+                     "htu": "https://a.example/api", "iat": 990}
+    bad2["claims"] = {"iat": 900, "exp": 5000}
+    names2 = failed(bad2)
+    assert "oidc-nonce" in names2
+    assert "dpop" in names2
+    assert "token-time" in names2
+    out = audit(good)
+    assert [name for name, _ in out] == [
+        "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time"]
+    print("selftest PASS")
+    print("  issuer-subject, jwt, oidc-nonce, dpop, token-time")
+    print("  all ok, single failure, multi failure")
+    return 0
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ("run", "selftest"):
+        print(__doc__)
+        return 1
+    return run() if sys.argv[1] == "run" else selftest()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

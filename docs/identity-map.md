@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-851) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-856) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -160,6 +160,11 @@ datum is the final anchor in every exact result below.
 | 849 | Can hidden code be found in a number? | `identity_number_theory_payload_scan_identity.py` | low bits, residues, base-N digits, ascii runs | number-theory payload scan |
 | 850 | Are federated identities keyed by (iss, sub)? | `issuer_subject_namespace_audit_identity.py` | sub collision, email reuse, email-only, missing | issuer-subject namespace audit |
 | 851 | Does a JWT verifier allow only bound algorithms? | `jwt_algorithm_policy_identity.py` | none, wildcard, mismatch, key reuse | JWT algorithm policy audit |
+| 852 | Does OIDC login use one fresh nonce? | `oidc_nonce_policy_identity.py` | missing, stored, used, validated, reused | OIDC nonce policy audit |
+| 853 | Does a DPoP proof match its request? | `dpop_proof_policy_identity.py` | missing, mismatch, stale, future, replay | DPoP proof policy audit |
+| 854 | Do token time claims fit policy? | `identity_token_time_policy_identity.py` | missing, order, lifetime, expired, skew | token time-claim audit |
+| 855 | Do map, matrix, count, and README agree? | `identity_map_consistency_identity.py` | count, matrix, file, README row/command | map consistency audit |
+| 856 | Does one record pass all identity audits? | `combined_identity_audit_pipeline_identity.py` | five audits run together; failed list | combined audit pipeline |
 
 ## 3. Perspectives
 
@@ -308,6 +313,11 @@ any new tool:
 | 849 | - | - | - | - | - | exact | rhyme |
 | 850 | - | - | - | - | - | exact | rhyme |
 | 851 | - | - | - | - | - | exact | rhyme |
+| 852 | - | - | - | - | - | exact | rhyme |
+| 853 | - | - | - | - | - | exact | rhyme |
+| 854 | - | - | - | - | - | exact | rhyme |
+| 855 | - | - | - | - | - | exact | rhyme |
+| 856 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -475,7 +485,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 128 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 133 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

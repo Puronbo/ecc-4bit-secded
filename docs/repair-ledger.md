@@ -3779,6 +3779,86 @@ and one key bound to several algorithms.
 | several | one key bound to several algorithms |
 | ok | token alg matches allowed list and key binding |
 
+## REAL-852: OIDC nonce policy audit
+
+`tools/oidc_nonce_policy_identity.py` audits OIDC login flow records. A
+nonce must exist, be stored with the session, be checked on return, and
+never be reused. The tool flags missing, unstored, reused, and
+unvalidated nonces, and a nonce shared across flows.
+
+| Case | Result |
+| --- | --- |
+| missing | flow has no nonce |
+| stored | nonce not stored with session |
+| used | nonce already used |
+| validated | nonce not checked on return |
+| reused | same nonce in two flows |
+| ok | fresh, stored, validated, one-time nonce |
+
+## REAL-853: DPoP proof policy audit
+
+`tools/dpop_proof_policy_identity.py` audits a DPoP proof against the
+request it accompanies. It requires `jti`, `htm`, `htu`, and `iat`, and
+flags method or URL mismatch, stale or future proof time, replay of a
+seen `jti`, and a missing required server nonce.
+
+| Case | Result |
+| --- | --- |
+| missing | jti, htm, htu, or iat absent |
+| mismatch | htm or htu differs from the request |
+| stale | proof older than allowed age |
+| future | proof time ahead of now |
+| replay | jti already seen |
+| ok | proof matches method, URL, time, and nonce rule |
+
+## REAL-854: identity-token time-claim audit
+
+`tools/identity_token_time_policy_identity.py` audits token `exp` and
+`iat` (and optional `nbf`) against a verifier policy. It flags missing
+claims, `exp` not after `iat`, too long lifetimes, expired or future
+tokens, not-yet-valid tokens, and clock skew above the policy limit.
+
+| Case | Result |
+| --- | --- |
+| exp/iat | missing claim or wrong order |
+| lifetime | token lifetime above policy |
+| expired | token past expiry beyond skew |
+| future | issue time or nbf ahead of now |
+| skew | configured clock skew too wide |
+| ok | claims fit the time policy |
+
+## REAL-855: identity map consistency audit
+
+`tools/identity_map_consistency_identity.py` checks that the tools
+folder, identity map, matrix, stated count, and README commands agree.
+It flags a map tool with no file, a row count mismatch, a wrong stated
+count, and a missing README row or command.
+
+| Case | Result |
+| --- | --- |
+| count | stated count differs from map rows |
+| matrix | problem rows and matrix rows differ |
+| file | map tool has no file in tools/ |
+| README row | map tool has no README table row |
+| command | map tool has no README command |
+| ok | map, matrix, count, and README agree |
+
+## REAL-856: combined identity audit pipeline
+
+`tools/combined_identity_audit_pipeline_identity.py` runs five identity
+audits on one sample record: issuer-subject, JWT algorithm, OIDC nonce,
+DPoP proof, and token time. It returns each tool result together and
+lists the failed tools.
+
+| Case | Result |
+| --- | --- |
+| issuer-subject | identity keying problems |
+| jwt | algorithm policy problems |
+| oidc-nonce | login nonce problems |
+| dpop | proof claim and replay problems |
+| token-time | expiry and clock problems |
+| ok | all audits pass on one record |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
