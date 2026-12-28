@@ -3278,6 +3278,19 @@ and checks the final state digest.
 | verify | replayed digest == expected |
 | remove | missing key is no-op |
 
+## REAL-812: key timeline audit
+
+`tools/key_timeline_identity.py` audits key lifecycle events for valid
+order: register, then rotate, then revoke. It flags missing registration,
+bad order, duplicates, unknown kinds and non-increasing times.
+
+| Case | Result |
+| --- | --- |
+| register | must be first event for a key |
+| order | register < rotate < revoke |
+| duplicate | same key+kind twice |
+| time | non-decreasing per key |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
