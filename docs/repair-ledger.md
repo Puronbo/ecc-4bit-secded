@@ -2826,6 +2826,21 @@ replay of a signing request.
 | disagree | two claims with different signing times |
 | nonce | first use allowed; replay rejected |
 
+## REAL-777: key custody for signing keys
+
+`tools/key_custody_identity.py` models key holders. A key is issued to a
+holder, can be revoked, and is live only if issued and not revoked. A
+signature verifies only if the key is live and held by the expected party.
+Revoked keys cannot sign and do not verify.
+
+| Case | Result |
+| --- | --- |
+| issue | new key bound to a holder |
+| revoke | key becomes not live |
+| live | issued and not revoked |
+| sign | None if the key is not live |
+| verify | live key and right holder only |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

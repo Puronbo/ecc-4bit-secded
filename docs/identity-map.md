@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-776) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-777) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -85,6 +85,7 @@ datum is the final anchor in every exact result below.
 | 774 | Can fix lifetime be tracked per problem class? | `fix_lifetime_identity.py` | 7 repairs, 3 classes; days held = recurrence minus receipt; mean per class (open excluded); 2 relapses inside 30 days; open and empty handled | days are coarse; a real recurrence can be missed |
 | 775 | Can the cost of forging an identity be quoted? | `forge_quote_identity.py` | 10 quotes, 4 sources; cheapest $20, priciest $30,000; filter by document, kind, source; each row carries source, year and quoted/produced flag | estimates from dated studies, not live markets |
 | 776 | Is the signing time bound to the claim? | `timestamp_bind_identity.py` | time inside/outside signed bytes; tamper breaks inside only; agree/disagree on time; freshness nonce stops replay | outside case shows the hole, not a fix |
+| 777 | Who holds the signing key? | `key_custody_identity.py` | issue, revoke, live; sign returns None if not live; verify needs live key and right holder | revoked keys cannot sign or verify |
 
 ## 3. Perspectives
 
@@ -158,6 +159,7 @@ any new tool:
 | 774 | - | - | - | - | - | exact | rhyme |
 | 775 | - | - | - | - | - | exact | rhyme |
 | 776 | - | - | - | - | - | exact | rhyme |
+| 777 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -248,12 +250,14 @@ How to read the matrix:
   document across 4 public sources.
   A timestamp bind (776) checks that signing time sits inside signed
   bytes; a nonce stops replay.
+  A key custody (777) tracks holders, issue and revoke; revoked keys
+  cannot sign or verify.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 53 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 54 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
