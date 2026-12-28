@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""Life from zero.
+
+A small simulation. It starts with one cell that has no parameters.
+Parameters are added through interaction, from least to most. Cells
+meet the zero environment and each other, so life branches and varies.
+
+Commands:
+  python3 life_zero.py run [options]
+  python3 life_zero.py selftest
+
+Options:
+  --steps N        number of steps (default 6)
+  --cap N          max cells kept (default 30)
+  --params a,b,c   parameter ladder
+  --deps "a:,b:a"  parameter dependencies
+  --rule NAME      growth (default) or union
+  --out PATH       write history as JSON
+  --visual         print bars
+  --train N        random search with --seed
+  --seed N         seed for training (default 0)
+  --grid           exhaustive small search
+  --reverse        run forward, then with reversed ladder
+  --lineage        print and export parents
+  --save PATH      save final state
+  --load PATH      resume from saved state
+  --journal PATH   write interaction events
+  --replay PATH    replay a journal file
+  --generations N  run N growth generations
+"""
+
+import argparse
+import contextlib
+import io
+import itertools
+import json
+import random
+import sys
+
+PARAMS = ["being", "space", "time", "energy", "life", "mind"]
+
+
+def default_deps(params):
+    return {p: ({params[i - 1]} if i > 0 else set())
+            for i, p in enumerate(params)}
+
+
+def growth_interact(a, b, params, deps=None):
+    if deps is None:
+        deps = default_deps(params)
+    union = set(a) | set(b)
+    for p in params:
+        if p in union:
+            continue
+        need = deps.get(p, set())
+        if not a or not b:
+            side = a if a else b
+            ok = need <= set(side)
+        else:
+            ok = need <= set(a) and need <= set(b)
+        if ok:
+            union.add(p)
+            break
+    return frozenset(union)
+
+
+def union_interact(a, b, params, deps=None):
+    return frozenset(set(a) | set(b))
+
+
+def shrink_interact(a, b, params, deps=None):
+    merged = set(a) | set(b)
+    for p in reversed(params):
+        if p in merged:
+            merged.remove(p)
+            break
+    return frozenset(merged)
+
+
+RULES = {
+    "growth": growth_interact,
+    "union": union_interact,
+}
+
+
+def interact(a, b, params, rule="growth", deps=None):
+    fn = RULES.get(rule, growth_interact)
+    return fn(a, b, params, deps)
+
+
+def fitness(cell, params):
+    return len(set(cell) & set(params))
+
+
+def metrics(cells, params):
+    present = set()
+    for c in cells:
+        present |= set(c)
+    coverage = (len(present & set(params)) / len(params)
+                if params else 0.0)
+    distinct = len({frozenset(c) for c in cells})
+    diversity = distinct / len(cells) if cells else 0.0
+    return {
+        "cells": len(cells),
+        "distinct": distinct,
+        "coverage": round(coverage, 3),
+        "diversity": round(diversity, 3),
+    }
+
+
+def prune(cells, cap, params):
+    if len(cells) <= cap:
+        return list(cells)
+    return sorted(cells, key=lambda c: (-fitness(c, params), sorted(c)))[:cap]
+
+
+def _cached(a, b, params, rule, deps, memo):
+    if memo is None:
+        return interact(a, b, params, rule, deps)
+    key = (a, b)
+    if key not in memo:
+        memo[key] = interact(a, b, params, rule, deps)
+    return memo[key]
+
+
+def step(cells, params, rule, cap, deps=None, lineage=None, journal=None,
+         memo=None):
+    env = frozenset()
+    new = list(cells)
+
+    def add(r, parents):
+        if r in new:
+            return
+        new.append(r)
+        if lineage is not None:
+            lineage.setdefault(r, set()).update(
+                p for p in parents if p is not None)
+        if journal is not None:
+            journal.append({
+                "parents": [sorted(p) for p in parents if p is not None],
+                "out": sorted(r),
+                "rule": rule,
+            })
+
+    for c in cells:
+        add(_cached(c, env, params, rule, deps, memo), [c])
+    for a, b in itertools.combinations(cells, 2):
+        add(_cached(a, b, params, rule, deps, memo), [a, b])
+    return prune(new, cap, params)
+
+
+def simulate(steps, cap, params, rule="growth", deps=None,
+             start=None, extras=None):
+    if deps is None:
+        deps = default_deps(params)
+    cells = list(start) if start is not None else [frozenset()]
+    history = []
+    lineage = {}
+    journal = []
+    memo = {} if extras is not None else None
+    if start is None:
+        lineage[frozenset()] = set()
+    for c in cells:
+        lineage.setdefault(c, set())
+    history.append({"step": 0, "cells": [sorted(c) for c in cells],
+                    "metrics": metrics(cells, params)})
+    for n in range(steps):
+        cells = step(cells, params, rule, cap, deps, lineage, journal,
+                     memo=memo)
+        history.append({"step": n + 1,
+                        "cells": [sorted(c) for c in cells],
+                        "metrics": metrics(cells, params)})
+    if extras is not None:
+        extras["lineage"] = lineage
+        extras["journal"] = journal
+        extras["memo"] = memo
+    return cells, history
+
+
+def shrink_step(cells, params):
+    env = frozenset()
+    out = []
+    for c in cells:
+        r = shrink_interact(c, env, params)
+        if r not in out:
+            out.append(r)
+    return out
+
+
+def reverse_run(steps, cap, params, rule="growth", deps=None):
+    cells, hist = simulate(steps, cap, params, rule, deps)
+    rcells = list(cells)
+    rhist = [{"step": 0, "cells": [sorted(c) for c in rcells],
+              "metrics": metrics(rcells, params)}]
+    for n in range(steps):
+        rcells = prune(shrink_step(rcells, params), cap, params)
+        rhist.append({"step": n + 1,
+                      "cells": [sorted(c) for c in rcells],
+                      "metrics": metrics(rcells, params)})
+    residual = [sorted(c) for c in rcells if c]
+    return cells, hist, rcells, rhist, residual
+
+
+def replay(path):
+    events = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                events.append(json.loads(line))
+    cells = [frozenset()]
+    for e in events:
+        c = frozenset(e.get("out", []))
+        if c not in cells:
+            cells.append(c)
+    return cells, events
+
+
+def evolve(generations, steps, cap, params, rule="growth", deps=None):
+    cells = [frozenset()]
+    all_hist = []
+    for g in range(generations):
+        cells, hist = simulate(steps, cap, params, rule, deps,
+                               start=cells)
+        all_hist.append(hist)
+        print("gen %d: %s" % (g + 1, hist[-1]["metrics"]))
+    return cells, all_hist
+
+
+def save_state(path, cells, params, rule, deps):
+    data = {
+        "cells": [sorted(c) for c in cells],
+        "params": params,
+        "rule": rule,
+        "deps": {k: sorted(v) for k, v in deps.items()},
+    }
+    with open(path, "w") as f:
+        json.dump(data, f)
+    return data
+
+
+def load_state(path):
+    with open(path) as f:
+        data = json.load(f)
+    cells = [frozenset(c) for c in data["cells"]]
+    deps = {k: set(v) for k, v in data["deps"].items()}
+    return cells, data["params"], data["rule"], deps
+
+
+def parse_deps(text, params):
+    if not text:
+        return default_deps(params)
+    deps = {}
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" in part:
+            name, req = part.split(":", 1)
+        else:
+            name, req = part, ""
+        name = name.strip()
+        need = {x.strip() for x in req.split("+") if x.strip()}
+        deps[name] = need
+    for p in params:
+        deps.setdefault(p, set())
+    return deps
+
+
+def bar(value, width=20):
+    return "#" * int(max(0.0, min(1.0, value)) * width)
+
+
+def show_history(history, visual=False):
+    h0 = history[0]
+    print("start:", h0["cells"], h0["metrics"])
+    for h in history[1:]:
+        print("step %d (%d cells):" % (h["step"], h["metrics"]["cells"]),
+              h["cells"], h["metrics"])
+    if visual:
+        print("")
+        print("visual:")
+        for h in history:
+            m = h["metrics"]
+            print("  step %-2d cells=%-3d cov=[%-20s] div=[%-20s] %s"
+                  % (h["step"], m["cells"], bar(m["coverage"]),
+                     bar(m["diversity"]), m["diversity"]))
+
+
+def run_sim(steps, cap, params, rule="growth", out=None, visual=False,
+            deps=None, start=None, lineage=False, reverse=False,
+            save=None, journal=None):
+    extras = {}
+    cells, history = simulate(steps, cap, params, rule, deps, start,
+                              extras=extras)
+    print("params:", params)
+    print("rule:", rule, "cap:", cap)
+    show_history(history, visual)
+    if lineage:
+        print("lineage:")
+        for c, parents in sorted(extras["lineage"].items(),
+                                 key=lambda kv: sorted(kv[0])):
+            print("  %s <- %s" % (sorted(c),
+                                  [sorted(p) for p in parents]))
+    if reverse:
+        _, _, _, rhist, residual = reverse_run(steps, cap, params, rule,
+                                               deps)
+        print("reversal (shrink toward zero):")
+        show_history(rhist, visual)
+        print("residual not undone:", residual)
+    if out:
+        with open(out, "w") as f:
+            for h in history:
+                f.write(json.dumps(h) + "\n")
+        if lineage:
+            with open(out + ".lineage.json", "w") as f:
+                json.dump({json.dumps(sorted(c)): [sorted(p) for p in ps]
+                           for c, ps in extras["lineage"].items()}, f)
+        print("wrote", out)
+    if journal:
+        with open(journal, "w") as f:
+            for e in extras["journal"]:
+                f.write(json.dumps(e) + "\n")
+        print("wrote", journal)
+    if save:
+        save_state(save, cells, params, rule, deps or default_deps(params))
+        print("saved", save)
+    return 0
+
+
+def train(trials, params, seed=0):
+    rng = random.Random(seed)
+    best = None
+    for _ in range(trials):
+        cap = rng.randrange(5, 40)
+        rule = rng.choice(sorted(RULES))
+        steps = rng.randrange(3, 9)
+        cells, history = simulate(steps, cap, params, rule)
+        cov = history[-1]["metrics"]["coverage"]
+        key = (cov, len(cells))
+        if best is None or key > best[0]:
+            best = (key, steps, cap, rule, cov)
+    print("best coverage:", best[4])
+    print("  steps:", best[1], "cap:", best[2], "rule:", best[3])
+    return 0
+
+
+def grid_train(params):
+    best = None
+    for rule in sorted(RULES):
+        for steps in range(1, 7):
+            for cap in (5, 10, 20):
+                cells, history = simulate(steps, cap, params, rule)
+                cov = history[-1]["metrics"]["coverage"]
+                key = (cov, len(cells))
+                if best is None or key > best[0]:
+                    best = (key, steps, cap, rule, cov)
+    print("grid best coverage:", best[4])
+    print("  steps:", best[1], "cap:", best[2], "rule:", best[3])
+    return 0
+
+
+def run():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", nargs="?", default="run",
+                        choices=["run", "selftest"])
+    parser.add_argument("--steps", type=int, default=6)
+    parser.add_argument("--cap", type=int, default=30)
+    parser.add_argument("--params", default=",".join(PARAMS))
+    parser.add_argument("--deps", default=None)
+    parser.add_argument("--rule", default="growth",
+                        choices=sorted(RULES))
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--visual", action="store_true")
+    parser.add_argument("--train", type=int, default=0)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--grid", action="store_true")
+    parser.add_argument("--reverse", action="store_true")
+    parser.add_argument("--lineage", action="store_true")
+    parser.add_argument("--save", default=None)
+    parser.add_argument("--load", default=None)
+    parser.add_argument("--journal", default=None)
+    parser.add_argument("--replay", default=None)
+    parser.add_argument("--generations", type=int, default=0)
+    args = parser.parse_args()
+    if args.command == "selftest":
+        return selftest()
+    params = [p.strip() for p in args.params.split(",") if p.strip()]
+    deps = parse_deps(args.deps, params)
+    rule = args.rule
+    start = None
+    if args.load:
+        start, params, rule, deps = load_state(args.load)
+    if args.replay:
+        cells, events = replay(args.replay)
+        print("replayed %d events, %d cells" % (len(events), len(cells)))
+        print("cells:", [sorted(c) for c in cells])
+        return 0
+    if args.grid:
+        return grid_train(params)
+    if args.train:
+        return train(args.train, params, args.seed)
+    if args.generations:
+        evolve(args.generations, args.steps, args.cap, params, rule,
+               deps)
+        return 0
+    return run_sim(args.steps, args.cap, params, rule, args.out,
+                   args.visual, deps, start, args.lineage, args.reverse,
+                   args.save, args.journal)
+
+
+def selftest():
+    params = ["a", "b", "c"]
+    assert interact(frozenset(), frozenset(), params, "growth") == \
+        frozenset(["a"])
+    assert interact(frozenset(["a"]), frozenset(["a"]), params, "growth") == \
+        frozenset(["a", "b"])
+    assert interact(frozenset(["a"]), frozenset(["b"]), params, "union") == \
+        frozenset(["a", "b"])
+    # deps graph: a and b need c
+    deps = {"a": {"c"}, "b": {"c"}, "c": set()}
+    assert interact(frozenset(), frozenset(), params, "growth", deps) == \
+        frozenset(["c"])
+    assert interact(frozenset(["c"]), frozenset(["c"]), params, "growth",
+                    deps) == frozenset(["a", "c"])
+    # fitness and prune
+    assert fitness(frozenset(["a", "b"]), params) == 2
+    big = [frozenset(["a", "b", "c"]), frozenset(), frozenset(["a"])]
+    pr = prune(big, 2, params)
+    assert len(pr) == 2
+    assert frozenset(["a", "b", "c"]) in pr
+    # metrics
+    m = metrics([frozenset(), frozenset(["a"])], params)
+    assert m["cells"] == 2 and m["distinct"] == 2
+    assert m["coverage"] == round(1 / 3, 3)
+    assert metrics([], [])["coverage"] == 0.0
+    # step and branching
+    c = step([frozenset()], params, "growth", 10)
+    assert frozenset() in c and frozenset(["a"]) in c
+    c2 = step(c, params, "growth", 10)
+    assert len(c2) > len(c)
+    assert step([frozenset()], ["a"], "growth", 1) == [frozenset(["a"])]
+    # determinism and extras
+    ex1, ex2 = {}, {}
+    a1, h1 = simulate(3, 10, params, "growth", extras=ex1)
+    a2, h2 = simulate(3, 10, params, "growth", extras=ex2)
+    assert a1 == a2 and h1 == h2
+    assert ex1["journal"] and ex1["lineage"]
+    # true reversal: shrink cells back to zero
+    fcells, fhist, rcells, rhist, residual = reverse_run(3, 10, params)
+    assert fcells and fhist and rcells and rhist
+    assert frozenset() in rcells
+    assert residual == []
+    assert shrink_interact(frozenset(["a", "b"]), frozenset(), params) == \
+        frozenset(["a"])
+    # journal replay
+    import tempfile
+    import os
+    jpath = os.path.join(tempfile.gettempdir(), "life_zero_test.jsonl")
+    ex3 = {}
+    jcells, _ = simulate(2, 10, params, "growth", extras=ex3)
+    with open(jpath, "w") as f:
+        for e in ex3["journal"]:
+            f.write(json.dumps(e) + "\n")
+    replayed, events = replay(jpath)
+    assert replayed and events
+    assert frozenset(["a"]) in replayed
+    os.remove(jpath)
+    # generations
+    with contextlib.redirect_stdout(io.StringIO()):
+        gcells, ghist = evolve(2, 2, 10, params)
+    assert gcells and len(ghist) == 2
+    # caching gives the same result
+    ex4, ex5 = {}, {}
+    m1, mh1 = simulate(2, 10, params, "growth", extras=ex4)
+    m2, mh2 = simulate(2, 10, params, "growth", extras=ex5)
+    assert m1 == m2 and mh1 == mh2 and ex4["memo"]
+    # save/load roundtrip
+    path = os.path.join(tempfile.gettempdir(), "life_zero_test.json")
+    save_state(path, a1, params, "growth", default_deps(params))
+    lc, lp, lr, ld = load_state(path)
+    assert lc == a1 and lp == params and lr == "growth"
+    os.remove(path)
+    # import/export run and visual
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        run_sim(2, 5, ["a", "b"], "growth", visual=True)
+    assert "visual:" in buf.getvalue()
+    # training modes run
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert train(3, params, seed=1) == 0
+        assert grid_train(params) == 0
+    # selftest stays quiet on run
+    assert run_sim(0, 5, ["a"]) == 0
+    print("selftest PASS")
+    print("  rules, deps, fitness, prune, metrics, step")
+    print("  determinism, lineage, journal, reversal, replay")
+    print("  generations, caching, save/load, visual, train, grid")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())
