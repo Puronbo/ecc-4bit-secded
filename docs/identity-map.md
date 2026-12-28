@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-795) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-796) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -104,6 +104,7 @@ datum is the final anchor in every exact result below.
 | 793 | Is ledger serialization deterministic? | `canonical_serial_identity.py` | canonical sorted keys, digest, equal, list order preserved | same content same digest |
 | 794 | Is the exported bundle consistent? | `bundle_audit_identity.py` | missing key ref, duplicate proof id, revocation anomaly, proof before key | proofs respect keys |
 | 795 | Is the frontier set well-formed? | `frontier_lineage_identity.py` | missing owner, orphan entry, orphan child, duplicate frontier id | frontiers need owners |
+| 796 | Does a commit proof verify? | `commit_proof_verify_identity.py` | digest, count limit, compatible version, legacy flag | version 3 is legacy |
 
 ## 3. Perspectives
 
@@ -196,6 +197,7 @@ any new tool:
 | 793 | - | - | - | - | - | exact | rhyme |
 | 794 | - | - | - | - | - | exact | rhyme |
 | 795 | - | - | - | - | - | exact | rhyme |
+| 796 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -309,12 +311,13 @@ How to read the matrix:
   A canonical serial (793) gives a stable digest.
   A bundle audit (794) checks proofs against keys.
   A frontier lineage (795) audits frontier ownership.
+  A commit-proof verify (796) checks digest, count, version.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 72 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 73 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

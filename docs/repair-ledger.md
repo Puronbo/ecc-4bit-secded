@@ -3077,6 +3077,19 @@ owners, orphan entries, orphan children and duplicate frontier ids.
 | child | every child needs a known parent |
 | duplicate | no duplicate frontier ids |
 
+## REAL-796: commit-proof verifier
+
+`tools/commit_proof_verify_identity.py` verifies a commit proof: digest
+matches payload, occurrence count within limit, version compatible.
+Legacy versions are flagged.
+
+| Case | Result |
+| --- | --- |
+| digest_ok | digest == sha256(payload) |
+| count_ok | occurrence_count <= 10 |
+| version_ok | version in compatible set |
+| legacy | version 3 is legacy |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

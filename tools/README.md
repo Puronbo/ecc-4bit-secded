@@ -97,8 +97,9 @@ first; every tool has one.
 | `canonical_serial_identity.py` | canonical serial gives a stable digest |
 | `bundle_audit_identity.py` | bundle audit checks proofs against keys |
 | `frontier_lineage_identity.py` | frontier lineage audits frontier ownership |
+| `commit_proof_verify_identity.py` | commit-proof verify checks digest, count, version |
 
-The identity tools (REAL-724 to REAL-795) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-796) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -201,4 +202,5 @@ python3 tools/key_lifecycle_identity.py run
 python3 tools/canonical_serial_identity.py run
 python3 tools/bundle_audit_identity.py run
 python3 tools/frontier_lineage_identity.py run
+python3 tools/commit_proof_verify_identity.py run
 ```
