@@ -82,8 +82,9 @@ first; every tool has one.
 | `coercion_scope_identity.py` | coercion scope lists attacks a signature cannot see |
 | `evidence_subrecord_identity.py` | evidence sub-record attaches proof to a claim |
 | `provenance_envelope_identity.py` | provenance envelope records who asserted a claim and when |
+| `lifecycle_audit_identity.py` | lifecycle audit links status changes with reason and hash |
 
-The identity tools (REAL-724 to REAL-780) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-781) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -171,4 +172,5 @@ python3 tools/key_custody_identity.py run
 python3 tools/coercion_scope_identity.py run
 python3 tools/evidence_subrecord_identity.py run
 python3 tools/provenance_envelope_identity.py run
+python3 tools/lifecycle_audit_identity.py run
 ```

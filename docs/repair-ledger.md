@@ -2883,6 +2883,20 @@ present. Times must be in non-decreasing order.
 | delegation | optional list of credential refs |
 | time order | action <= captured <= written |
 
+## REAL-781: lifecycle audit for status changes
+
+`tools/lifecycle_audit_identity.py` records each status transition with a
+reason code, an actor, and a hash chain (seq, prev_hash, hash). The chain
+is valid only if every entry links to the previous one. A missing seq is
+reported as a gap. Tampering breaks the chain.
+
+| Case | Result |
+| --- | --- |
+| append | linked entry with seq and hash |
+| chain_ok | true only if all links hold |
+| has_gap | true if a seq is missing |
+| tamper | changing a field breaks chain_ok |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
