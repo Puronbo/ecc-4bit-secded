@@ -116,8 +116,9 @@ first; every tool has one.
 | `key_timeline_identity.py` | key timeline audits lifecycle event order |
 | `key_ref_identity.py` | key ref audits key references |
 | `pubkey_fingerprint_identity.py` | pubkey fingerprint lints keys |
+| `snapshot_manifest_identity.py` | snapshot manifest protects exports |
 
-The identity tools (REAL-724 to REAL-814) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-815) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -239,4 +240,5 @@ python3 tools/ledger_replay_identity.py run
 python3 tools/key_timeline_identity.py run
 python3 tools/key_ref_identity.py run
 python3 tools/pubkey_fingerprint_identity.py run
+python3 tools/snapshot_manifest_identity.py run
 ```

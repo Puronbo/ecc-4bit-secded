@@ -3315,6 +3315,19 @@ and allowed length (32 or 64 bytes) and computes a SHA-256 fingerprint.
 | fingerprint | sha256 of decoded bytes |
 | valid | lint returns no problems |
 
+## REAL-815: snapshot manifest
+
+`tools/snapshot_manifest_identity.py` exports a snapshot with a canonical
+body and SHA-256 checksum. Import verifies the manifest and round-trips
+the body.
+
+| Case | Result |
+| --- | --- |
+| export | canonical body + checksum |
+| verify | checksum matches body |
+| import | returns body if valid |
+| roundtrip | import(export(obj)) == obj |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
