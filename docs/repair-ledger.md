@@ -2975,6 +2975,19 @@ is a root; rotated sessions keep a rotated_from link.
 | placeholders | sessions with empty id |
 | coverage | fraction reachable from root |
 
+## REAL-788: replay drift between UID and tuple matching
+
+`tools/replay_drift_identity.py` compares UID matching and identity-tuple
+matching on a fixture. It reports matched, missing, extra and drift rows.
+Rewritten rows cause the two methods to disagree.
+
+| Case | Result |
+| --- | --- |
+| by_uid | match by occurrence uid |
+| by_tuple | match by (value, time) |
+| drift | rows where methods disagree |
+| counts | matched, missing, extra |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

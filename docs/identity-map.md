@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-787) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-788) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -96,6 +96,7 @@ datum is the final anchor in every exact result below.
 | 785 | Are replay rows and tool calls bound to a UID? | `uid_coverage_identity.py` | 5 rows, 3 calls; unbound rows, duplicate uids, missing call uids, coverage, orphans | every row and call needs an occurrence uid |
 | 786 | Does a proof object carry the right fields? | `commit_proof_lint_identity.py` | required version, digest, descriptor, binding; version 1 or 2; digest 64 hex | lint returns error list |
 | 787 | Do session chains stay connected across rotation? | `rotation_lineage_identity.py` | roots, orphans, placeholders, coverage from root | rotated sessions keep a link |
+| 788 | Do UID and tuple matching agree? | `replay_drift_identity.py` | by uid, by tuple, drift count, matched/missing/extra | rewritten rows cause drift |
 
 ## 3. Perspectives
 
@@ -180,6 +181,7 @@ any new tool:
 | 785 | - | - | - | - | - | exact | rhyme |
 | 786 | - | - | - | - | - | exact | rhyme |
 | 787 | - | - | - | - | - | exact | rhyme |
+| 788 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -285,12 +287,13 @@ How to read the matrix:
   A UID coverage (785) audits replay rows and tool calls for UIDs.
   A commit-proof lint (786) checks proof fields and digest format.
   A rotation lineage (787) audits session chains across rotation.
+  A replay drift (788) compares UID and tuple matching.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 64 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 65 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

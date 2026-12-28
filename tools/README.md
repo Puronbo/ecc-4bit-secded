@@ -89,8 +89,9 @@ first; every tool has one.
 | `uid_coverage_identity.py` | UID coverage audits replay rows and tool calls for UIDs |
 | `commit_proof_lint_identity.py` | commit-proof lint checks proof fields and digest |
 | `rotation_lineage_identity.py` | rotation lineage audits session chains across rotation |
+| `replay_drift_identity.py` | replay drift compares UID and tuple matching |
 
-The identity tools (REAL-724 to REAL-787) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-788) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -185,4 +186,5 @@ python3 tools/wait_time_identity.py run
 python3 tools/uid_coverage_identity.py run
 python3 tools/commit_proof_lint_identity.py run
 python3 tools/rotation_lineage_identity.py run
+python3 tools/replay_drift_identity.py run
 ```
