@@ -2621,14 +2621,13 @@ catches a changed record.
 
 `tools/n_branch_merge_identity.py` uses one rule for N sides. Union of all
 keys; a name conflicts if two sides disagree. The basis names the subset of
-sides a chosen value came from, or "new". On N from 2 to 6, conflict count
-grows with the sides. For N=3 there is 1 conflict (c) and decision size 1.
+sides a chosen value came from, or "new". On N from 2 to 6, conflict count grows with the sides. For N=3 there are 3 conflicts (s0..s2) and decision size 3.
 The merge node records the chosen system and its basis. The node is exact
 for its record. A 1-bit flip in the sealed lineage repairs.
 
 | Case | Result |
 | --- | --- |
-| sides | N branch systems, each with a shared c and a unique x_i |
+| sides | N branch systems, each with N shared s_j and a unique x_i |
 | rule | union of all keys; conflict if values differ |
 | conflict | names with more than one distinct value |
 | decision | one choice per conflict; size = conflict count |

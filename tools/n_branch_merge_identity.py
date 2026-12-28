@@ -49,10 +49,14 @@ def seal(raw):
 
 
 def make_branch(i, n):
-    """Branch i of n: shared c conflicts; unique x_i key."""
+    """Branch i of n: n shared components s_j conflict; unique x_i key."""
     rec = dict(bi.COMPONENTS)
-    rec["c"] = ("charlie-%d" % (i + 2)).encode()
+    # shared components present in every branch, value depends on branch
+    for j in range(n):
+        rec["s%d" % j] = ("side-%d-val-%d" % (i, j)).encode()
     rec["x%d" % i] = ("extra-%d" % i).encode()
+    # keep the common c the same on every branch (no conflict)
+    rec["c"] = b"charlie-common"
     rels = bi.filter_relations(bi.RELATIONS, set(rec))
     return rec, rels
 
@@ -174,8 +178,8 @@ def run():
     print("detail: N = %d" % n)
     print("  branches:")
     for i, (rec, _) in enumerate(branches):
-        print("    B%d: c = %r, x%d = %r"
-              % (i, rec["c"], i, rec["x%d" % i]))
+        print("    B%d: s0 = %r, x%d = %r"
+              % (i, rec["s0"], i, rec["x%d" % i]))
     print("  conflicts: %s" % conflicts)
     print("  decision size: %d" % len(conflicts))
     print("  merged keys: %d" % len(merged))
@@ -210,13 +214,15 @@ def run():
     # 5. Changing a choice keeps the node exact but changes datum.
     variant = copy.deepcopy(nodes)
     v_merge = variant[-1]
-    v_merge["choice"] = {"c": "charlie-9"}
-    v_merge["basis"] = {"c": "new"}
-    v_merge["record"]["components"][
-        [c["name"] for c in v_merge["record"]["components"]].index("c")
-    ]["sha256"] = bi.sha(b"charlie-9")
+    v_merge["choice"] = {"s0": "side-new"}
+    v_merge["basis"] = {"s0": "new"}
+    # s0 is not in COMPONENTS; find in components list
+    comp_names = [c["name"] for c in v_merge["record"]["components"]]
+    if "s0" in comp_names:
+        v_merge["record"]["components"][comp_names.index("s0")][
+            "sha256"] = bi.sha(b"side-new")
     v_merge["datum"] = bi.sha(bi.canonical(v_merge["record"]))
-    print("change the choice for c to charlie-9:")
+    print("change the choice for s0 to side-new:")
     print("  node check on variant: %s"
           % ("ZERO" if bi.sha(bi.canonical(v_merge["record"]))
              == v_merge["datum"] else "MISMATCH"))
@@ -255,20 +261,20 @@ def selftest():
         all_keys = set()
         for sys, _ in branches:
             all_keys.update(sys.keys())
-        assert len(all_keys) == len(bi.COMPONENTS) + n  # c + n x_i (c shared)
+        assert len(all_keys) == len(bi.COMPONENTS) + 2 * n
 
     # Detail N=3.
     n = 3
     nodes, branches, conflicts, merged, basis = build_lineage(n)
     assert li.verify_nodes(nodes) == []
     merged_nc, conflicts2 = merge_n(branches)
-    assert conflicts == ["c"]  # only c conflicts; x_i unique
-    assert len(conflicts) == 1
+    assert conflicts == ["s%d" % j for j in range(n)]
+    assert len(conflicts) == n
     assert merged["x0"] == b"extra-0"
-    assert "c" not in merged_nc  # conflict, not merged yet
+    assert "s0" not in merged_nc  # conflict, not merged yet
     assert conflicts == conflicts2
     # basis for c when choosing side 0's value
-    assert basis["c"] == [0]
+    assert basis["s0"] == [0]
 
     sealed, dl, raw = seal_lineage_nodes(nodes)
     assert bi.ecc.decode_bytes64_raw_len(sealed) == raw
@@ -277,9 +283,10 @@ def selftest():
 
     # resolve_n with a "new" choice.
     systems = branches
-    merged2, unresolved = resolve_n(systems, {"c": b"charlie-new"})
+    choices2 = {"s%d" % j: b"side-new" for j in range(n)}
+    merged2, unresolved = resolve_n(systems, choices2)
     assert unresolved == []
-    assert merged2["c"] == b"charlie-new"
+    assert merged2["s0"] == b"side-new"
     b2 = basis_for("c", b"charlie-new", systems)
     assert b2 == "new"
 
@@ -290,11 +297,11 @@ def selftest():
 
     # Node exactness.
     assert bi.sha(bi.canonical(nodes[-1]["record"])) == nodes[-1]["datum"]
-    assert nodes[-1]["basis"]["c"] == [0]
+    assert nodes[-1]["basis"]["s0"] == [0]
 
     print("selftest PASS")
     print("  N from 2 to 6: conflicts grow with sides")
-    print("  N=3: 1 conflict (c), decision size 1")
+    print("  N=3: 3 conflicts (s0..s2), decision size 3")
     print("  basis names side indices or 'new'")
     print("  sealed lineage verifies and repairs a 1-bit flip")
     return 0
