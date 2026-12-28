@@ -146,8 +146,9 @@ first; every tool has one.
 | `merkle_root_identity.py` | Merkle root builds roots |
 | `snapshot_diff_identity.py` | snapshot diff compares snapshots |
 | `checkpoint_audit_identity.py` | checkpoint audit verifies checkpoints |
+| `erasure_rank_identity.py` | erasure rank audits recoverability |
 
-The identity tools (REAL-724 to REAL-844) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-845) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -299,4 +300,5 @@ python3 tools/uid_coverage_audit_identity.py run
 python3 tools/merkle_root_identity.py run
 python3 tools/snapshot_diff_identity.py run
 python3 tools/checkpoint_audit_identity.py run
+python3 tools/erasure_rank_identity.py run
 ```

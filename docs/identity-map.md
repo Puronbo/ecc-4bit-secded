@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-844) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-845) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -153,6 +153,7 @@ datum is the final anchor in every exact result below.
 | 842 | What is the Merkle root? | `merkle_root_identity.py` | single, two, odd count, empty, levels | Merkle root |
 | 843 | How do snapshots differ? | `snapshot_diff_identity.py` | added, removed, changed, identical | snapshot diff |
 | 844 | Does the checkpoint match? | `checkpoint_audit_identity.py` | root mismatch, count mismatch, missing seq/root | checkpoint audit |
+| 845 | Which erasure patterns recover? | `erasure_rank_identity.py` | recoverable, FAIL, too few | erasure rank |
 
 ## 3. Perspectives
 
@@ -294,6 +295,7 @@ any new tool:
 | 842 | - | - | - | - | - | exact | rhyme |
 | 843 | - | - | - | - | - | exact | rhyme |
 | 844 | - | - | - | - | - | exact | rhyme |
+| 845 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 

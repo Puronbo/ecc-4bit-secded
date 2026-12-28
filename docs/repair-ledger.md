@@ -3679,6 +3679,18 @@ number and Merkle root against the events.
 | missing seq | checkpoint lacks seq |
 | missing root | checkpoint lacks root |
 
+## REAL-845: erasure rank
+
+`tools/erasure_rank_identity.py` audits erasure patterns for a linear
+code: a set of surviving columns is recoverable iff the submatrix of the
+generator matrix on those columns has full rank.
+
+| Case | Result |
+| --- | --- |
+| recoverable | surviving columns have rank k |
+| FAIL | surviving columns are dependent |
+| too few | fewer than k survivors |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
