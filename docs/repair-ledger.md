@@ -3389,6 +3389,18 @@ links, hash mismatches, duplicate ids and forks.
 | duplicate | same id twice |
 | fork | two events share prev_hash |
 
+## REAL-821: EC point validation
+
+`tools/ec_point_identity.py` validates a point on secp256k1: coordinates
+in range and on curve y^2 = x^3 + 7 (mod p). Infinity is optional.
+
+| Case | Result |
+| --- | --- |
+| on curve | y^2 == x^3 + 7 (mod p) |
+| range | 0 <= x, y < p |
+| type | coordinates are ints |
+| infinity | allowed only if requested |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

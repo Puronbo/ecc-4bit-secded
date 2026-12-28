@@ -122,8 +122,9 @@ first; every tool has one.
 | `schema_audit_identity.py` | schema audit checks record fields |
 | `ref_integrity_identity.py` | ref integrity checks references |
 | `hash_link_audit_identity.py` | hash link audit checks chains |
+| `ec_point_identity.py` | EC point validates curve points |
 
-The identity tools (REAL-724 to REAL-820) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-821) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -251,4 +252,5 @@ python3 tools/proof_timeline_identity.py run
 python3 tools/schema_audit_identity.py run
 python3 tools/ref_integrity_identity.py run
 python3 tools/hash_link_audit_identity.py run
+python3 tools/ec_point_identity.py run
 ```
