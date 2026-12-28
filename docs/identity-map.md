@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-802) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-803) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -111,6 +111,7 @@ datum is the final anchor in every exact result below.
 | 800 | Is the ledger append-only? | `append_only_identity.py` | seqs increasing, no gaps/dups, links, digests | append never edits |
 | 801 | Is the signed ledger valid? | `signed_ledger_identity.py` | links, digests, signatures, unknown key, duplicate seq | shared-secret sigs |
 | 802 | Are keys valid at a given time? | `key_rotation_sim_identity.py` | valid_at, rotate, revoke, valid_keys_at | time-bound validity |
+| 803 | Does a canonical export round-trip? | `roundtrip_canonical_identity.py` | roundtrip, tampered, truncated, empty | content and digest preserved |
 
 ## 3. Perspectives
 
@@ -210,6 +211,7 @@ any new tool:
 | 800 | - | - | - | - | - | exact | rhyme |
 | 801 | - | - | - | - | - | exact | rhyme |
 | 802 | - | - | - | - | - | exact | rhyme |
+| 803 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -330,12 +332,13 @@ How to read the matrix:
   An append-only (800) audits seqs and links.
   A signed ledger (801) audits signatures too.
   A key rotation sim (802) simulates time-bound keys.
+  A round-trip canonical (803) checks export/import.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 79 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 80 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

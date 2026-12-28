@@ -3166,6 +3166,19 @@ revokes the old key and adds a new one.
 | revoke | sets revoked_at = T |
 | valid_keys | list of keys valid at T |
 
+## REAL-803: round-trip canonical check
+
+`tools/roundtrip_canonical_identity.py` checks that a canonical export
+survives a round trip: parse and digest must match. It also detects
+tampered and truncated bytes.
+
+| Case | Result |
+| --- | --- |
+| roundtrip | parse and digest match |
+| tampered | changed bytes fail digest or parse |
+| truncated | incomplete bytes fail to parse |
+| empty | empty object round trips |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:
