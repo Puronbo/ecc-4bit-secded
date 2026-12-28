@@ -3571,6 +3571,18 @@ increasing sequence numbers greater than the old tail.
 | tail seq gap | missing sequence in tail |
 | tail not increasing | tail out of order |
 
+## REAL-836: fixture runner
+
+`tools/fixture_runner_identity.py` runs named ledger fixtures and reports
+pass/fail counts.
+
+| Case | Result |
+| --- | --- |
+| run | execute all fixtures |
+| report | pass/fail per fixture |
+| counts | passed / total |
+| empty | zero fixtures |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-775 along three axes:

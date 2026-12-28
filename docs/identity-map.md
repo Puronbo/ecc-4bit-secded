@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-835) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-836) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -144,6 +144,7 @@ datum is the final anchor in every exact result below.
 | 833 | Is revocation the final event? | `history_audit_identity.py` | event after revoke, revoke not last, multiple revokes | history audit |
 | 834 | Does a Merkle proof verify? | `merkle_proof_identity.py` | inclusion proof, tampered leaf/sibling, empty path | Merkle proof |
 | 835 | Is the append valid? | `append_audit_identity.py` | prefix changed, seq regression, tail gap, not increasing | append audit |
+| 836 | Do fixtures pass? | `fixture_runner_identity.py` | run all, report, counts, empty | fixture runner |
 
 ## 3. Perspectives
 
@@ -276,6 +277,7 @@ any new tool:
 | 833 | - | - | - | - | - | exact | rhyme |
 | 834 | - | - | - | - | - | exact | rhyme |
 | 835 | - | - | - | - | - | exact | rhyme |
+| 836 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -429,12 +431,13 @@ How to read the matrix:
   A history audit (833) checks revocation finality.
   A Merkle proof (834) verifies inclusion.
   An append audit (835) validates appends.
+  A fixture runner (836) runs fixtures.
 
 ## 4. Possibilities
 
 ### Built (one tool per problem)
 
-The 112 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 113 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
