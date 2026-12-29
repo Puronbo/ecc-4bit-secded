@@ -4169,6 +4169,22 @@ in the audience, and that the token is not expired.
 | shape | non-dict token |
 | ok | every token passes all checks |
 
+## REAL-878: Fixture corpus completeness audit
+
+`tools/fixture_corpus_completeness_audit_identity.py` audits a list of
+fixture names: each audit needs one good and one bad case, no duplicates,
+and every name must end in ' good' or ' bad'.
+
+| Case | Result |
+| --- | --- |
+| duplicate | same fixture name twice |
+| suffix | name missing good/bad suffix |
+| missing good | audit has no good case |
+| missing bad | audit has no bad case |
+| not a string | invalid fixture name |
+| empty | empty list passes |
+| ok | True only when all pairs present |
+
 ## REAL-877: PKCE and state combined binding audit
 
 `tools/pkce_state_combined_binding_identity.py` audits that PKCE (S256)
