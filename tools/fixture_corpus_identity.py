@@ -24,6 +24,7 @@ import issuer_subject_namespace_audit_identity as issuer
 import jwt_algorithm_policy_identity as jwt
 import oidc_backchannel_logout_identity as logout
 import oidc_nonce_policy_identity as oidc
+import oidc_scope_consent_policy_identity as scope
 import anchor_problem_severity_identity as anchor
 import oidc_pkce_policy_identity as pkce
 import oidc_redirect_uri_policy_identity as redirect
@@ -244,6 +245,20 @@ def fixture_anchor_bad():
             "invalid severity flagged")
 
 
+def fixture_scope_good():
+    grants = [scope._grant()]
+    pol = scope._policy()
+    return ("scope consent good", scope.ok(grants, pol) is True,
+            "clean grant passes")
+
+
+def fixture_scope_bad():
+    grants = [scope._grant(granted=["openid", "profile", "email"])]
+    pol = scope._policy()
+    return ("scope consent bad", scope.ok(grants, pol) is False,
+            "granted scope not consented flagged")
+
+
 def default_fixtures():
     return [
         fixture_issuer_good, fixture_issuer_bad,
@@ -258,6 +273,7 @@ def default_fixtures():
         fixture_refresh_good, fixture_refresh_bad,
         fixture_logout_good, fixture_logout_bad,
         fixture_anchor_good, fixture_anchor_bad,
+        fixture_scope_good, fixture_scope_bad,
     ]
 
 
@@ -292,10 +308,10 @@ def run():
 
 def selftest():
     results = run_fixtures(default_fixtures())
-    assert len(results) == 24
+    assert len(results) == 26
     text, failed = report(results)
     assert failed == 0, text
-    assert "passed: 24 / 24" in text
+    assert "passed: 26 / 26" in text
     # a flipped expectation fails
     def badfix():
         return ("x", False, "d")
@@ -303,7 +319,7 @@ def selftest():
     _, f2 = report(r2)
     assert f2 == 1
     print("selftest PASS")
-    print("  24 fixtures, all pass")
+    print("  26 fixtures, all pass")
     print("  good and bad cases per identity audit")
     return 0
 

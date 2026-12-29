@@ -4,8 +4,8 @@
 One identity record can fail in several ways at once. This tool runs
 the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
 OIDC redirect URI, OIDC state, PKCE, ID token binding, refresh token
-rotation, back-channel logout, and anchor problem severity audits on
-one sample record and returns each result together.
+rotation, back-channel logout, anchor problem severity, and OIDC scope
+and consent audits on one sample record and returns each result together.
 
   sample        dict with policy, tokens, flows, proof, request,
                 seen, claims, time_policy, records,
@@ -39,6 +39,7 @@ import id_token_binding_identity as idtoken
 import refresh_token_rotation_reuse_identity as refresh
 import oidc_backchannel_logout_identity as logout
 import anchor_problem_severity_identity as anchor
+import oidc_scope_consent_policy_identity as scope
 
 
 def audit(sample):
@@ -69,6 +70,9 @@ def audit(sample):
     out.append(("anchor-severity", anchor.audit(
         sample.get("anchor_problems", []),
         sample.get("anchor_policy", {}))))
+    out.append(("scope-consent", scope.audit(
+        sample.get("scope_grants", []),
+        sample.get("scope_policy", {}))))
     return out
 
 
@@ -170,6 +174,8 @@ def sample_record():
             anchor._problem(id="b", kind="dangling parent",
                             severity="low"),
         ],
+        "scope_policy": scope._policy(),
+        "scope_grants": [scope._grant()],
     }
 
 
@@ -253,15 +259,21 @@ def selftest():
         anchor._problem(severity="urgent")]
     names9 = failed(bad9)
     assert names9 == ["anchor-severity"]
+    # bad scope-consent: granted scope not consented
+    bad10 = sample_record()
+    bad10["scope_grants"] = [
+        scope._grant(granted=["openid", "profile", "email"])]
+    names10 = failed(bad10)
+    assert names10 == ["scope-consent"]
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
         "oidc-redirect", "oidc-state", "pkce", "id-token", "refresh",
-        "backchannel-logout", "anchor-severity"]
+        "backchannel-logout", "anchor-severity", "scope-consent"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
     print("  oidc-redirect, oidc-state, pkce, id-token, refresh,")
-    print("  backchannel-logout, anchor-severity")
+    print("  backchannel-logout, anchor-severity, scope-consent")
     print("  all ok, single failure, multi failure")
     return 0
 

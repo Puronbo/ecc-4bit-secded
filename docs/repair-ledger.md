@@ -3845,12 +3845,12 @@ count, and a missing README row or command.
 
 ## REAL-856: combined identity audit pipeline
 
-`tools/combined_identity_audit_pipeline_identity.py` runs twelve identity
-audits on one sample record: issuer-subject, JWT algorithm, OIDC nonce,
-DPoP proof, token time, OIDC redirect URI, OIDC state, PKCE, ID token
-binding, refresh token rotation, back-channel logout, and anchor problem
-severity. It returns each tool result together and lists the failed
-tools.
+`tools/combined_identity_audit_pipeline_identity.py` runs thirteen
+identity audits on one sample record: issuer-subject, JWT algorithm,
+OIDC nonce, DPoP proof, token time, OIDC redirect URI, OIDC state,
+PKCE, ID token binding, refresh token rotation, back-channel logout,
+anchor problem severity, and OIDC scope and consent. It returns each
+tool result together and lists the failed tools.
 
 | Case | Result |
 | --- | --- |
@@ -3866,6 +3866,7 @@ tools.
 | refresh | refresh token rotation problems |
 | backchannel-logout | back-channel logout problems |
 | anchor-severity | anchor problem severity problems |
+| scope-consent | OIDC scope and consent problems |
 | ok | all audits pass on one record |
 
 ## REAL-857: OIDC redirect URI policy audit
@@ -3985,7 +3986,7 @@ and be fresh. The RP must find the session and terminate it.
 
 ## REAL-863: Fixture corpus for the identity audits
 
-`tools/fixture_corpus_identity.py` holds 24 fixtures, one good and one
+`tools/fixture_corpus_identity.py` holds 26 fixtures, one good and one
 bad case for each identity audit. Every fixture states its expected
 outcome, so an audit that flips a result fails here. The corpus locks
 the audit set after the protocol audits (PKCE, refresh, logout) and
@@ -4040,6 +4041,27 @@ severity, and its count assertions and report text read 24.
 | README | combined pipeline row updated to twelve audits |
 | checks | both selftests pass; map consistency ok: True |
 
+
+## USRT-REAL-867: Wire scope and consent into the combined pipeline and fixture corpus
+
+This follow-up adds the scope and consent audit (REAL-866) to the two
+lock points. The audit was added but was missing from the combined
+pipeline and the fixture corpus.
+
+`tools/combined_identity_audit_pipeline_identity.py` now runs thirteen
+audits: it imports the scope and consent tool, calls it on
+`scope_grants`/`scope_policy` fields in the sample record, and its
+self-test checks a single failure. `tools/fixture_corpus_identity.py`
+now holds 26 fixtures: it adds one good and one bad case for scope and
+consent, and its count assertions and report text read 26.
+
+| Item | Result |
+| --- | --- |
+| combined pipeline | thirteen audits, including scope and consent |
+| fixture corpus | 26 fixtures, including scope and consent |
+| map rows 856, 863 | counts updated to thirteen and twenty-six |
+| README | combined pipeline row updated to thirteen audits |
+| checks | both selftests pass; map consistency ok: True |
 ## REAL-866: OIDC scope and consent policy audit
 
 `tools/oidc_scope_consent_policy_identity.py` audits authorization
