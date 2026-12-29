@@ -174,6 +174,7 @@ first; every tool has one.
 | `oidc_audience_restriction_identity.py` | Audience restriction audits aud and resource server |
 | `perspective_gap_finder_identity.py` | Perspective gap finder lists empty and weak matrix cells |
 | `anchor_diff_report_identity.py` | Anchor diff report flags added removed and changed anchors |
+| `open_question_recurrence_counter_identity.py` | Open question recurrence counter counts recurring questions |
 
 The identity tools (REAL-724 to REAL-863) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
@@ -354,4 +355,5 @@ python3 tools/oidc_rp_initiated_logout_identity.py run
 python3 tools/oidc_audience_restriction_identity.py run
 python3 tools/perspective_gap_finder_identity.py run
 python3 tools/anchor_diff_report_identity.py run
+python3 tools/open_question_recurrence_counter_identity.py run
 ```

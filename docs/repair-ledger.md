@@ -4169,6 +4169,22 @@ in the audience, and that the token is not expired.
 | shape | non-dict token |
 | ok | every token passes all checks |
 
+## REAL-875: Open question recurrence counter audit
+
+`tools/open_question_recurrence_counter_identity.py` counts how often each
+open question recurs in a list and reports the ones that appear more than
+once. Questions may be strings or dicts with id/text.
+
+| Case | Result |
+| --- | --- |
+| recurs | a question appearing more than once |
+| counts | number of occurrences per question |
+| total | number of questions in the list |
+| distinct | number of unique questions |
+| not a list | input validation |
+| empty | empty list yields no recurrence |
+| ok | True only when no question recurs |
+
 ## REAL-874: Anchor diff report audit
 
 `tools/anchor_diff_report_identity.py` compares two lists of anchors
