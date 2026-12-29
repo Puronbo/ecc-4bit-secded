@@ -4087,6 +4087,27 @@ needs fresh consent. Duplicate scopes are flagged.
 | shape | non-dict grant |
 | ok | every grant passes all checks |
 
+## REAL-868: Policy table check audit
+
+`tools/policy_table_check_identity.py` checks identity policy tables
+for emptiness, wildcards, and sane ranges. It covers JWT algorithm,
+redirect URI, token time, scope, refresh, back-channel logout, and
+anchor severity tables. Empty allowed lists, wildcard entries, and
+non-positive ranges are flagged.
+
+| Case | Result |
+| --- | --- |
+| jwt | empty or wildcard allowed; bad key map |
+| redirect | empty or wildcard registered URIs; bad flag |
+| time | non-positive lifetime or negative skew |
+| scope | empty or wildcard allowed scopes; sensitive not allowed |
+| refresh | non-bool flags |
+| logout | empty issuer or client id; non-positive max age |
+| anchor | empty or wildcard allowed severities |
+| kind | missing or unknown kind |
+| shape | non-dict table or non-list input |
+| ok | every table passes all checks |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:

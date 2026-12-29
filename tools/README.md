@@ -168,6 +168,7 @@ first; every tool has one.
 | `fixture_corpus_identity.py` | Fixture corpus locks the identity audit set |
 | `anchor_problem_severity_identity.py` | Anchor problem severity audit checks id, kind, severity and triage order |
 | `oidc_scope_consent_policy_identity.py` | OIDC scope and consent policy audits scopes and consent |
+| `policy_table_check_identity.py` | Policy table check audits policy tables |
 
 The identity tools (REAL-724 to REAL-863) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
@@ -342,4 +343,5 @@ python3 tools/oidc_backchannel_logout_identity.py run
 python3 tools/fixture_corpus_identity.py run
 python3 tools/anchor_problem_severity_identity.py run
 python3 tools/oidc_scope_consent_policy_identity.py run
+python3 tools/policy_table_check_identity.py run
 ```
