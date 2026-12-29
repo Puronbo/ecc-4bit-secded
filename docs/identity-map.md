@@ -184,6 +184,7 @@ datum is the final anchor in every exact result below.
 | 876 | Is client authentication method use valid? | `client_auth_method_audit_identity.py` | one method per request, registered, public not authenticated | Client auth method audit |
 | 877 | Are PKCE and state bound together? | `pkce_state_combined_binding_identity.py` | S256, challenge match, session binding, validation, downgrade | PKCE and state combined binding audit |
 | 878 | Is the fixture corpus complete? | `fixture_corpus_completeness_audit_identity.py` | one good and one bad case per audit, no duplicates | Fixture corpus completeness audit |
+| 879 | Which rows have a weak H (human and time) perspective? | `h_perspective_audit_identity.py` | lists rows where H is not exact | H perspective audit |
 
 ## 3. Perspectives
 
@@ -356,6 +357,7 @@ any new tool:
 | 876 | - | - | - | - | - | exact | rhyme |
 | 877 | - | - | - | - | - | exact | rhyme |
 | 878 | - | - | - | - | - | exact | rhyme |
+| 879 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -523,7 +525,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 152 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 153 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

@@ -4169,6 +4169,20 @@ in the audience, and that the token is not expired.
 | shape | non-dict token |
 | ok | every token passes all checks |
 
+## REAL-879: H perspective audit
+
+`tools/h_perspective_audit_identity.py` audits the H (human and time)
+column of the identity map matrix and lists rows where H is not exact.
+
+| Case | Result |
+| --- | --- |
+| gap | a row whose H cell is not exact |
+| exact | a row whose H cell is exact (omitted) |
+| counts | totals of exact, rhyme, untested H cells |
+| matrix | only 9-pipe matrix rows are scanned |
+| empty | empty input yields no gaps |
+| ok | True only when every H cell is exact |
+
 ## REAL-878: Fixture corpus completeness audit
 
 `tools/fixture_corpus_completeness_audit_identity.py` audits a list of

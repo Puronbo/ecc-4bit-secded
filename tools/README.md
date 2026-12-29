@@ -178,6 +178,7 @@ first; every tool has one.
 | `client_auth_method_audit_identity.py` | Client auth method audit validates method use |
 | `pkce_state_combined_binding_identity.py` | PKCE and state combined binding audit |
 | `fixture_corpus_completeness_audit_identity.py` | Fixture corpus completeness audit |
+| `h_perspective_audit_identity.py` | H perspective audit lists weak H cells |
 
 The identity tools (REAL-724 to REAL-863) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
@@ -362,4 +363,5 @@ python3 tools/open_question_recurrence_counter_identity.py run
 python3 tools/client_auth_method_audit_identity.py run
 python3 tools/pkce_state_combined_binding_identity.py run
 python3 tools/fixture_corpus_completeness_audit_identity.py run
+python3 tools/h_perspective_audit_identity.py run
 ```
