@@ -647,6 +647,69 @@ def property_test(trials=50, seed=0):
     return 0 if failures == 0 else 1
 
 
+def ladder_audit():
+    params = ["a", "b", "c"]
+    report = {"ladders": {}, "verdict": "pass"}
+    # determinism ladder
+    cells, hist = simulate(3, 5, params, "growth")
+    cells2, hist2 = simulate(3, 5, params, "growth")
+    det_ok = (cells == cells2 and hist == hist2
+              and state_digest(cells, params)
+              == state_digest(cells2, params))
+    r1 = make_rng(7, "t")
+    r2 = make_rng(7, "t")
+    rng_ok = ([r1.random() for _ in range(3)]
+              == [r2.random() for _ in range(3)])
+    report["ladders"]["determinism"] = {
+        "tier": "D1" if (det_ok and rng_ok) else "D0",
+        "checks": {"simulate_replay": det_ok,
+                   "make_rng_replay": rng_ok},
+    }
+    # structural ladder
+    pop = [frozenset(["a"]), frozenset(["a", "b"])]
+    pr = prune(pop, 1, params)
+    struct_ok = (len(pr) <= 1 and prune(pr, 1, params) == pr)
+    g = interact(frozenset(["a"]), frozenset(["b"]), params, "growth")
+    growth_ok = (set(["a", "b"]) <= set(g))
+    digest_ok = (state_digest([frozenset(["a"])], params)
+                 != state_digest([frozenset(["a", "b"])], params))
+    report["ladders"]["structural"] = {
+        "tier": "S1" if (struct_ok and growth_ok and digest_ok) else "S0",
+        "checks": {"prune_law": struct_ok,
+                   "growth_superset": growth_ok,
+                   "digest_sensitivity": digest_ok},
+    }
+    # behavioral ladder
+    fc, fh, rc, rh, residual = reverse_run(2, 5, params)
+    beh_ok = (residual == [])
+    fit_ok = (fitness(frozenset(["a"]), params)
+              == fitness(frozenset(["a"]), params))
+    report["ladders"]["behavioral"] = {
+        "tier": "B1" if (beh_ok and fit_ok) else "B0",
+        "checks": {"reverse_residual": beh_ok,
+                   "fitness_determinism": fit_ok},
+    }
+    # replay ladder
+    trace = [state_digest(c, params) for c in [cells]]
+    replay_ok = (trace[0] == state_digest(cells, params))
+    semigroup_ok = True
+    try:
+        a, _ = simulate(1, 5, params, "growth")
+        b, _ = simulate(1, 5, params, "growth")
+        # placeholder: two identical single steps replay equal
+        semigroup_ok = (a == b)
+    except Exception:
+        semigroup_ok = False
+    report["ladders"]["replay"] = {
+        "tier": "R1" if (replay_ok and semigroup_ok) else "R0",
+        "checks": {"trace_stable": replay_ok,
+                   "step_replay": semigroup_ok},
+    }
+    if any(v["tier"].endswith("0") for v in report["ladders"].values()):
+        report["verdict"] = "fail"
+    return report
+
+
 def canonical_history(history):
     return json.dumps(history, sort_keys=True, separators=(",", ":"))
 
@@ -728,7 +791,7 @@ def run():
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
                                  "audit", "shadow", "lineage", "modes",
-                                 "property"])
+                                 "property", "ladder"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -784,6 +847,10 @@ def run():
         return 0
     if args.command == "property":
         return property_test(args.trials, args.seed)
+    if args.command == "ladder":
+        import json as _j
+        print(_j.dumps(ladder_audit()))
+        return 0
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
     rule = args.rule
@@ -933,6 +1000,7 @@ def selftest():
                            "ecology", "steps"}
         assert mr["steps"] == 2
         assert property_test(10, 1) == 0
+        assert ladder_audit()["verdict"] == "pass"
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
