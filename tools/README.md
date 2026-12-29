@@ -164,8 +164,9 @@ first; every tool has one.
 | `oidc_pkce_policy_identity.py` | OIDC PKCE policy audits code binding |
 | `id_token_binding_identity.py` | ID token binding audits issuer, audience, azp, nonce |
 | `refresh_token_rotation_reuse_identity.py` | Refresh token rotation audit checks reuse and family |
+| `oidc_backchannel_logout_identity.py` | Back-channel logout audit checks session termination |
 
-The identity tools (REAL-724 to REAL-861) are mapped by problem, perspective,
+The identity tools (REAL-724 to REAL-862) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
 
 Commands:
@@ -334,4 +335,5 @@ python3 tools/oidc_state_policy_identity.py run
 python3 tools/oidc_pkce_policy_identity.py run
 python3 tools/id_token_binding_identity.py run
 python3 tools/refresh_token_rotation_reuse_identity.py run
+python3 tools/oidc_backchannel_logout_identity.py run
 ```

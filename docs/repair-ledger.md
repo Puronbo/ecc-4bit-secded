@@ -3959,9 +3959,29 @@ a family that does not match the chain, and a family used after a reuse.
 | shape | non-dict event, missing token or family |
 | ok | every event passes all checks |
 
+## REAL-862: Back-channel logout audit
+
+`tools/oidc_backchannel_logout_identity.py` audits back-channel logout
+tokens. Each token must name the issuer and audience, identify the
+subject and session, carry the back-channel logout event, have no nonce,
+and be fresh. The RP must find the session and terminate it.
+
+| Case | Result |
+| --- | --- |
+| issuer | missing issuer or any difference from the policy issuer |
+| audience | missing aud or client id not in the list |
+| subject | missing sub or sid |
+| event | missing events or back-channel event |
+| nonce | nonce must be absent |
+| iat | missing, future, or stale |
+| session | not found or not terminated |
+| policy | non-dict policy or missing issuer or client id |
+| shape | non-dict logout |
+| ok | every logout passes all checks |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-861 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-862 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
