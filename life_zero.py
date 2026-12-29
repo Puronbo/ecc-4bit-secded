@@ -8,6 +8,8 @@ meet the zero environment and each other, so life branches and varies.
 Commands:
   python3 life_zero.py run [options]
   python3 life_zero.py selftest
+  python3 life_zero.py datum RUN DATUM
+  python3 life_zero.py verify RUN DATUM
 
 Options:
   --steps N        number of steps (default 6)
@@ -27,10 +29,12 @@ Options:
   --journal PATH   write interaction events
   --replay PATH    replay a journal file
   --generations N  run N growth generations
+  --datum PATH     write SHA-256 record of the run
 """
 
 import argparse
 import contextlib
+import hashlib
 import io
 import itertools
 import json
@@ -289,7 +293,7 @@ def show_history(history, visual=False):
 
 def run_sim(steps, cap, params, rule="growth", out=None, visual=False,
             deps=None, start=None, lineage=False, reverse=False,
-            save=None, journal=None):
+            save=None, journal=None, datum=None):
     extras = {}
     cells, history = simulate(steps, cap, params, rule, deps, start,
                               extras=extras)
@@ -325,6 +329,9 @@ def run_sim(steps, cap, params, rule="growth", out=None, visual=False,
     if save:
         save_state(save, cells, params, rule, deps or default_deps(params))
         print("saved", save)
+    if datum:
+        write_datum(datum, run_sha256(history))
+        print("wrote datum", datum)
     return 0
 
 
@@ -360,10 +367,73 @@ def grid_train(params):
     return 0
 
 
+def canonical_history(history):
+    return json.dumps(history, sort_keys=True, separators=(",", ":"))
+
+
+def run_sha256(history):
+    return hashlib.sha256(
+        canonical_history(history).encode()).hexdigest()
+
+
+def read_run_history(path):
+    with open(path) as f:
+        text = f.read().strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        return json.loads(text)
+    out = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line:
+            out.append(json.loads(line))
+    return out
+
+
+def write_datum(path, digest):
+    with open(path, "w") as f:
+        json.dump({"sha256": digest}, f)
+        f.write("\n")
+
+
+def read_datum(path):
+    with open(path) as f:
+        text = f.read().strip()
+    try:
+        obj = json.loads(text)
+        if isinstance(obj, dict) and "sha256" in obj:
+            return obj["sha256"]
+    except ValueError:
+        pass
+    return text.split()[0]
+
+
+def verify_run(run_path, datum_path):
+    history = read_run_history(run_path)
+    digest = run_sha256(history)
+    expected = read_datum(datum_path)
+    if digest == expected:
+        print("verify: match", digest)
+        return 0
+    print("verify: mismatch")
+    print("  got:      ", digest)
+    print("  expected: ", expected)
+    return 1
+
+
+def write_datum_from_run(run_path, datum_path):
+    history = read_run_history(run_path)
+    write_datum(datum_path, run_sha256(history))
+    print("wrote", datum_path)
+    return 0
+
+
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", nargs="?", default="run",
-                        choices=["run", "selftest"])
+                        choices=["run", "selftest", "datum", "verify"])
+    parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
     parser.add_argument("--params", default=",".join(PARAMS))
@@ -382,9 +452,14 @@ def run():
     parser.add_argument("--journal", default=None)
     parser.add_argument("--replay", default=None)
     parser.add_argument("--generations", type=int, default=0)
+    parser.add_argument("--datum", default=None)
     args = parser.parse_args()
     if args.command == "selftest":
         return selftest()
+    if args.command == "datum":
+        return write_datum_from_run(args.paths[0], args.paths[1])
+    if args.command == "verify":
+        return verify_run(args.paths[0], args.paths[1])
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
     rule = args.rule
@@ -406,7 +481,7 @@ def run():
         return 0
     return run_sim(args.steps, args.cap, params, rule, args.out,
                    args.visual, deps, start, args.lineage, args.reverse,
-                   args.save, args.journal)
+                   args.save, args.journal, args.datum)
 
 
 def selftest():
@@ -486,6 +561,20 @@ def selftest():
     with contextlib.redirect_stdout(buf):
         run_sim(2, 5, ["a", "b"], "growth", visual=True)
     assert "visual:" in buf.getvalue()
+    # run datum write and verify
+    rpath = os.path.join(tempfile.gettempdir(), "life_zero_datum_run.jsonl")
+    dpath = os.path.join(tempfile.gettempdir(), "life_zero_datum.json")
+    rpath2 = os.path.join(tempfile.gettempdir(), "life_zero_datum_run2.jsonl")
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_sim(2, 5, ["a", "b"], "growth", out=rpath)
+        run_sim(1, 5, ["a", "b"], "growth", out=rpath2)
+    with contextlib.redirect_stdout(io.StringIO()):
+        write_datum_from_run(rpath, dpath)
+        assert verify_run(rpath, dpath) == 0
+        assert verify_run(rpath2, dpath) == 1
+    os.remove(rpath)
+    os.remove(rpath2)
+    os.remove(dpath)
     # training modes run
     with contextlib.redirect_stdout(io.StringIO()):
         assert train(3, params, seed=1) == 0
