@@ -4040,6 +4040,31 @@ severity, and its count assertions and report text read 24.
 | README | combined pipeline row updated to twelve audits |
 | checks | both selftests pass; map consistency ok: True |
 
+## REAL-866: OIDC scope and consent policy audit
+
+`tools/oidc_scope_consent_policy_identity.py` audits authorization
+grants. Requested scopes must be in the allowed set. Consented scopes
+must be a subset of requested scopes. Granted scopes must be a subset of
+consented scopes, so no scope is granted without consent. Consent must
+be recorded. Sensitive scopes need explicit consent. A change in scopes
+needs fresh consent. Duplicate scopes are flagged.
+
+| Case | Result |
+| --- | --- |
+| requested | not a list of strings |
+| consented | not a list of strings |
+| granted | not a list of strings |
+| allowed | requested scope not in the allowed set |
+| consented | consented scope not requested |
+| granted | granted scope not consented (escalation) |
+| recorded | consent not recorded |
+| sensitive | sensitive scope lacks explicit consent |
+| re-consent | scope change without re-consent |
+| duplicate | repeated scope entry |
+| policy | non-dict policy or bad scope list |
+| shape | non-dict grant |
+| ok | every grant passes all checks |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:

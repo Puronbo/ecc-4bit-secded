@@ -173,6 +173,7 @@ datum is the final anchor in every exact result below.
 | 862 | Does a back-channel logout reach and end every session? | `oidc_backchannel_logout_identity.py` | issuer, audience, sub, sid, event, no nonce, fresh iat, session found and terminated | Back-channel logout audit |
 | 863 | Does the fixture corpus lock the identity audit set? | `fixture_corpus_identity.py` | 24 fixtures, one good and one bad per identity audit; all must pass | Fixture corpus audit |
 | 864 | Do anchor problems carry a valid severity and triage order? | `anchor_problem_severity_identity.py` | valid id, kind, severity; unique ids; most severe first | Anchor problem severity audit |
+| 866 | Does an OIDC grant carry only consented and allowed scopes? | `oidc_scope_consent_policy_identity.py` | allowed scopes, consented subset, no escalation, recorded consent, explicit for sensitive, re-consent on change | OIDC scope and consent audit |
 
 ## 3. Perspectives
 
@@ -334,6 +335,7 @@ any new tool:
 | 862 | - | - | - | - | - | exact | rhyme |
 | 863 | - | - | - | - | - | exact | rhyme |
 | 864 | - | - | - | - | - | exact | rhyme |
+| 866 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -501,7 +503,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 141 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 142 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
