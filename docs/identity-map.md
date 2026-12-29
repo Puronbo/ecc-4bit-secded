@@ -178,6 +178,7 @@ datum is the final anchor in every exact result below.
 | 869 | Is a token bound to its key or certificate over TLS? | `tls_channel_binding_identity.py` | cnf jkt or x5t#S256 matches presented; TLS channel; binding type consistent | TLS channel binding audit |
 | 871 | Does RP-initiated logout end the session and validate its redirect? | `oidc_rp_initiated_logout_identity.py` | client, registered redirect, id_token_hint, state, session state, termination, front-channel | RP-initiated logout and session management audit |
 | 872 | Does an access token restrict its audience to its resource server? | `oidc_audience_restriction_identity.py` | allowed aud, wildcard, resource in aud, cross-audience, expiry | Audience restriction for resource servers audit |
+| 873 | Which matrix cells are empty or weak? | `perspective_gap_finder_identity.py` | lists untested (-) and rhyme cells by row and perspective | Perspective gap finder audit |
 
 ## 3. Perspectives
 
@@ -344,6 +345,7 @@ any new tool:
 | 869 | - | - | - | - | - | exact | rhyme |
 | 871 | - | - | - | - | - | exact | rhyme |
 | 872 | - | - | - | - | - | exact | rhyme |
+| 873 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -511,7 +513,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 146 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 147 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

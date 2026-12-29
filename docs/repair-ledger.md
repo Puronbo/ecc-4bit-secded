@@ -4169,6 +4169,21 @@ in the audience, and that the token is not expired.
 | shape | non-dict token |
 | ok | every token passes all checks |
 
+## REAL-873: Perspective gap finder audit
+
+`tools/perspective_gap_finder_identity.py` scans the identity map matrix
+(section 3) and lists every cell that is not `exact`. It reports untested
+(`-`) and weak (`rhyme`) cells by row and perspective, with counts.
+
+| Case | Result |
+| --- | --- |
+| gap | a cell that is `-` or `rhyme` |
+| exact | a cell that is `exact` (omitted) |
+| summary | counts of rows, exact, rhyme, untested |
+| matrix | only 9-pipe matrix rows are scanned |
+| empty | empty input yields no gaps |
+| ok | True only when every cell is exact |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:
