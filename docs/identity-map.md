@@ -164,14 +164,14 @@ datum is the final anchor in every exact result below.
 | 853 | Does a DPoP proof match its request? | `dpop_proof_policy_identity.py` | missing, mismatch, stale, future, replay | DPoP proof policy audit |
 | 854 | Do token time claims fit policy? | `identity_token_time_policy_identity.py` | missing, order, lifetime, expired, skew | token time-claim audit |
 | 855 | Do map, matrix, count, and README agree? | `identity_map_consistency_identity.py` | count, matrix, file, README row/command | map consistency audit |
-| 856 | Does one record pass all identity audits? | `combined_identity_audit_pipeline_identity.py` | nine audits run together; failed list | combined audit pipeline |
+| 856 | Does one record pass all identity audits? | `combined_identity_audit_pipeline_identity.py` | twelve audits run together; failed list | combined audit pipeline |
 | 857 | Does an OIDC redirect URI match a registered exact value? | `oidc_redirect_uri_policy_identity.py` | exact match against a registered list; wildcard, fragment, userinfo, plain http, case-only, and unregistered refused; loopback http allowed | a malicious client can still redirect to its own registered URI |
 | 858 | Does OIDC login state bind one session and redirect URI? | `oidc_state_policy_identity.py` | missing, short, unstored, reused, unvalidated, unbound, URI mismatch | OIDC state policy audit |
 | 859 | Does PKCE bind an authorization code to its client? | `oidc_pkce_policy_identity.py` | S256 only, challenge shape, stored, validated, one-time; verifier hash equals challenge | PKCE policy audit |
 | 860 | Does an ID token bind to its client, issuer, and login flow? | `id_token_binding_identity.py` | exact issuer; aud holds client id; azp rule with several audiences; nonce echo; raw (iss, sub) pair | ID token binding audit |
 | 861 | Does a refresh token rotate and get revoked on reuse? | `refresh_token_rotation_reuse_identity.py` | rotation, one-time successor, expiry, sender binding, family match, revoke on reuse | Refresh token rotation audit |
 | 862 | Does a back-channel logout reach and end every session? | `oidc_backchannel_logout_identity.py` | issuer, audience, sub, sid, event, no nonce, fresh iat, session found and terminated | Back-channel logout audit |
-| 863 | Does the fixture corpus lock the identity audit set? | `fixture_corpus_identity.py` | 22 fixtures, one good and one bad per identity audit; all must pass | Fixture corpus audit |
+| 863 | Does the fixture corpus lock the identity audit set? | `fixture_corpus_identity.py` | 24 fixtures, one good and one bad per identity audit; all must pass | Fixture corpus audit |
 | 864 | Do anchor problems carry a valid severity and triage order? | `anchor_problem_severity_identity.py` | valid id, kind, severity; unique ids; most severe first | Anchor problem severity audit |
 
 ## 3. Perspectives

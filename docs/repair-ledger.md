@@ -3845,10 +3845,11 @@ count, and a missing README row or command.
 
 ## REAL-856: combined identity audit pipeline
 
-`tools/combined_identity_audit_pipeline_identity.py` runs nine identity
+`tools/combined_identity_audit_pipeline_identity.py` runs twelve identity
 audits on one sample record: issuer-subject, JWT algorithm, OIDC nonce,
-DPoP proof, token time, OIDC redirect URI, OIDC state, PKCE, and ID
-token binding. It returns each tool result together and lists the failed
+DPoP proof, token time, OIDC redirect URI, OIDC state, PKCE, ID token
+binding, refresh token rotation, back-channel logout, and anchor problem
+severity. It returns each tool result together and lists the failed
 tools.
 
 | Case | Result |
@@ -3862,6 +3863,9 @@ tools.
 | oidc-state | login state binding problems |
 | pkce | PKCE code binding problems |
 | id-token | ID token claim binding problems |
+| refresh | refresh token rotation problems |
+| backchannel-logout | back-channel logout problems |
+| anchor-severity | anchor problem severity problems |
 | ok | all audits pass on one record |
 
 ## REAL-857: OIDC redirect URI policy audit
@@ -3981,17 +3985,18 @@ and be fresh. The RP must find the session and terminate it.
 
 ## REAL-863: Fixture corpus for the identity audits
 
-`tools/fixture_corpus_identity.py` holds 22 fixtures, one good and one
+`tools/fixture_corpus_identity.py` holds 24 fixtures, one good and one
 bad case for each identity audit. Every fixture states its expected
 outcome, so an audit that flips a result fails here. The corpus locks
-the audit set after the protocol audits (PKCE, refresh, logout).
+the audit set after the protocol audits (PKCE, refresh, logout) and
+the anchor problem severity audit.
 
 | Case | Result |
 | --- | --- |
 | fixture | named case with expected outcome |
 | run | execute all, report pass/fail counts |
-| count | 22 fixtures, all pass |
-| scope | issuer, jwt, nonce, dpop, time, redirect, state, pkce, id-token, refresh, logout |
+| count | 24 fixtures, all pass |
+| scope | issuer, jwt, nonce, dpop, time, redirect, state, pkce, id-token, refresh, logout, anchor |
 
 ## REAL-864: Anchor problem severity audit
 
@@ -4010,6 +4015,30 @@ in triage order (most severe first) unless order is disabled.
 | policy | non-dict policy or bad allowed list |
 | shape | non-dict problem or non-list input |
 | ok | every problem passes all checks |
+
+## USRT-REAL-865: Wire back-channel logout and anchor severity into the combined pipeline and fixture corpus
+
+This follow-up closes the gap between the audit set and its two lock
+points. Back-channel logout (REAL-862) and anchor problem severity
+(REAL-864) were added as audits but were missing from the combined
+pipeline and the fixture corpus, so the "locked audit set" claim was
+false.
+
+`tools/combined_identity_audit_pipeline_identity.py` now runs twelve
+audits: it imports the back-channel logout and anchor severity tools,
+calls them on `logouts`/`logout_policy` and `anchor_problems`/
+`anchor_policy` fields in the sample record, and its self-test checks
+single failures for both. `tools/fixture_corpus_identity.py` now holds
+24 fixtures: it adds one good and one bad case for anchor problem
+severity, and its count assertions and report text read 24.
+
+| Item | Result |
+| --- | --- |
+| combined pipeline | twelve audits, including back-channel logout and anchor severity |
+| fixture corpus | 24 fixtures, including anchor problem severity |
+| map rows 856, 863 | counts updated to twelve and twenty-four |
+| README | combined pipeline row updated to twelve audits |
+| checks | both selftests pass; map consistency ok: True |
 
 ## The identity map
 

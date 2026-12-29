@@ -3,9 +3,9 @@
 
 One identity record can fail in several ways at once. This tool runs
 the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
-OIDC redirect URI, OIDC state, PKCE, ID token binding, and refresh
- token rotation audits on one sample record and returns each result
-together.
+OIDC redirect URI, OIDC state, PKCE, ID token binding, refresh token
+rotation, back-channel logout, and anchor problem severity audits on
+one sample record and returns each result together.
 
   sample        dict with policy, tokens, flows, proof, request,
                 seen, claims, time_policy, records,
@@ -37,6 +37,8 @@ import oidc_redirect_uri_policy_identity as redirect
 import oidc_state_policy_identity as state
 import id_token_binding_identity as idtoken
 import refresh_token_rotation_reuse_identity as refresh
+import oidc_backchannel_logout_identity as logout
+import anchor_problem_severity_identity as anchor
 
 
 def audit(sample):
@@ -61,6 +63,12 @@ def audit(sample):
     out.append(("refresh", refresh.audit(
         sample.get("refresh_tokens", []),
         sample.get("refresh_policy", {}))))
+    out.append(("backchannel-logout", logout.audit(
+        sample.get("logouts", []),
+        sample.get("logout_policy", {}))))
+    out.append(("anchor-severity", anchor.audit(
+        sample.get("anchor_problems", []),
+        sample.get("anchor_policy", {}))))
     return out
 
 
@@ -135,6 +143,33 @@ def sample_record():
             "at": 1,
             "expires_at": 10,
         }],
+        "logout_policy": {
+            "issuer": "https://op.example",
+            "client_id": "client-1",
+            "now": 1010,
+            "max_age": 300,
+        },
+        "logouts": [{
+            "iss": "https://op.example",
+            "aud": "client-1",
+            "sub": "user-1",
+            "sid": "sid-1",
+            "events": {logout.BACKCHANNEL_EVENT: {}},
+            "iat": 1000,
+            "now": 1010,
+            "session_found": True,
+            "session_active": False,
+        }],
+        "anchor_policy": {
+            "allowed": list(anchor.SEVERITIES),
+            "require_order": True,
+        },
+        "anchor_problems": [
+            anchor._problem(id="a", kind="dropped parent",
+                            severity="critical"),
+            anchor._problem(id="b", kind="dangling parent",
+                            severity="low"),
+        ],
     }
 
 
@@ -206,13 +241,27 @@ def selftest():
     ]
     names7 = failed(bad7)
     assert names7 == ["refresh"]
+    # bad back-channel logout: issuer mismatch
+    bad8 = sample_record()
+    bad8["logouts"] = [logout._logout(
+        iss="https://op.example.evil")]
+    names8 = failed(bad8)
+    assert names8 == ["backchannel-logout"]
+    # bad anchor severity: invalid severity
+    bad9 = sample_record()
+    bad9["anchor_problems"] = [
+        anchor._problem(severity="urgent")]
+    names9 = failed(bad9)
+    assert names9 == ["anchor-severity"]
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
-        "oidc-redirect", "oidc-state", "pkce", "id-token", "refresh"]
+        "oidc-redirect", "oidc-state", "pkce", "id-token", "refresh",
+        "backchannel-logout", "anchor-severity"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
-    print("  oidc-redirect, oidc-state, pkce, id-token, refresh")
+    print("  oidc-redirect, oidc-state, pkce, id-token, refresh,")
+    print("  backchannel-logout, anchor-severity")
     print("  all ok, single failure, multi failure")
     return 0
 

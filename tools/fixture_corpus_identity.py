@@ -24,6 +24,7 @@ import issuer_subject_namespace_audit_identity as issuer
 import jwt_algorithm_policy_identity as jwt
 import oidc_backchannel_logout_identity as logout
 import oidc_nonce_policy_identity as oidc
+import anchor_problem_severity_identity as anchor
 import oidc_pkce_policy_identity as pkce
 import oidc_redirect_uri_policy_identity as redirect
 import oidc_state_policy_identity as state
@@ -228,6 +229,21 @@ def fixture_logout_bad():
             "missing event and active session flagged")
 
 
+def fixture_anchor_good():
+    probs = [anchor._problem(id="a", severity="critical"),
+             anchor._problem(id="b", severity="low")]
+    pol = anchor._policy()
+    return ("anchor severity good", anchor.ok(probs, pol) is True,
+            "clean problems pass")
+
+
+def fixture_anchor_bad():
+    probs = [anchor._problem(id="a", severity="urgent")]
+    pol = anchor._policy()
+    return ("anchor severity bad", anchor.ok(probs, pol) is False,
+            "invalid severity flagged")
+
+
 def default_fixtures():
     return [
         fixture_issuer_good, fixture_issuer_bad,
@@ -241,6 +257,7 @@ def default_fixtures():
         fixture_idtoken_good, fixture_idtoken_bad,
         fixture_refresh_good, fixture_refresh_bad,
         fixture_logout_good, fixture_logout_bad,
+        fixture_anchor_good, fixture_anchor_bad,
     ]
 
 
@@ -275,10 +292,10 @@ def run():
 
 def selftest():
     results = run_fixtures(default_fixtures())
-    assert len(results) == 22
+    assert len(results) == 24
     text, failed = report(results)
     assert failed == 0, text
-    assert "passed: 22 / 22" in text
+    assert "passed: 24 / 24" in text
     # a flipped expectation fails
     def badfix():
         return ("x", False, "d")
@@ -286,7 +303,7 @@ def selftest():
     _, f2 = report(r2)
     assert f2 == 1
     print("selftest PASS")
-    print("  22 fixtures, all pass")
+    print("  24 fixtures, all pass")
     print("  good and bad cases per identity audit")
     return 0
 
