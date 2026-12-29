@@ -581,6 +581,72 @@ def modes_report(history):
     }
 
 
+def property_test(trials=50, seed=0):
+    rng = random.Random(seed)
+    params = ["a", "b", "c", "d"]
+    failures = 0
+    for _ in range(trials):
+        # A: simulate determinism
+        steps = rng.randrange(0, 5)
+        cap = rng.randrange(1, 9)
+        rule = rng.choice(sorted(RULES))
+        c1, h1 = simulate(steps, cap, params, rule)
+        c2, h2 = simulate(steps, cap, params, rule)
+        if not (c1 == c2 and h1 == h2):
+            failures += 1
+            continue
+        # B: prune bounds + idempotence
+        n = rng.randrange(0, 8)
+        pop = [frozenset(rng.sample(params, rng.randrange(0, len(params) + 1)))
+               for _ in range(n)]
+        k = rng.randrange(0, 6)
+        pr = prune(pop, k, params)
+        if len(pr) > min(k, len(pop)):
+            failures += 1
+            continue
+        if not set(pr) <= set(pop):
+            failures += 1
+            continue
+        if prune(pr, k, params) != pr:
+            failures += 1
+            continue
+        # C: interact growth monotonicity
+        a = frozenset(rng.sample(params, rng.randrange(0, len(params) + 1)))
+        b = frozenset(rng.sample(params, rng.randrange(0, len(params) + 1)))
+        g = interact(a, b, params, "growth")
+        if not (set(a) <= set(g) and set(b) <= set(g)):
+            failures += 1
+            continue
+        # D: fitness determinism
+        if fitness(a, params) != fitness(a, params):
+            failures += 1
+            continue
+        # E: state_digest stability + sensitivity
+        cells = [frozenset(["a"]), frozenset(["a", "b"])]
+        d1 = state_digest(cells, params)
+        d2 = state_digest(list(cells), params)
+        if d1 != d2:
+            failures += 1
+            continue
+        d3 = state_digest([frozenset(["a", "b", "c"])], params)
+        if d3 == state_digest([frozenset(["a", "b"])], params):
+            failures += 1
+            continue
+        # F: make_rng determinism
+        r1 = make_rng(7, "t")
+        r2 = make_rng(7, "t")
+        if [r1.random() for _ in range(5)] != [r2.random() for _ in range(5)]:
+            failures += 1
+            continue
+        # G: reverse_run residual empty for small steps
+        fc, fh, rc, rh, residual = reverse_run(2, 5, params)
+        if residual != []:
+            failures += 1
+            continue
+    print("property_test: %d trials, %d failures" % (trials, failures))
+    return 0 if failures == 0 else 1
+
+
 def canonical_history(history):
     return json.dumps(history, sort_keys=True, separators=(",", ":"))
 
@@ -661,7 +727,8 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
-                                 "audit", "shadow", "lineage", "modes"])
+                                 "audit", "shadow", "lineage", "modes",
+                                 "property"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -715,6 +782,8 @@ def run():
                                  deps)
         print("modes:", modes_report(history))
         return 0
+    if args.command == "property":
+        return property_test(args.trials, args.seed)
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
     rule = args.rule
@@ -863,6 +932,7 @@ def selftest():
         assert set(mr) == {"change", "novelty", "complexity",
                            "ecology", "steps"}
         assert mr["steps"] == 2
+        assert property_test(10, 1) == 0
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
