@@ -4126,6 +4126,27 @@ thumbprint kind.
 | shape | non-dict binding |
 | ok | every binding passes all checks |
 
+## REAL-871: RP-initiated logout and session management audit
+
+`tools/oidc_rp_initiated_logout_identity.py` checks that an RP-initiated
+logout request names the client, uses a registered post-logout redirect
+URI, carries a valid id_token_hint, and echoes state. It also checks that
+session state matches between RP and OP, that the session is found and
+terminated, and that a front-channel notification ends the RP session.
+
+| Case | Result |
+| --- | --- |
+| client | missing or mismatched client_id |
+| redirect | unregistered post-logout redirect URI |
+| hint | missing, bad, or expired id_token_hint |
+| state | bad or empty state |
+| session_state | mismatch between RP and OP |
+| session | session not found or not terminated |
+| front-channel | RP session not terminated after notification |
+| policy | non-dict policy or missing issuer/client_id |
+| shape | non-dict session |
+| ok | every session passes all checks |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:

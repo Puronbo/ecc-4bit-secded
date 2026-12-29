@@ -176,6 +176,7 @@ datum is the final anchor in every exact result below.
 | 866 | Does an OIDC grant carry only consented and allowed scopes? | `oidc_scope_consent_policy_identity.py` | allowed scopes, consented subset, no escalation, recorded consent, explicit for sensitive, re-consent on change | OIDC scope and consent audit |
 | 868 | Are identity policy tables free of empties, wildcards, and bad ranges? | `policy_table_check_identity.py` | jwt, redirect, time, scope, refresh, logout, anchor tables checked | Policy table check audit |
 | 869 | Is a token bound to its key or certificate over TLS? | `tls_channel_binding_identity.py` | cnf jkt or x5t#S256 matches presented; TLS channel; binding type consistent | TLS channel binding audit |
+| 871 | Does RP-initiated logout end the session and validate its redirect? | `oidc_rp_initiated_logout_identity.py` | client, registered redirect, id_token_hint, state, session state, termination, front-channel | RP-initiated logout and session management audit |
 
 ## 3. Perspectives
 
@@ -340,6 +341,7 @@ any new tool:
 | 866 | - | - | - | - | - | exact | rhyme |
 | 868 | - | - | - | - | - | exact | rhyme |
 | 869 | - | - | - | - | - | exact | rhyme |
+| 871 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -507,7 +509,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 144 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 145 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
