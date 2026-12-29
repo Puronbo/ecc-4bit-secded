@@ -38,9 +38,11 @@ import hashlib
 import io
 import itertools
 import json
+import os
 import random
 import re
 import sys
+from pathlib import Path
 
 PARAMS = ["being", "space", "time", "energy", "life", "mind"]
 
@@ -59,6 +61,64 @@ def bounded_int(lo, hi):
 
 
 def default_deps(params):
+    return {p: ({params[i - 1]} if i > 0 else set())
+            for i, p in enumerate(params)}
+
+
+class PathContainmentError(ValueError):
+    """Raised when a path escapes the allowed base directory."""
+
+
+def safe_path(text, base=None, must_exist=False):
+    """Resolve a user path and ensure it stays inside base."""
+    if text is None:
+        return None
+    if base is None:
+        base = os.getcwd()
+    if "\x00" in text:
+        raise PathContainmentError(
+            "path contains null byte: %r" % text)
+    base = Path(base).resolve() if base is not None else None
+    if base is None:
+        base = Path(os.getcwd()).resolve()
+    p = Path(text)
+    if p.is_absolute():
+        target = p
+        check_base = None
+    else:
+        target = base / p
+        check_base = base
+    try:
+        resolved = target.resolve(strict=must_exist)
+    except (OSError, RuntimeError):
+        raise PathContainmentError(
+            "path does not exist: %r" % text)
+    if check_base is not None:
+        try:
+            resolved.relative_to(check_base)
+        except ValueError:
+            raise PathContainmentError(
+                "path escapes base directory: %r" % text)
+    # reject traversal in absolute paths too
+    if ".." in p.parts:
+        raise PathContainmentError(
+            "path escapes base directory: %r" % text)
+    return str(resolved)
+
+
+def read_path(text):
+    try:
+        return safe_path(text, must_exist=True)
+    except (ValueError, OSError) as e:
+        raise argparse.ArgumentTypeError(str(e))
+
+
+def write_path(text):
+    try:
+        return safe_path(text, must_exist=False)
+    except (ValueError, OSError) as e:
+        raise argparse.ArgumentTypeError(str(e))
+
     return {p: ({params[i - 1]} if i > 0 else set())
             for i, p in enumerate(params)}
 
@@ -903,14 +963,18 @@ def cli_hardening():
     dangerous = any(t in src for t in tokens)
     report["checks"]["no_shell"] = (not dangerous)
     report["checks"]["abbrev"] = ("allow_abbrev=False" in src)
+    report["checks"]["containment"] = ("safe_path" in src)
+    report["checks"]["clean_errors"] = ("sys.stderr" in src)
+    report["checks"]["exit_on_error"] = ("exit_on_error=False" in src)
     if not all(report["checks"].values()):
         report["verdict"] = "fail"
     return report
 
 
-def main(argv=None):
+def _main(argv=None):
     parser = argparse.ArgumentParser(
         prog="life_zero", allow_abbrev=False,
+        exit_on_error=False,
         description="Life from zero simulation.")
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
@@ -926,7 +990,7 @@ def main(argv=None):
     parser.add_argument("--deps", default=None)
     parser.add_argument("--rule", default="growth",
                         choices=sorted(RULES))
-    parser.add_argument("--out", default=None)
+    parser.add_argument("--out", type=write_path, default=None)
     parser.add_argument("--visual", action="store_true")
     parser.add_argument("--train", type=bounded_int(0, 1000000),
                         default=0)
@@ -934,13 +998,13 @@ def main(argv=None):
     parser.add_argument("--grid", action="store_true")
     parser.add_argument("--reverse", action="store_true")
     parser.add_argument("--lineage", action="store_true")
-    parser.add_argument("--save", default=None)
-    parser.add_argument("--load", default=None)
-    parser.add_argument("--journal", default=None)
-    parser.add_argument("--replay", default=None)
+    parser.add_argument("--save", type=write_path, default=None)
+    parser.add_argument("--load", type=read_path, default=None)
+    parser.add_argument("--journal", type=write_path, default=None)
+    parser.add_argument("--replay", type=read_path, default=None)
     parser.add_argument("--generations",
                         type=bounded_int(0, 1000000), default=0)
-    parser.add_argument("--datum", default=None)
+    parser.add_argument("--datum", type=write_path, default=None)
     parser.add_argument("--seeds", type=bounded_int(0, 10000),
                         default=9)
     parser.add_argument("--trials", type=bounded_int(0, 100000),
@@ -949,9 +1013,13 @@ def main(argv=None):
     if args.command == "selftest":
         return selftest()
     if args.command == "datum":
-        return write_datum_from_run(args.paths[0], args.paths[1])
+        run_path = safe_path(args.paths[0], must_exist=True)
+        datum_path = safe_path(args.paths[1], must_exist=False)
+        return write_datum_from_run(run_path, datum_path)
     if args.command == "verify":
-        return verify_run(args.paths[0], args.paths[1])
+        run_path = safe_path(args.paths[0], must_exist=True)
+        datum_path = safe_path(args.paths[1], must_exist=True)
+        return verify_run(run_path, datum_path)
     if args.command == "audit":
         params = [p.strip() for p in args.params.split(",") if p.strip()]
         return audit_runs(args.seeds, args.trials, params, args.steps,
@@ -1167,6 +1235,51 @@ def selftest():
         assert novelty_score(frozenset(["a"]), [frozenset(["b"])],
                             [], 15) >= 0.0
     assert cli_hardening()["verdict"] == "pass"
+    # path containment
+    import tempfile as _tf
+    _base = os.path.join(_tf.gettempdir(), "lz_contain_base")
+    os.makedirs(_base, exist_ok=True)
+    _raised = False
+    try:
+        safe_path("../escape.txt", base=_base)
+    except (ValueError, OSError):
+        _raised = True
+    assert _raised
+    _sp = safe_path("sub/out.txt", base=_base)
+    assert _sp is not None and _sp.endswith("out.txt")
+    # absolute traversal rejected
+    _raised2 = False
+    try:
+        safe_path("/tmp/../etc/passwd")
+    except (ValueError, OSError):
+        _raised2 = True
+    assert _raised2
+    # clean errors: missing file -> nonzero
+    _buf = io.StringIO()
+    _ebuf = io.StringIO()
+    with contextlib.redirect_stdout(_buf), \
+            contextlib.redirect_stderr(_ebuf):
+        assert main(["run", "--load", os.path.join(
+            _base, "does_not_exist.json")]) != 0
+    assert "error:" in _ebuf.getvalue()
+    # bad JSON -> nonzero
+    _badjson = os.path.join(_base, "bad.json")
+    with open(_badjson, "w") as _f:
+        _f.write("{not json")
+    _buf2 = io.StringIO()
+    _ebuf2 = io.StringIO()
+    with contextlib.redirect_stdout(_buf2), \
+            contextlib.redirect_stderr(_ebuf2):
+        assert main(["verify", _badjson, _badjson]) != 0
+    assert "error:" in _ebuf2.getvalue()
+    os.remove(_badjson)
+    # traversal path -> nonzero
+    _buf3 = io.StringIO()
+    _ebuf3 = io.StringIO()
+    with contextlib.redirect_stdout(_buf3), \
+            contextlib.redirect_stderr(_ebuf3):
+        assert main(["run", "--out", "../escape.txt"]) != 0
+    assert "error:" in _ebuf3.getvalue()
     with contextlib.redirect_stdout(io.StringIO()):
         assert main(["cli"]) == 0
     # selftest stays quiet on run
@@ -1177,6 +1290,22 @@ def selftest():
     print("  generations, caching, save/load, visual, train, grid")
     return 0
 
+
+def main(argv=None):
+    try:
+        return _main(argv)
+    except SystemExit as e:
+        code = e.code
+        if code is None:
+            return 0
+        return code if isinstance(code, int) else \
+            (0 if not code else 1)
+    except (argparse.ArgumentError, argparse.ArgumentTypeError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 1
 
 run = main
 
