@@ -647,6 +647,43 @@ def property_test(trials=50, seed=0):
     return 0 if failures == 0 else 1
 
 
+def behavior_distance(a, b):
+    if not a and not b:
+        return 0.0
+    inter = len(a & b)
+    union = len(a) + len(b) - inter
+    if union == 0:
+        return 0.0
+    return 1.0 - (inter / union)
+
+
+def novelty_score(cells, population, archive=None, k=15):
+    if archive is None:
+        archive = []
+    pool = [c for c in list(population) + list(archive) if c != cells]
+    if not pool:
+        return 0.0
+    dists = sorted(behavior_distance(cells, o) for o in pool)
+    kk = min(k, len(dists))
+    if kk <= 0:
+        return 0.0
+    return sum(dists[:kk]) / kk
+
+
+def archive_novelty(cells, population, archive, k=15,
+                    threshold=0.0):
+    pre = [a for a in archive if a != cells]
+    rho = novelty_score(cells, population, archive, k)
+    nearest = (min(behavior_distance(cells, a) for a in pre)
+               if pre else None)
+    added = rho > threshold
+    if added:
+        archive.append(cells)
+    return {"novelty": rho, "added": added,
+            "archive_size": len(archive),
+            "threshold": threshold, "nearest": nearest}
+
+
 MAP_ELITES_BINS = 4
 
 
@@ -835,7 +872,8 @@ def run():
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
                                  "audit", "shadow", "lineage", "modes",
-                                 "property", "ladder", "mapelites"])
+                                 "property", "ladder", "mapelites",
+                                 "novelty"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -907,6 +945,17 @@ def run():
             update_archive(archive, cell, params)
         cov = archive_coverage(archive)
         print("mapelites: %d elites, coverage %.3f" % (len(archive), cov))
+        return 0
+    if args.command == "novelty":
+        import random as _r
+        params = ["a", "b", "c"]
+        rng = _r.Random(getattr(args, "seed", 0))
+        pop = [frozenset(rng.sample(params, rng.randrange(0, len(params) + 1)))
+              for _ in range(10)]
+        archive = []
+        res = archive_novelty(pop[0], pop[1:], archive)
+        print("novelty: %.3f added=%s archive=%d"
+              % (res["novelty"], res["added"], res["archive_size"]))
         return 0
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
@@ -1061,6 +1110,9 @@ def selftest():
         _arch = {}
         update_archive(_arch, frozenset(["a"]), params)
         assert archive_coverage(_arch) >= 0.0
+        assert behavior_distance(frozenset(["a"]), frozenset(["a"])) == 0.0
+        assert novelty_score(frozenset(["a"]), [frozenset(["b"])],
+                            [], 15) >= 0.0
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
