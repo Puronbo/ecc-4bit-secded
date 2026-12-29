@@ -39,6 +39,8 @@ import oidc_state_policy_identity as state
 import id_token_binding_identity as idtoken
 import refresh_token_rotation_reuse_identity as refresh
 import oidc_backchannel_logout_identity as logout
+import oidc_rp_initiated_logout_identity as rplogout
+import oidc_audience_restriction_identity as audience
 import anchor_problem_severity_identity as anchor
 import oidc_scope_consent_policy_identity as scope
 import tls_channel_binding_identity as tls
@@ -69,6 +71,9 @@ def audit(sample):
     out.append(("backchannel-logout", logout.audit(
         sample.get("logouts", []),
         sample.get("logout_policy", {}))))
+    out.append(("rp-initiated-logout", rplogout.audit(
+        sample.get("rp_logouts", []),
+        sample.get("rp_logout_policy", {}))))
     out.append(("anchor-severity", anchor.audit(
         sample.get("anchor_problems", []),
         sample.get("anchor_policy", {}))))
@@ -78,6 +83,9 @@ def audit(sample):
     out.append(("tls-channel-binding", tls.audit(
         sample.get("tls_bindings", []),
         sample.get("tls_policy", {}))))
+    out.append(("audience-restriction", audience.audit(
+        sample.get("audience_tokens", []),
+        sample.get("audience_policy", {}))))
     return out
 
 
@@ -169,6 +177,10 @@ def sample_record():
             "session_found": True,
             "session_active": False,
         }],
+        "rp_logout_policy": rplogout._policy(),
+        "rp_logouts": [rplogout._session()],
+        "audience_policy": audience._policy(),
+        "audience_tokens": [audience._token()],
         "anchor_policy": {
             "allowed": list(anchor.SEVERITIES),
             "require_order": True,
@@ -278,12 +290,22 @@ def selftest():
         tls._binding(presented={"jkt": "other"})]
     names11 = failed(bad11)
     assert names11 == ["tls-channel-binding"]
+    # bad rp-initiated-logout: client mismatch
+    bad12 = sample_record()
+    bad12["rp_logouts"] = [rplogout._session(client_id="client-2")]
+    names12 = failed(bad12)
+    assert names12 == ["rp-initiated-logout"]
+    # bad audience-restriction: wildcard audience
+    bad13 = sample_record()
+    bad13["audience_tokens"] = [audience._token(aud="*")]
+    names13 = failed(bad13)
+    assert names13 == ["audience-restriction"]
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
         "oidc-redirect", "oidc-state", "pkce", "id-token", "refresh",
-        "backchannel-logout", "anchor-severity", "scope-consent",
-        "tls-channel-binding"]
+        "backchannel-logout", "rp-initiated-logout", "anchor-severity",
+        "scope-consent", "tls-channel-binding", "audience-restriction"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
     print("  oidc-redirect, oidc-state, pkce, id-token, refresh,")

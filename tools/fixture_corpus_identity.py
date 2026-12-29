@@ -23,6 +23,8 @@ import identity_token_time_policy_identity as times
 import issuer_subject_namespace_audit_identity as issuer
 import jwt_algorithm_policy_identity as jwt
 import oidc_backchannel_logout_identity as logout
+import oidc_rp_initiated_logout_identity as rplogout
+import oidc_audience_restriction_identity as audience
 import oidc_nonce_policy_identity as oidc
 import oidc_scope_consent_policy_identity as scope
 import tls_channel_binding_identity as tls
@@ -274,6 +276,34 @@ def fixture_tls_bad():
             "presented mismatch flagged")
 
 
+def fixture_rplogout_good():
+    sess = [rplogout._session()]
+    pol = rplogout._policy()
+    return ("rp-initiated-logout good", rplogout.ok(sess, pol) is True,
+            "clean logout passes")
+
+
+def fixture_rplogout_bad():
+    sess = [rplogout._session(client_id="client-2")]
+    pol = rplogout._policy()
+    return ("rp-initiated-logout bad", rplogout.ok(sess, pol) is False,
+            "client mismatch flagged")
+
+
+def fixture_audience_good():
+    toks = [audience._token()]
+    pol = audience._policy()
+    return ("audience restriction good", audience.ok(toks, pol) is True,
+            "clean token passes")
+
+
+def fixture_audience_bad():
+    toks = [audience._token(aud="*")]
+    pol = audience._policy()
+    return ("audience restriction bad", audience.ok(toks, pol) is False,
+            "wildcard audience flagged")
+
+
 def default_fixtures():
     return [
         fixture_issuer_good, fixture_issuer_bad,
@@ -290,6 +320,8 @@ def default_fixtures():
         fixture_anchor_good, fixture_anchor_bad,
         fixture_scope_good, fixture_scope_bad,
         fixture_tls_good, fixture_tls_bad,
+        fixture_rplogout_good, fixture_rplogout_bad,
+        fixture_audience_good, fixture_audience_bad,
     ]
 
 
@@ -324,10 +356,10 @@ def run():
 
 def selftest():
     results = run_fixtures(default_fixtures())
-    assert len(results) == 28
+    assert len(results) == 32
     text, failed = report(results)
     assert failed == 0, text
-    assert "passed: 28 / 28" in text
+    assert "passed: 32 / 32" in text
     # a flipped expectation fails
     def badfix():
         return ("x", False, "d")
@@ -335,7 +367,7 @@ def selftest():
     _, f2 = report(r2)
     assert f2 == 1
     print("selftest PASS")
-    print("  28 fixtures, all pass")
+    print("  32 fixtures, all pass")
     print("  good and bad cases per identity audit")
     return 0
 
