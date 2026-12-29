@@ -129,6 +129,7 @@ def _cached(a, b, params, rule, deps, memo):
 
 def step(cells, params, rule, cap, deps=None, lineage=None, journal=None,
          memo=None):
+    cells = sorted(cells, key=lambda c: sorted(c))
     env = frozenset()
     new = list(cells)
 
@@ -167,13 +168,18 @@ def simulate(steps, cap, params, rule="growth", deps=None,
     for c in cells:
         lineage.setdefault(c, set())
     history.append({"step": 0, "cells": [sorted(c) for c in cells],
-                    "metrics": metrics(cells, params)})
+                    "metrics": metrics(cells, params),
+                    "digest": state_digest(cells, params)})
     for n in range(steps):
+        before = len(journal)
         cells = step(cells, params, rule, cap, deps, lineage, journal,
                      memo=memo)
+        for e in journal[before:]:
+            e.setdefault("tick", n + 1)
         history.append({"step": n + 1,
                         "cells": [sorted(c) for c in cells],
-                        "metrics": metrics(cells, params)})
+                        "metrics": metrics(cells, params),
+                        "digest": state_digest(cells, params)})
     if extras is not None:
         extras["lineage"] = lineage
         extras["journal"] = journal
@@ -300,6 +306,7 @@ def run_sim(steps, cap, params, rule="growth", out=None, visual=False,
     print("params:", params)
     print("rule:", rule, "cap:", cap)
     show_history(history, visual)
+    print("digest:", history[-1]["digest"])
     if lineage:
         print("lineage:")
         for c, parents in sorted(extras["lineage"].items(),
@@ -336,7 +343,7 @@ def run_sim(steps, cap, params, rule="growth", out=None, visual=False,
 
 
 def train(trials, params, seed=0):
-    rng = random.Random(seed)
+    rng = make_rng(seed, "train")
     best = None
     for _ in range(trials):
         cap = rng.randrange(5, 40)
@@ -374,6 +381,20 @@ def canonical_history(history):
 def run_sha256(history):
     return hashlib.sha256(
         canonical_history(history).encode()).hexdigest()
+
+
+def state_digest(cells, params):
+    payload = json.dumps(
+        {"cells": [sorted(c) for c in cells],
+         "params": list(params)},
+        sort_keys=True, separators=(",", ":"))
+    return hashlib.blake2b(payload.encode()).hexdigest()
+
+
+def make_rng(root_seed, name):
+    data = (str(root_seed) + "|" + str(name)).encode()
+    seed = int.from_bytes(hashlib.blake2b(data).digest()[:8], "big")
+    return random.Random(seed)
 
 
 def read_run_history(path):
@@ -521,6 +542,15 @@ def selftest():
     a2, h2 = simulate(3, 10, params, "growth", extras=ex2)
     assert a1 == a2 and h1 == h2
     assert ex1["journal"] and ex1["lineage"]
+    # determinism hardening: keyed rng, state digest, tick stamp
+    assert [h["digest"] for h in h1] == [h["digest"] for h in h2]
+    assert run_sha256(h1) == run_sha256(h2)
+    assert all("tick" in e for e in ex1["journal"])
+    r1 = make_rng(42, "t")
+    r2 = make_rng(42, "t")
+    assert [r1.random() for _ in range(5)] == \
+        [r2.random() for _ in range(5)]
+    assert state_digest(a1, params) == h1[-1]["digest"]
     # true reversal: shrink cells back to zero
     fcells, fhist, rcells, rhist, residual = reverse_run(3, 10, params)
     assert fcells and fhist and rcells and rhist
