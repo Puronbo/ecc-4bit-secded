@@ -4169,6 +4169,22 @@ in the audience, and that the token is not expired.
 | shape | non-dict token |
 | ok | every token passes all checks |
 
+## REAL-874: Anchor diff report audit
+
+`tools/anchor_diff_report_identity.py` compares two lists of anchors
+(each with an id and a value) and reports added, removed, and changed
+anchors between versions.
+
+| Case | Result |
+| --- | --- |
+| added | anchor present only in the new version |
+| removed | anchor present only in the old version |
+| changed | same id, different value |
+| unchanged | same id and value (omitted) |
+| not a list | input validation |
+| empty | empty both versions yields no drift |
+| ok | True only when no drift |
+
 ## REAL-873: Perspective gap finder audit
 
 `tools/perspective_gap_finder_identity.py` scans the identity map matrix

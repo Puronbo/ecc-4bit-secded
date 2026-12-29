@@ -179,6 +179,7 @@ datum is the final anchor in every exact result below.
 | 871 | Does RP-initiated logout end the session and validate its redirect? | `oidc_rp_initiated_logout_identity.py` | client, registered redirect, id_token_hint, state, session state, termination, front-channel | RP-initiated logout and session management audit |
 | 872 | Does an access token restrict its audience to its resource server? | `oidc_audience_restriction_identity.py` | allowed aud, wildcard, resource in aud, cross-audience, expiry | Audience restriction for resource servers audit |
 | 873 | Which matrix cells are empty or weak? | `perspective_gap_finder_identity.py` | lists untested (-) and rhyme cells by row and perspective | Perspective gap finder audit |
+| 874 | Did an anchor move, change, or disappear between versions? | `anchor_diff_report_identity.py` | added, removed, changed anchors across two versions | Anchor diff report audit |
 
 ## 3. Perspectives
 
@@ -346,6 +347,7 @@ any new tool:
 | 871 | - | - | - | - | - | exact | rhyme |
 | 872 | - | - | - | - | - | exact | rhyme |
 | 873 | - | - | - | - | - | exact | rhyme |
+| 874 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -513,7 +515,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 147 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 148 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
