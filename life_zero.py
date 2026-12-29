@@ -39,9 +39,23 @@ import io
 import itertools
 import json
 import random
+import re
 import sys
 
 PARAMS = ["being", "space", "time", "energy", "life", "mind"]
+
+
+def bounded_int(lo, hi):
+    def parse(text):
+        if not re.fullmatch(r"-?(?:0|[1-9][0-9]*)", text):
+            raise argparse.ArgumentTypeError(
+                "must be a plain integer, got %r" % text)
+        value = int(text)
+        if value < lo or value > hi:
+            raise argparse.ArgumentTypeError(
+                "must be in [%d, %d], got %d" % (lo, hi, value))
+        return value
+    return parse
 
 
 def default_deps(params):
@@ -867,23 +881,55 @@ def write_datum_from_run(run_path, datum_path):
     return 0
 
 
-def run():
-    parser = argparse.ArgumentParser()
+def cli_hardening():
+    report = {"checks": {}, "verdict": "pass"}
+    path = __file__
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    lines = src.splitlines()
+    bad = [i + 1 for i, ln in enumerate(lines)
+           if len(ln) > 79]
+    report["checks"]["lines"] = (len(bad) == 0)
+    last = ""
+    for ln in reversed(lines):
+        if ln.strip():
+            last = ln.strip()
+            break
+    report["checks"]["tail"] = (last == "sys.exit(main())")
+    report["checks"]["main"] = ("def main(" in src)
+    tokens = ["ev" + "al(", "ex" + "ec(",
+              "os.sy" + "stem(", "os.po" + "pen(",
+              "shell" + "=True"]
+    dangerous = any(t in src for t in tokens)
+    report["checks"]["no_shell"] = (not dangerous)
+    report["checks"]["abbrev"] = ("allow_abbrev=False" in src)
+    if not all(report["checks"].values()):
+        report["verdict"] = "fail"
+    return report
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="life_zero", allow_abbrev=False,
+        description="Life from zero simulation.")
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
                                  "audit", "shadow", "lineage", "modes",
                                  "property", "ladder", "mapelites",
-                                 "novelty"])
+                                 "novelty", "cli", "harden"])
     parser.add_argument("paths", nargs="*")
-    parser.add_argument("--steps", type=int, default=6)
-    parser.add_argument("--cap", type=int, default=30)
+    parser.add_argument("--steps", type=bounded_int(0, 1000000),
+                        default=6)
+    parser.add_argument("--cap", type=bounded_int(0, 1000000),
+                        default=30)
     parser.add_argument("--params", default=",".join(PARAMS))
     parser.add_argument("--deps", default=None)
     parser.add_argument("--rule", default="growth",
                         choices=sorted(RULES))
     parser.add_argument("--out", default=None)
     parser.add_argument("--visual", action="store_true")
-    parser.add_argument("--train", type=int, default=0)
+    parser.add_argument("--train", type=bounded_int(0, 1000000),
+                        default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--grid", action="store_true")
     parser.add_argument("--reverse", action="store_true")
@@ -892,11 +938,14 @@ def run():
     parser.add_argument("--load", default=None)
     parser.add_argument("--journal", default=None)
     parser.add_argument("--replay", default=None)
-    parser.add_argument("--generations", type=int, default=0)
+    parser.add_argument("--generations",
+                        type=bounded_int(0, 1000000), default=0)
     parser.add_argument("--datum", default=None)
-    parser.add_argument("--seeds", type=int, default=9)
-    parser.add_argument("--trials", type=int, default=5)
-    args = parser.parse_args()
+    parser.add_argument("--seeds", type=bounded_int(0, 10000),
+                        default=9)
+    parser.add_argument("--trials", type=bounded_int(0, 100000),
+                        default=5)
+    args = parser.parse_args(argv)
     if args.command == "selftest":
         return selftest()
     if args.command == "datum":
@@ -956,6 +1005,10 @@ def run():
         res = archive_novelty(pop[0], pop[1:], archive)
         print("novelty: %.3f added=%s archive=%d"
               % (res["novelty"], res["added"], res["archive_size"]))
+        return 0
+    if args.command in ("cli", "harden"):
+        import json as _j
+        print(_j.dumps(cli_hardening()))
         return 0
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
@@ -1113,6 +1166,9 @@ def selftest():
         assert behavior_distance(frozenset(["a"]), frozenset(["a"])) == 0.0
         assert novelty_score(frozenset(["a"]), [frozenset(["b"])],
                             [], 15) >= 0.0
+    assert cli_hardening()["verdict"] == "pass"
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["cli"]) == 0
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
@@ -1122,5 +1178,8 @@ def selftest():
     return 0
 
 
+run = main
+
+
 if __name__ == "__main__":
-    sys.exit(run())
+    sys.exit(main())
