@@ -984,8 +984,8 @@ def manifest_sha256(manifest):
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def verify_manifest(manifest_path):
-    """Check that this script matches the manifest self-hash."""
+def verify_manifest(manifest_path, datum_path=None):
+    """Check script hash and optional datum hash from a manifest."""
     with open(manifest_path, encoding="utf-8") as f:
         man = json.load(f)
     if not isinstance(man, dict):
@@ -1000,11 +1000,25 @@ def verify_manifest(manifest_path):
     actual = script_sha256()
     if actual == expected:
         print("verify: script match", actual)
-        return 0
-    print("verify: script mismatch")
-    print("  expected:", expected)
-    print("  actual:  ", actual)
-    return 3
+        code = 0
+    else:
+        print("verify: script mismatch")
+        print("  expected:", expected)
+        print("  actual:  ", actual)
+        code = 3
+    if datum_path is not None and isinstance(man.get("datum"), dict):
+        expected_d = man["datum"].get("sha256")
+        if expected_d is not None:
+            actual_d = read_datum(datum_path)
+            if actual_d == expected_d:
+                print("verify: manifest datum match", actual_d)
+            else:
+                print("verify: manifest datum mismatch")
+                print("  expected:", expected_d)
+                print("  actual:  ", actual_d)
+                if code == 0:
+                    code = 4
+    return code
 
 
 INTERVENTIONS = ("noop", "union", "flat_deps", "no_prune",
@@ -1241,7 +1255,7 @@ def _main(argv=None):
         datum_path = safe_path(args.paths[1], must_exist=True)
         code = 0
         if args.manifest:
-            code = verify_manifest(args.manifest)
+            code = verify_manifest(args.manifest, datum_path)
         dcode = verify_run(run_path, datum_path)
         return code if code != 0 else dcode
     if args.command == "audit":
@@ -1455,8 +1469,9 @@ def selftest():
     man2 = make_manifest(dpath3)
     assert man2["datum"]["sha256"] == read_datum(dpath3)
     with open(mpath, "w", encoding="utf-8") as f:
-        json.dump(man, f)
+        json.dump(man2, f)
     with contextlib.redirect_stdout(io.StringIO()):
+        assert verify_manifest(mpath, dpath3) == 0
         assert verify_manifest(mpath) == 0
         _mbuf = io.StringIO()
         with contextlib.redirect_stdout(_mbuf):
@@ -1472,6 +1487,16 @@ def selftest():
         assert verify_manifest(mpath) == 3
         assert main(["verify", rpath3, dpath3,
                      "--manifest", mpath]) == 3
+    badman2 = dict(man2)
+    badman2["datum"] = {"sha256": "0" * 64}
+    with open(mpath, "w", encoding="utf-8") as f:
+        json.dump(badman2, f)
+    _dbuf = io.StringIO()
+    with contextlib.redirect_stdout(_dbuf):
+        assert verify_manifest(mpath, dpath3) == 4
+        assert main(["verify", rpath3, dpath3,
+                     "--manifest", mpath]) == 4
+    assert "datum mismatch" in _dbuf.getvalue()
     with open(mpath, "w", encoding="utf-8") as f:
         json.dump({"schema_version": 99, "tool": {}}, f)
     _ebuf4 = io.StringIO()
