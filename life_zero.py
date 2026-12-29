@@ -320,6 +320,8 @@ def run_sim(steps, cap, params, rule="growth", out=None, visual=False,
                                  key=lambda kv: sorted(kv[0])):
             print("  %s <- %s" % (sorted(c),
                                   [sorted(p) for p in parents]))
+        print("lineage_stats:", lineage_stats(extras["lineage"],
+                                            cells))
     if reverse:
         _, _, _, rhist, residual = reverse_run(steps, cap, params, rule,
                                                deps)
@@ -468,6 +470,83 @@ def shadow_compare(steps, cap, params, rule="growth", seed=0):
     return 0
 
 
+def _lineage_cells(lineage):
+    cells = set(lineage.keys())
+    for parents in lineage.values():
+        if parents:
+            cells.update(parents)
+    return cells
+
+
+def lineage_depths(lineage):
+    cells = _lineage_cells(lineage)
+    children = {c: [] for c in cells}
+    for cell, parents in lineage.items():
+        for p in (parents or ()):
+            children.setdefault(p, []).append(cell)
+            children.setdefault(cell, children.get(cell, []))
+    for c in cells:
+        children.setdefault(c, [])
+    depth = {}
+    order = []
+    roots = [c for c in cells if not lineage.get(c)]
+    for r in roots:
+        depth[r] = 0
+    stack = list(roots)
+    while stack:
+        n = stack.pop()
+        order.append(n)
+        for c in children.get(n, []):
+            if c not in depth:
+                depth[c] = depth.get(n, 0) + 1
+                stack.append(c)
+    for c in cells:
+        depth.setdefault(c, 0)
+    return depth, order, children, roots
+
+
+def lineage_stats(lineage, extant=None):
+    cells = _lineage_cells(lineage)
+    depth, order, children, roots = lineage_depths(lineage)
+    alive_set = set(extant) if extant is not None else set(lineage.keys())
+    ndesc = {c: 0 for c in cells}
+    for n in reversed(order):
+        ndesc[n] = (1 if n in alive_set else 0) + sum(
+            ndesc[c] for c in children.get(n, []))
+    tips = list(alive_set)
+    L = len(tips)
+    max_depth = max((depth[t] for t in tips), default=0)
+    mean_depth = (sum(depth[t] for t in tips) / L) if L else 0.0
+    internal = [n for n in cells if children.get(n)]
+    mean_offspring = (sum(len(children[n]) for n in internal)
+                      / len(internal)) if internal else 0.0
+    max_offspring = max((len(children[n]) for n in internal), default=0)
+    survival_rate = (sum(1 for n in cells if ndesc[n] > 0)
+                     / len(cells)) if cells else 0.0
+    surviving_founders = sum(1 for r in roots if ndesc[r] > 0)
+    largest_family = max(ndesc.values(), default=0)
+    mrca_candidates = [n for n in cells if (ndesc[n] == L and L > 0)]
+    mrca = (max(mrca_candidates,
+                key=lambda n: (depth[n], repr(n)))
+            if mrca_candidates else None)
+    mrca_depth = depth[mrca] if mrca is not None else 0
+    sackin = sum(depth[t] for t in tips)
+    return {
+        "nodes": len(cells),
+        "roots": len(roots),
+        "extant": L,
+        "max_depth": max_depth,
+        "mean_depth": round(mean_depth, 3),
+        "mean_offspring": round(mean_offspring, 3),
+        "max_offspring": max_offspring,
+        "survival_rate": round(survival_rate, 3),
+        "surviving_founders": surviving_founders,
+        "largest_family": largest_family,
+        "mrca_depth": mrca_depth,
+        "sackin": sackin,
+    }
+
+
 def canonical_history(history):
     return json.dumps(history, sort_keys=True, separators=(",", ":"))
 
@@ -548,7 +627,7 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
-                                 "audit", "shadow"])
+                                 "audit", "shadow", "lineage"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -586,6 +665,15 @@ def run():
         params = [p.strip() for p in args.params.split(",") if p.strip()]
         return shadow_compare(args.steps, args.cap, params, args.rule,
                               args.seed)
+    if args.command == "lineage":
+        params = [p.strip() for p in args.params.split(",") if p.strip()]
+        deps = parse_deps(args.deps, params)
+        start = None
+        if args.load:
+            start, params, rule, deps = load_state(args.load)
+        return run_sim(args.steps, args.cap, params, args.rule, args.out,
+                       args.visual, deps, start, True, args.reverse,
+                       args.save, args.journal, args.datum)
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
     rule = args.rule
@@ -717,6 +805,18 @@ def selftest():
         assert audit_runs(3, 2, params) == 0
         assert train_best(2, params, seed=1) is not None
         assert shadow_compare(3, 5, params, "growth", seed=1) == 0
+        lin = {frozenset(["a"]): {frozenset()},
+               frozenset(["a", "b"]): {frozenset(["a"])},
+               frozenset(): set()}
+        ls = lineage_stats(lin, extant=[frozenset(["a", "b"])])
+        assert ls["nodes"] == 3 and ls["roots"] == 1
+        assert ls["extant"] == 1 and ls["max_depth"] == 2
+        assert lineage_stats({}, extant=[]) == {
+            "nodes": 0, "roots": 0, "extant": 0, "max_depth": 0,
+            "mean_depth": 0.0, "mean_offspring": 0.0,
+            "max_offspring": 0, "survival_rate": 0.0,
+            "surviving_founders": 0, "largest_family": 0,
+            "mrca_depth": 0, "sackin": 0}
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
