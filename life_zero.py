@@ -112,9 +112,14 @@ def metrics(cells, params):
     }
 
 
-def prune(cells, cap, params):
+def prune(cells, cap, params, mode="fitness", rng=None):
     if len(cells) <= cap:
         return list(cells)
+    if mode == "neutral":
+        if rng is None:
+            rng = random.Random(0)
+        ordered = sorted(cells, key=lambda c: sorted(c))
+        return list(rng.sample(ordered, cap))
     return sorted(cells, key=lambda c: (-fitness(c, params), sorted(c)))[:cap]
 
 
@@ -128,7 +133,7 @@ def _cached(a, b, params, rule, deps, memo):
 
 
 def step(cells, params, rule, cap, deps=None, lineage=None, journal=None,
-         memo=None):
+         memo=None, prune_mode="fitness", rng=None):
     cells = sorted(cells, key=lambda c: sorted(c))
     env = frozenset()
     new = list(cells)
@@ -151,11 +156,11 @@ def step(cells, params, rule, cap, deps=None, lineage=None, journal=None,
         add(_cached(c, env, params, rule, deps, memo), [c])
     for a, b in itertools.combinations(cells, 2):
         add(_cached(a, b, params, rule, deps, memo), [a, b])
-    return prune(new, cap, params)
+    return prune(new, cap, params, prune_mode, rng)
 
 
 def simulate(steps, cap, params, rule="growth", deps=None,
-             start=None, extras=None):
+             start=None, extras=None, prune_mode="fitness", seed=None):
     if deps is None:
         deps = default_deps(params)
     cells = list(start) if start is not None else [frozenset()]
@@ -163,6 +168,8 @@ def simulate(steps, cap, params, rule="growth", deps=None,
     lineage = {}
     journal = []
     memo = {} if extras is not None else None
+    rng = (make_rng(seed, "prune") if (prune_mode == "neutral"
+           and seed is not None) else None)
     if start is None:
         lineage[frozenset()] = set()
     for c in cells:
@@ -173,7 +180,7 @@ def simulate(steps, cap, params, rule="growth", deps=None,
     for n in range(steps):
         before = len(journal)
         cells = step(cells, params, rule, cap, deps, lineage, journal,
-                     memo=memo)
+                     memo=memo, prune_mode=prune_mode, rng=rng)
         for e in journal[before:]:
             e.setdefault("tick", n + 1)
         history.append({"step": n + 1,
@@ -384,14 +391,30 @@ def audit_runs(seeds, trials, params, steps=6, cap=30, rule="growth"):
         seeds = 9
     print("seed-contingency audit")
     print("seeds:", seeds)
-    # simulate stability across seeds (base sim is deterministic)
-    digests = set()
-    for _ in range(seeds):
-        _, history = simulate(steps, cap, params, rule)
-        digests.add(history[-1]["digest"])
-    print("simulate (%s, %d steps, cap %d):" % (rule, steps, cap))
-    print("  distinct digests across %d seeds: %d" % (seeds, len(digests)))
-    # train across seeds
+    # Part A: cover every configuration in the grid.
+    expected = 0
+    config_digests = set()
+    config_covs = []
+    for r in sorted(RULES):
+        for st in range(1, 7):
+            for cp in (5, 10, 20):
+                expected += 1
+                # stability across seeds (base sim is deterministic)
+                ds = set()
+                for _ in range(seeds):
+                    _, history = simulate(st, cp, params, r)
+                    ds.add(history[-1]["digest"])
+                _, history = simulate(st, cp, params, r)
+                config_digests.add(history[-1]["digest"])
+                config_covs.append(history[-1]["metrics"]["coverage"])
+                if len(ds) != 1:
+                    print("  UNSTABLE:", r, st, cp, len(ds))
+    print("configurations covered: %d" % expected)
+    print("  distinct digests: %d" % len(config_digests))
+    print("  coverage min: %.3f max: %.3f mean: %.3f"
+          % (min(config_covs), max(config_covs),
+             sum(config_covs) / len(config_covs)))
+    # Part B: train across seeds
     covs = []
     configs = []
     for s in range(seeds):
@@ -407,6 +430,41 @@ def audit_runs(seeds, trials, params, steps=6, cap=30, rule="growth"):
         print("  verdict: stable (all seeds agree)")
     else:
         print("  verdict: seed-dependent (coverage varies)")
+    return 0
+
+
+def activity(history):
+    seen = set()
+    total = 0
+    for h in history:
+        for c in h["cells"]:
+            key = tuple(sorted(c))
+            if key not in seen:
+                seen.add(key)
+                total += 1
+    return total
+
+
+def shadow_compare(steps, cap, params, rule="growth", seed=0):
+    a_cells, a_hist = simulate(steps, cap, params, rule,
+                               prune_mode="fitness")
+    n_cells, n_hist = simulate(steps, cap, params, rule,
+                               prune_mode="neutral", seed=seed)
+    a_act = activity(a_hist)
+    n_act = activity(n_hist)
+    print("shadow comparison")
+    print("steps:", steps, "cap:", cap, "rule:", rule)
+    print("adaptive (fitness prune):", a_hist[-1]["metrics"])
+    print("neutral (random prune):  ", n_hist[-1]["metrics"])
+    print("adaptive activity:", a_act)
+    print("neutral activity:  ", n_act)
+    print("excess activity:   ", a_act - n_act)
+    if a_act > n_act:
+        print("verdict: adaptive selection adds activity")
+    elif a_act == n_act:
+        print("verdict: no difference")
+    else:
+        print("verdict: neutral matches or beats adaptive")
     return 0
 
 
@@ -490,7 +548,7 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
-                                 "audit"])
+                                 "audit", "shadow"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -524,6 +582,10 @@ def run():
         params = [p.strip() for p in args.params.split(",") if p.strip()]
         return audit_runs(args.seeds, args.trials, params, args.steps,
                           args.cap, args.rule)
+    if args.command == "shadow":
+        params = [p.strip() for p in args.params.split(",") if p.strip()]
+        return shadow_compare(args.steps, args.cap, params, args.rule,
+                              args.seed)
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
     rule = args.rule
@@ -654,6 +716,7 @@ def selftest():
         assert grid_train(params) == 0
         assert audit_runs(3, 2, params) == 0
         assert train_best(2, params, seed=1) is not None
+        assert shadow_compare(3, 5, params, "growth", seed=1) == 0
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
