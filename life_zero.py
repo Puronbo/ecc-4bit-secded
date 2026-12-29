@@ -13,6 +13,7 @@ Commands:
   python3 life_zero.py manifest [DATUM] [--out PATH]
   python3 life_zero.py do [options]
   python3 life_zero.py openness [options]
+  python3 life_zero.py phylogeny [options]
 
 Options:
   --steps N        number of steps (default 6)
@@ -1160,6 +1161,55 @@ def openness_report(steps=12, cap=20, params=None, rule="growth",
     }
 
 
+def phylogenetic_diversity(lineage, extant=None):
+    """Count distinct lineage edges kept by the extant cells."""
+    alive = set(extant) if extant is not None else set(lineage.keys())
+    if not alive:
+        return 0
+    edges = set()
+    seen = set()
+    stack = sorted(alive, key=repr)
+    while stack:
+        n = stack.pop()
+        if n in seen:
+            continue
+        seen.add(n)
+        for p in lineage.get(n, ()) or ():
+            edges.add((p, n))
+            if p not in seen:
+                stack.append(p)
+    return len(edges)
+
+
+def phylogeny_report(steps=6, cap=20, params=None, rule="growth",
+                     seed=0):
+    """Compare retained lineage diversity with the neutral shadow."""
+    if params is None:
+        params = list(PARAMS)
+    ex, nx = {}, {}
+    cells, hist = simulate(steps, cap, params, rule, extras=ex)
+    ncells, nhist = simulate(steps, cap, params, rule, extras=nx,
+                             prune_mode="neutral", seed=seed)
+    lin = lineage_stats(ex["lineage"], cells)
+    nlin = lineage_stats(nx["lineage"], ncells)
+    pd = phylogenetic_diversity(ex["lineage"], cells)
+    npd = phylogenetic_diversity(nx["lineage"], ncells)
+    return {
+        "pd": pd,
+        "pd_neutral": npd,
+        "excess_pd": pd - npd,
+        "pd_per_lineage": round(pd / lin["extant"], 3)
+        if lin["extant"] else 0.0,
+        "neutral_per_lineage": round(npd / nlin["extant"], 3)
+        if nlin["extant"] else 0.0,
+        "extant": lin["extant"],
+        "nodes": lin["nodes"],
+        "verdict": ("more branching" if pd > npd else
+                    "less branching" if pd < npd else
+                    "same branching"),
+    }
+
+
 def cli_hardening():
     report = {"checks": {}, "verdict": "pass"}
     path = __file__
@@ -1200,7 +1250,8 @@ def _main(argv=None):
                                  "audit", "shadow", "lineage", "modes",
                                  "property", "ladder", "mapelites",
                                  "novelty", "do", "openness",
-                                 "manifest", "cli", "harden"])
+                                 "phylogeny", "manifest", "cli",
+                                 "harden"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1322,6 +1373,12 @@ def _main(argv=None):
         params = [p.strip() for p in args.params.split(",") if p.strip()]
         rep = openness_report(args.steps, args.cap, params,
                               args.rule, args.seed)
+        print(json.dumps(rep))
+        return 0
+    if args.command == "phylogeny":
+        params = [p.strip() for p in args.params.split(",") if p.strip()]
+        rep = phylogeny_report(args.steps, args.cap, params,
+                               args.rule, args.seed)
         print(json.dumps(rep))
         return 0
     if args.command in ("cli", "harden"):
@@ -1564,6 +1621,26 @@ def selftest():
             "verdict"] == "underpowered"
         with contextlib.redirect_stdout(io.StringIO()):
             assert main(["openness", "--steps", "8", "--cap", "8"]) == 0
+        assert phylogenetic_diversity({}) == 0
+        plin = {frozenset(): set(),
+                frozenset(["a"]): {frozenset()},
+                frozenset(["a", "b"]): {frozenset(["a"])}}
+        assert phylogenetic_diversity(plin) == 2
+        assert phylogenetic_diversity(plin, [frozenset(["a"])]) == 1
+        assert phylogenetic_diversity(
+            plin, [frozenset(["a", "b"]), frozenset(["a"])]) == 2
+        assert phylogenetic_diversity(plin, []) == 0
+        assert phylogenetic_diversity(
+            plin, list(reversed(list(plin)))) == 2
+        prep = phylogeny_report(6, 8, params, "growth", 0)
+        assert prep == phylogeny_report(6, 8, params, "growth", 0)
+        assert prep["pd"] >= 0 and prep["pd_neutral"] >= 0
+        assert prep["excess_pd"] == prep["pd"] - prep["pd_neutral"]
+        assert prep["verdict"] in ("more branching",
+                                    "less branching",
+                                    "same branching")
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert main(["phylogeny", "--steps", "6", "--cap", "8"]) == 0
     assert cli_hardening()["verdict"] == "pass"
     # path containment
     import tempfile as _tf
