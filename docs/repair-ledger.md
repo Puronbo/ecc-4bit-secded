@@ -4108,6 +4108,24 @@ non-positive ranges are flagged.
 | shape | non-dict table or non-list input |
 | ok | every table passes all checks |
 
+## REAL-869: TLS channel binding audit
+
+`tools/tls_channel_binding_identity.py` checks that a token's cnf
+(confirmation) claim binds it to a key (jkt) or a certificate
+(x5t#S256), that the presented value matches, and that the channel is
+TLS. It also checks that the binding type is consistent with the
+thumbprint kind.
+
+| Case | Result |
+| --- | --- |
+| cnf | missing cnf or no thumbprint |
+| presented | missing or mismatched thumbprint |
+| channel | non-TLS channel |
+| type | disallowed or inconsistent binding type |
+| policy | non-dict policy or bad allowed types |
+| shape | non-dict binding |
+| ok | every binding passes all checks |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:
