@@ -9,7 +9,8 @@ Commands:
   python3 life_zero.py run [options]
   python3 life_zero.py selftest
   python3 life_zero.py datum RUN DATUM
-  python3 life_zero.py verify RUN DATUM
+  python3 life_zero.py verify RUN DATUM [--manifest MANIFEST]
+  python3 life_zero.py manifest [DATUM] [--out PATH]
   python3 life_zero.py do [options]
   python3 life_zero.py openness [options]
 
@@ -32,6 +33,7 @@ Options:
   --replay PATH    replay a journal file
   --generations N  run N growth generations
   --datum PATH     write SHA-256 record of the run
+  --manifest PATH  manifest file to check against in verify
 """
 
 import argparse
@@ -943,6 +945,68 @@ def write_datum_from_run(run_path, datum_path):
     return 0
 
 
+MANIFEST_SCHEMA = 1
+
+
+def script_bytes():
+    return Path(__file__).resolve().read_bytes()
+
+
+def script_sha256():
+    return hashlib.sha256(script_bytes()).hexdigest()
+
+
+def make_manifest(datum_path=None):
+    """Build a deterministic manifest with a self-hash of this script."""
+    raw = script_bytes()
+    data = {
+        "schema_version": MANIFEST_SCHEMA,
+        "kind": "life_zero.manifest",
+        "tool": {
+            "name": "life_zero.py",
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "bytes": len(raw),
+            "newline_policy": "raw",
+        },
+        "runtime": {
+            "stdlib_only": True,
+            "python": "%d.%d" % sys.version_info[:2],
+        },
+    }
+    if datum_path is not None:
+        data["datum"] = {"sha256": read_datum(datum_path)}
+    return data
+
+
+def manifest_sha256(manifest):
+    payload = json.dumps(manifest, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def verify_manifest(manifest_path):
+    """Check that this script matches the manifest self-hash."""
+    with open(manifest_path, encoding="utf-8") as f:
+        man = json.load(f)
+    if not isinstance(man, dict):
+        raise ValueError("manifest must be a JSON object")
+    if man.get("schema_version") != MANIFEST_SCHEMA:
+        raise ValueError("unsupported manifest schema: %r"
+                         % (man.get("schema_version"),))
+    tool = man.get("tool")
+    if not isinstance(tool, dict) or "sha256" not in tool:
+        raise ValueError("manifest has no tool.sha256")
+    expected = tool["sha256"]
+    actual = script_sha256()
+    if actual == expected:
+        print("verify: script match", actual)
+        return 0
+    print("verify: script mismatch")
+    print("  expected:", expected)
+    print("  actual:  ", actual)
+    return 3
+
+
 INTERVENTIONS = ("noop", "union", "flat_deps", "no_prune",
                  "drop_param", "neutral_prune")
 
@@ -1122,7 +1186,7 @@ def _main(argv=None):
                                  "audit", "shadow", "lineage", "modes",
                                  "property", "ladder", "mapelites",
                                  "novelty", "do", "openness",
-                                 "cli", "harden"])
+                                 "manifest", "cli", "harden"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1147,6 +1211,7 @@ def _main(argv=None):
     parser.add_argument("--generations",
                         type=bounded_int(0, 1000000), default=0)
     parser.add_argument("--datum", type=write_path, default=None)
+    parser.add_argument("--manifest", type=read_path, default=None)
     parser.add_argument("--seeds", type=bounded_int(0, 10000),
                         default=9)
     parser.add_argument("--trials", type=bounded_int(0, 100000),
@@ -1154,6 +1219,19 @@ def _main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "selftest":
         return selftest()
+    if args.command == "manifest":
+        datum_file = None
+        if args.paths:
+            datum_file = safe_path(args.paths[0], must_exist=True)
+        man = make_manifest(datum_file)
+        text = json.dumps(man, sort_keys=True, indent=2) + "\n"
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as f:
+                f.write(text)
+            print("wrote", args.out)
+        else:
+            sys.stdout.write(text)
+        return 0
     if args.command == "datum":
         run_path = safe_path(args.paths[0], must_exist=True)
         datum_path = safe_path(args.paths[1], must_exist=False)
@@ -1161,7 +1239,11 @@ def _main(argv=None):
     if args.command == "verify":
         run_path = safe_path(args.paths[0], must_exist=True)
         datum_path = safe_path(args.paths[1], must_exist=True)
-        return verify_run(run_path, datum_path)
+        code = 0
+        if args.manifest:
+            code = verify_manifest(args.manifest)
+        dcode = verify_run(run_path, datum_path)
+        return code if code != 0 else dcode
     if args.command == "audit":
         params = [p.strip() for p in args.params.split(",") if p.strip()]
         return audit_runs(args.seeds, args.trials, params, args.steps,
@@ -1356,6 +1438,51 @@ def selftest():
     os.remove(rpath)
     os.remove(rpath2)
     os.remove(dpath)
+    # run manifest with script self-hash
+    mpath = os.path.join(tempfile.gettempdir(), "life_zero_manifest.json")
+    rpath3 = os.path.join(tempfile.gettempdir(), "life_zero_man_run.jsonl")
+    dpath3 = os.path.join(tempfile.gettempdir(), "life_zero_man.json")
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_sim(2, 5, ["a", "b"], "growth", out=rpath3)
+        write_datum_from_run(rpath3, dpath3)
+    man = make_manifest()
+    assert man["schema_version"] == MANIFEST_SCHEMA
+    assert man["tool"]["name"] == "life_zero.py"
+    assert man["tool"]["sha256"] == script_sha256()
+    assert man["tool"]["bytes"] == len(script_bytes())
+    assert man == make_manifest()
+    assert len(manifest_sha256(man)) == 64
+    man2 = make_manifest(dpath3)
+    assert man2["datum"]["sha256"] == read_datum(dpath3)
+    with open(mpath, "w", encoding="utf-8") as f:
+        json.dump(man, f)
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert verify_manifest(mpath) == 0
+        _mbuf = io.StringIO()
+        with contextlib.redirect_stdout(_mbuf):
+            assert main(["verify", rpath3, dpath3,
+                         "--manifest", mpath]) == 0
+        assert "script match" in _mbuf.getvalue()
+    badman = dict(man)
+    badman["tool"] = dict(man["tool"])
+    badman["tool"]["sha256"] = "0" * 64
+    with open(mpath, "w", encoding="utf-8") as f:
+        json.dump(badman, f)
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert verify_manifest(mpath) == 3
+        assert main(["verify", rpath3, dpath3,
+                     "--manifest", mpath]) == 3
+    with open(mpath, "w", encoding="utf-8") as f:
+        json.dump({"schema_version": 99, "tool": {}}, f)
+    _ebuf4 = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(_ebuf4):
+        assert main(["verify", rpath3, dpath3,
+                     "--manifest", mpath]) != 0
+    assert "error:" in _ebuf4.getvalue()
+    os.remove(mpath)
+    os.remove(rpath3)
+    os.remove(dpath3)
     # training modes run
     with contextlib.redirect_stdout(io.StringIO()):
         assert train(3, params, seed=1) == 0
