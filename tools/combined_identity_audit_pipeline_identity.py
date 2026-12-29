@@ -3,8 +3,9 @@
 
 One identity record can fail in several ways at once. This tool runs
 the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
-OIDC redirect URI, OIDC state, PKCE, and ID token binding audits on one
-sample record and returns each result together.
+OIDC redirect URI, OIDC state, PKCE, ID token binding, and refresh
+ token rotation audits on one sample record and returns each result
+together.
 
   sample        dict with policy, tokens, flows, proof, request,
                 seen, claims, time_policy, records,
@@ -35,6 +36,7 @@ import oidc_pkce_policy_identity as pkce
 import oidc_redirect_uri_policy_identity as redirect
 import oidc_state_policy_identity as state
 import id_token_binding_identity as idtoken
+import refresh_token_rotation_reuse_identity as refresh
 
 
 def audit(sample):
@@ -56,6 +58,9 @@ def audit(sample):
     out.append(("id-token", idtoken.audit(sample.get("id_tokens", []),
                                            sample.get("id_token_policy",
                                                       {}))))
+    out.append(("refresh", refresh.audit(
+        sample.get("refresh_tokens", []),
+        sample.get("refresh_policy", {}))))
     return out
 
 
@@ -117,6 +122,18 @@ def sample_record():
             "sub": "1",
             "aud": "client-1",
             "nonce": "n1",
+        }],
+        "refresh_policy": {
+            "require_rotation": True,
+            "require_sender_bound": False,
+            "require_revoke_on_reuse": True,
+        },
+        "refresh_tokens": [{
+            "token": "r1",
+            "family": "f1",
+            "successor": "r2",
+            "at": 1,
+            "expires_at": 10,
         }],
     }
 
@@ -181,13 +198,21 @@ def selftest():
                               code_challenge_method="plain")]
     names6 = failed(bad6)
     assert names6 == ["pkce"]
+    # bad refresh: reused token
+    bad7 = sample_record()
+    bad7["refresh_tokens"] = [
+        {"token": "r1", "family": "f1", "successor": "r2"},
+        {"token": "r1", "family": "f1", "successor": "r3"},
+    ]
+    names7 = failed(bad7)
+    assert names7 == ["refresh"]
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
-        "oidc-redirect", "oidc-state", "pkce", "id-token"]
+        "oidc-redirect", "oidc-state", "pkce", "id-token", "refresh"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
-    print("  oidc-redirect, oidc-state, pkce, id-token")
+    print("  oidc-redirect, oidc-state, pkce, id-token, refresh")
     print("  all ok, single failure, multi failure")
     return 0
 

@@ -3939,9 +3939,29 @@ the raw (iss, sub) pair, never an email.
 | shape | non-dict token |
 | ok | every token matches the client policy |
 
+## REAL-861: Refresh token rotation and reuse audit
+
+`tools/refresh_token_rotation_reuse_identity.py` audits a list of refresh
+token events in time order. A token must rotate: each use issues a new
+successor, the old token is revoked, and a reused token revokes its whole
+family. It flags a reused token, a missing successor, a successor equal to
+its parent or reused, an expired token, a token not bound to its sender,
+a family that does not match the chain, and a family used after a reuse.
+
+| Case | Result |
+| --- | --- |
+| rotation | successor present for every token |
+| successor | not equal to parent and not reused |
+| expiry | token used before expires_at |
+| sender | bound when the policy requires it |
+| family | matches the chain that issued the token |
+| reuse | reused token revokes its family |
+| shape | non-dict event, missing token or family |
+| ok | every event passes all checks |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-860 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-861 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
