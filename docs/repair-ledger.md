@@ -4169,6 +4169,26 @@ in the audience, and that the token is not expired.
 | shape | non-dict token |
 | ok | every token passes all checks |
 
+## REAL-877: PKCE and state combined binding audit
+
+`tools/pkce_state_combined_binding_identity.py` audits that PKCE (S256)
+and the state parameter are both present, correct, and bound to the same
+transaction, with callback validation and downgrade protection.
+
+| Case | Result |
+| --- | --- |
+| not S256 | PKCE method is not S256 |
+| mismatch | code_challenge does not match verifier |
+| missing | code_verifier or code_challenge missing |
+| state | state missing or too short |
+| verifier bound | verifier not bound to session |
+| state bound | state not bound to session |
+| validated | state not validated at callback |
+| consumed | state not consumed (single-use) |
+| downgrade | PKCE downgrade not protected |
+| combined | PKCE and state not bound together |
+| ok | True only when all rules hold |
+
 ## REAL-876: Client auth method audit
 
 `tools/client_auth_method_audit_identity.py` audits client authentication

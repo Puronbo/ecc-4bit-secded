@@ -182,6 +182,7 @@ datum is the final anchor in every exact result below.
 | 874 | Did an anchor move, change, or disappear between versions? | `anchor_diff_report_identity.py` | added, removed, changed anchors across two versions | Anchor diff report audit |
 | 875 | Does an open question recur? | `open_question_recurrence_counter_identity.py` | counts recurrences of open questions | Open question recurrence counter audit |
 | 876 | Is client authentication method use valid? | `client_auth_method_audit_identity.py` | one method per request, registered, public not authenticated | Client auth method audit |
+| 877 | Are PKCE and state bound together? | `pkce_state_combined_binding_identity.py` | S256, challenge match, session binding, validation, downgrade | PKCE and state combined binding audit |
 
 ## 3. Perspectives
 
@@ -352,6 +353,7 @@ any new tool:
 | 874 | - | - | - | - | - | exact | rhyme |
 | 875 | - | - | - | - | - | exact | rhyme |
 | 876 | - | - | - | - | - | exact | rhyme |
+| 877 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -519,7 +521,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 150 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 151 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
