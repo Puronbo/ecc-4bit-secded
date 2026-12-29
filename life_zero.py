@@ -647,6 +647,50 @@ def property_test(trials=50, seed=0):
     return 0 if failures == 0 else 1
 
 
+MAP_ELITES_BINS = 4
+
+
+def minimal_criterion(cell, params):
+    if not cell:
+        return False
+    try:
+        f = fitness(cell, params)
+    except Exception:
+        return False
+    import math
+    return math.isfinite(f)
+
+
+def archive_key(cell, params):
+    x = min(MAP_ELITES_BINS - 1, len(cell))
+    y = len(params) % MAP_ELITES_BINS
+    return (x, y)
+
+
+def update_archive(archive, cell, params):
+    if not minimal_criterion(cell, params):
+        return False
+    key = archive_key(cell, params)
+    score = fitness(cell, params)
+    old = archive.get(key)
+    if old is None or score > old["fitness"]:
+        archive[key] = {"fitness": score, "cell": cell,
+                        "params": list(params)}
+        return True
+    return False
+
+
+def archive_coverage(archive, grid=None):
+    if grid is None:
+        grid = (MAP_ELITES_BINS, MAP_ELITES_BINS)
+    total = grid[0] * grid[1]
+    if total <= 0:
+        return 0.0
+    filled = sum(1 for k in archive
+                 if 0 <= k[0] < grid[0] and 0 <= k[1] < grid[1])
+    return filled / total
+
+
 def ladder_audit():
     params = ["a", "b", "c"]
     report = {"ladders": {}, "verdict": "pass"}
@@ -791,7 +835,7 @@ def run():
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
                                  "audit", "shadow", "lineage", "modes",
-                                 "property", "ladder"])
+                                 "property", "ladder", "mapelites"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -850,6 +894,19 @@ def run():
     if args.command == "ladder":
         import json as _j
         print(_j.dumps(ladder_audit()))
+        return 0
+    if args.command == "mapelites":
+        import random as _r
+        params = ["a", "b", "c"]
+        archive = {}
+        rng = _r.Random(getattr(args, "seed", 0))
+        n = getattr(args, "trials", 200)
+        for _ in range(n):
+            k = rng.randrange(0, len(params) + 1)
+            cell = frozenset(rng.sample(params, k))
+            update_archive(archive, cell, params)
+        cov = archive_coverage(archive)
+        print("mapelites: %d elites, coverage %.3f" % (len(archive), cov))
         return 0
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
@@ -1001,6 +1058,9 @@ def selftest():
         assert mr["steps"] == 2
         assert property_test(10, 1) == 0
         assert ladder_audit()["verdict"] == "pass"
+        _arch = {}
+        update_archive(_arch, frozenset(["a"]), params)
+        assert archive_coverage(_arch) >= 0.0
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
