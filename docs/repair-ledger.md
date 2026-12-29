@@ -3993,6 +3993,24 @@ the audit set after the protocol audits (PKCE, refresh, logout).
 | count | 22 fixtures, all pass |
 | scope | issuer, jwt, nonce, dpop, time, redirect, state, pkce, id-token, refresh, logout |
 
+## REAL-864: Anchor problem severity audit
+
+`tools/anchor_problem_severity_identity.py` audits the severity carried by
+each named anchor problem. Every problem must have a valid id, kind, and
+severity from the allowed set. Ids must be unique, and the list must be
+in triage order (most severe first) unless order is disabled.
+
+| Case | Result |
+| --- | --- |
+| id | missing or empty id |
+| kind | missing or empty kind |
+| severity | missing or not in the allowed set |
+| duplicate | repeated id |
+| order | not most severe first |
+| policy | non-dict policy or bad allowed list |
+| shape | non-dict problem or non-list input |
+| ok | every problem passes all checks |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:

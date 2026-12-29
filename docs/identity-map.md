@@ -1,6 +1,6 @@
 # Identity map: problems, perspectives, possibilities
 
-This map puts the identity theme (USRT-REAL-724 to USRT-REAL-863) in one place. It has three axes:
+This map puts the identity theme (USRT-REAL-724 to USRT-REAL-864) in one place. It has three axes:
 
 - **Problem**: the question a tool asks.
 - **Perspective**: the view from which the answer is checked.
@@ -172,6 +172,7 @@ datum is the final anchor in every exact result below.
 | 861 | Does a refresh token rotate and get revoked on reuse? | `refresh_token_rotation_reuse_identity.py` | rotation, one-time successor, expiry, sender binding, family match, revoke on reuse | Refresh token rotation audit |
 | 862 | Does a back-channel logout reach and end every session? | `oidc_backchannel_logout_identity.py` | issuer, audience, sub, sid, event, no nonce, fresh iat, session found and terminated | Back-channel logout audit |
 | 863 | Does the fixture corpus lock the identity audit set? | `fixture_corpus_identity.py` | 22 fixtures, one good and one bad per identity audit; all must pass | Fixture corpus audit |
+| 864 | Do anchor problems carry a valid severity and triage order? | `anchor_problem_severity_identity.py` | valid id, kind, severity; unique ids; most severe first | Anchor problem severity audit |
 
 ## 3. Perspectives
 
@@ -332,6 +333,7 @@ any new tool:
 | 861 | - | - | - | - | - | exact | rhyme |
 | 862 | - | - | - | - | - | exact | rhyme |
 | 863 | - | - | - | - | - | exact | rhyme |
+| 864 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -499,7 +501,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 140 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 141 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked

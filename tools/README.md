@@ -166,6 +166,7 @@ first; every tool has one.
 | `refresh_token_rotation_reuse_identity.py` | Refresh token rotation audit checks reuse and family |
 | `oidc_backchannel_logout_identity.py` | Back-channel logout audit checks session termination |
 | `fixture_corpus_identity.py` | Fixture corpus locks the identity audit set |
+| `anchor_problem_severity_identity.py` | Anchor problem severity audit checks id, kind, severity and triage order |
 
 The identity tools (REAL-724 to REAL-863) are mapped by problem, perspective,
 and open possibility in `docs/identity-map.md`.
@@ -338,4 +339,5 @@ python3 tools/id_token_binding_identity.py run
 python3 tools/refresh_token_rotation_reuse_identity.py run
 python3 tools/oidc_backchannel_logout_identity.py run
 python3 tools/fixture_corpus_identity.py run
+python3 tools/anchor_problem_severity_identity.py run
 ```
