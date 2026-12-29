@@ -11,6 +11,7 @@ Commands:
   python3 life_zero.py datum RUN DATUM
   python3 life_zero.py verify RUN DATUM
   python3 life_zero.py do [options]
+  python3 life_zero.py openness [options]
 
 Options:
   --steps N        number of steps (default 6)
@@ -1009,6 +1010,78 @@ def do_audit(steps=6, cap=30, params=None, rule="growth", seed=0,
     return report
 
 
+def _slope(values):
+    n = len(values)
+    if n < 2:
+        return 0.0
+    mx = (n - 1) / 2.0
+    my = sum(values) / n
+    num = sum((i - mx) * (v - my) for i, v in enumerate(values))
+    den = sum((i - mx) ** 2 for i in range(n))
+    return num / den if den else 0.0
+
+
+def novelty_curve(history):
+    seen = set()
+    curve = []
+    for h in history[1:]:
+        cells = {tuple(sorted(c)) for c in h["cells"]}
+        new = len(cells - seen)
+        seen |= cells
+        curve.append(new)
+    return curve
+
+
+def archive_curve(history, params):
+    arch = {}
+    curve = []
+    for h in history:
+        gained = 0
+        for c in h["cells"]:
+            if update_archive(arch, frozenset(c), params):
+                gained += 1
+        curve.append(gained)
+    return curve, arch
+
+
+def openness_report(steps=12, cap=20, params=None, rule="growth",
+                    seed=0, min_steps=6):
+    """Trend audit: is novelty still expanding or saturating?"""
+    if params is None:
+        params = list(PARAMS)
+    extras = {}
+    cells, hist = simulate(steps, cap, params, rule, extras=extras)
+    nhist = simulate(steps, cap, params, rule,
+                     prune_mode="neutral", seed=seed)[1]
+    lin = lineage_stats(extras["lineage"], cells)
+    nov = novelty_curve(hist)
+    nnov = novelty_curve(nhist)
+    acur, arch = archive_curve(hist, params)
+    half = len(nov) // 2
+    tail = nov[len(nov) - half:] if half else []
+    ntail = nnov[len(nnov) - half:] if half else []
+    slope = round(_slope(tail), 3)
+    nslope = round(_slope(ntail), 3)
+    if steps < min_steps or len(tail) < 2:
+        verdict = "underpowered"
+    elif sum(tail) == 0 or slope <= 0:
+        verdict = "plateau"
+    else:
+        verdict = "expanding"
+    return {
+        "steps": steps,
+        "novelty_curve": nov,
+        "neutral_curve": nnov,
+        "archive_curve": acur,
+        "novelty_slope": slope,
+        "neutral_slope": nslope,
+        "excess_slope": round(slope - nslope, 3),
+        "archive_coverage": round(archive_coverage(arch), 3),
+        "max_depth": lin["max_depth"],
+        "verdict": verdict,
+    }
+
+
 def cli_hardening():
     report = {"checks": {}, "verdict": "pass"}
     path = __file__
@@ -1048,7 +1121,8 @@ def _main(argv=None):
                         choices=["run", "selftest", "datum", "verify",
                                  "audit", "shadow", "lineage", "modes",
                                  "property", "ladder", "mapelites",
-                                 "novelty", "do", "cli", "harden"])
+                                 "novelty", "do", "openness",
+                                 "cli", "harden"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1148,6 +1222,12 @@ def _main(argv=None):
                        args.seed)
         print(json.dumps(rep))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "openness":
+        params = [p.strip() for p in args.params.split(",") if p.strip()]
+        rep = openness_report(args.steps, args.cap, params,
+                              args.rule, args.seed)
+        print(json.dumps(rep))
+        return 0
     if args.command in ("cli", "harden"):
         import json as _j
         print(_j.dumps(cli_hardening()))
@@ -1322,6 +1402,16 @@ def selftest():
         assert _bad_arm
         with contextlib.redirect_stdout(io.StringIO()):
             assert main(["do", "--steps", "2", "--cap", "5"]) == 0
+        orep = openness_report(8, 8, params, "growth", 0)
+        assert orep["steps"] == 8 and orep["verdict"] in (
+            "expanding", "plateau", "underpowered")
+        assert orep["novelty_curve"] and len(orep["novelty_curve"]) == 8
+        assert orep["archive_coverage"] >= 0.0
+        assert openness_report(8, 8, params, "growth", 0) == orep
+        assert openness_report(2, 8, params, "growth", 0)[
+            "verdict"] == "underpowered"
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert main(["openness", "--steps", "8", "--cap", "8"]) == 0
     assert cli_hardening()["verdict"] == "pass"
     # path containment
     import tempfile as _tf
