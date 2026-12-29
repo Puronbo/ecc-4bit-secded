@@ -547,6 +547,40 @@ def lineage_stats(lineage, extant=None):
     }
 
 
+def modes_report(history):
+    """MODES-style open-ended dynamics metrics from a run history."""
+    seen = set()
+    change = 0
+    novelty = 0
+    max_size = 0
+    for i, h in enumerate(history):
+        cells = [tuple(sorted(c)) for c in h["cells"]]
+        cset = set(cells)
+        if i > 0:
+            prev = set(tuple(sorted(c)) for c in history[i - 1]["cells"])
+            if cset != prev:
+                change += 1
+        for c in cset:
+            if c not in seen:
+                seen.add(c)
+                if i > 0:
+                    novelty += 1
+        for c in cells:
+            if len(c) > max_size:
+                max_size = len(c)
+    initial_size = max((len(c) for c in history[0]["cells"]),
+                       default=0)
+    complexity = max_size - initial_size
+    ecology = len(set(tuple(sorted(c)) for c in history[-1]["cells"]))
+    return {
+        "change": change,
+        "novelty": novelty,
+        "complexity": complexity,
+        "ecology": ecology,
+        "steps": len(history) - 1,
+    }
+
+
 def canonical_history(history):
     return json.dumps(history, sort_keys=True, separators=(",", ":"))
 
@@ -627,7 +661,7 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", nargs="?", default="run",
                         choices=["run", "selftest", "datum", "verify",
-                                 "audit", "shadow", "lineage"])
+                                 "audit", "shadow", "lineage", "modes"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -674,6 +708,13 @@ def run():
         return run_sim(args.steps, args.cap, params, args.rule, args.out,
                        args.visual, deps, start, True, args.reverse,
                        args.save, args.journal, args.datum)
+    if args.command == "modes":
+        params = [p.strip() for p in args.params.split(",") if p.strip()]
+        deps = parse_deps(args.deps, params)
+        cells, history = simulate(args.steps, args.cap, params, args.rule,
+                                 deps)
+        print("modes:", modes_report(history))
+        return 0
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
     rule = args.rule
@@ -817,6 +858,11 @@ def selftest():
             "max_offspring": 0, "survival_rate": 0.0,
             "surviving_founders": 0, "largest_family": 0,
             "mrca_depth": 0, "sackin": 0}
+        _, mh = simulate(2, 5, params, "growth")
+        mr = modes_report(mh)
+        assert set(mr) == {"change", "novelty", "complexity",
+                           "ecology", "steps"}
+        assert mr["steps"] == 2
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
