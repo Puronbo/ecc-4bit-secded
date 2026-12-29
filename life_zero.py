@@ -342,7 +342,7 @@ def run_sim(steps, cap, params, rule="growth", out=None, visual=False,
     return 0
 
 
-def train(trials, params, seed=0):
+def train_best(trials, params, seed=0):
     rng = make_rng(seed, "train")
     best = None
     for _ in range(trials):
@@ -354,6 +354,11 @@ def train(trials, params, seed=0):
         key = (cov, len(cells))
         if best is None or key > best[0]:
             best = (key, steps, cap, rule, cov)
+    return best
+
+
+def train(trials, params, seed=0):
+    best = train_best(trials, params, seed)
     print("best coverage:", best[4])
     print("  steps:", best[1], "cap:", best[2], "rule:", best[3])
     return 0
@@ -371,6 +376,37 @@ def grid_train(params):
                     best = (key, steps, cap, rule, cov)
     print("grid best coverage:", best[4])
     print("  steps:", best[1], "cap:", best[2], "rule:", best[3])
+    return 0
+
+
+def audit_runs(seeds, trials, params, steps=6, cap=30, rule="growth"):
+    if seeds < 9:
+        seeds = 9
+    print("seed-contingency audit")
+    print("seeds:", seeds)
+    # simulate stability across seeds (base sim is deterministic)
+    digests = set()
+    for _ in range(seeds):
+        _, history = simulate(steps, cap, params, rule)
+        digests.add(history[-1]["digest"])
+    print("simulate (%s, %d steps, cap %d):" % (rule, steps, cap))
+    print("  distinct digests across %d seeds: %d" % (seeds, len(digests)))
+    # train across seeds
+    covs = []
+    configs = []
+    for s in range(seeds):
+        best = train_best(trials, params, s)
+        covs.append(best[4])
+        configs.append((best[1], best[2], best[3]))
+    print("train (%d trials) across %d seeds:" % (trials, seeds))
+    print("  coverage min: %.3f max: %.3f mean: %.3f"
+          % (min(covs), max(covs), sum(covs) / len(covs)))
+    print("  distinct best configs: %d / %d"
+          % (len(set(configs)), seeds))
+    if len(set(covs)) == 1:
+        print("  verdict: stable (all seeds agree)")
+    else:
+        print("  verdict: seed-dependent (coverage varies)")
     return 0
 
 
@@ -453,7 +489,8 @@ def write_datum_from_run(run_path, datum_path):
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", nargs="?", default="run",
-                        choices=["run", "selftest", "datum", "verify"])
+                        choices=["run", "selftest", "datum", "verify",
+                                 "audit"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=int, default=6)
     parser.add_argument("--cap", type=int, default=30)
@@ -474,6 +511,8 @@ def run():
     parser.add_argument("--replay", default=None)
     parser.add_argument("--generations", type=int, default=0)
     parser.add_argument("--datum", default=None)
+    parser.add_argument("--seeds", type=int, default=9)
+    parser.add_argument("--trials", type=int, default=5)
     args = parser.parse_args()
     if args.command == "selftest":
         return selftest()
@@ -481,6 +520,10 @@ def run():
         return write_datum_from_run(args.paths[0], args.paths[1])
     if args.command == "verify":
         return verify_run(args.paths[0], args.paths[1])
+    if args.command == "audit":
+        params = [p.strip() for p in args.params.split(",") if p.strip()]
+        return audit_runs(args.seeds, args.trials, params, args.steps,
+                          args.cap, args.rule)
     params = [p.strip() for p in args.params.split(",") if p.strip()]
     deps = parse_deps(args.deps, params)
     rule = args.rule
@@ -609,6 +652,8 @@ def selftest():
     with contextlib.redirect_stdout(io.StringIO()):
         assert train(3, params, seed=1) == 0
         assert grid_train(params) == 0
+        assert audit_runs(3, 2, params) == 0
+        assert train_best(2, params, seed=1) is not None
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
