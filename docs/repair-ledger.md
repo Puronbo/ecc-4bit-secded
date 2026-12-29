@@ -4147,6 +4147,28 @@ terminated, and that a front-channel notification ends the RP session.
 | shape | non-dict session |
 | ok | every session passes all checks |
 
+## REAL-872: Audience restriction for resource servers audit
+
+`tools/oidc_audience_restriction_identity.py` checks that an access token
+carries a non-wildcard audience, that the audience is allowed, that the
+intended resource is in the audience, that no foreign resource server is
+in the audience, and that the token is not expired.
+
+| Case | Result |
+| --- | --- |
+| aud | missing or empty audience |
+| wildcard | wildcard audience (*) |
+| allowed | audience not in allowed list |
+| resource | resource not in audience |
+| server | unknown resource server |
+| cross | audience for another server |
+| expired | expired token |
+| iss | missing issuer |
+| exp | missing or bad exp |
+| policy | non-dict policy or bad lists |
+| shape | non-dict token |
+| ok | every token passes all checks |
+
 ## The identity map
 
 `docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:
