@@ -10,6 +10,7 @@ Commands:
   python3 life_zero.py selftest
   python3 life_zero.py datum RUN DATUM
   python3 life_zero.py verify RUN DATUM
+  python3 life_zero.py do [options]
 
 Options:
   --steps N        number of steps (default 6)
@@ -941,6 +942,73 @@ def write_datum_from_run(run_path, datum_path):
     return 0
 
 
+INTERVENTIONS = ("noop", "union", "flat_deps", "no_prune",
+                 "drop_param", "neutral_prune")
+
+
+def do_condition(name, steps, cap, params, rule="growth", seed=0):
+    """Run one intervention arm with common random numbers."""
+    p = list(params)
+    r = rule
+    deps = default_deps(p)
+    prune_mode = "fitness"
+    c = cap
+    if name == "union":
+        r = "union"
+    elif name == "flat_deps":
+        deps = {k: set() for k in p}
+    elif name == "no_prune":
+        c = max(cap, 10 ** 6)
+    elif name == "drop_param":
+        p = p[:-1] if len(p) > 1 else p
+        deps = default_deps(p)
+    elif name == "neutral_prune":
+        prune_mode = "neutral"
+    elif name != "noop":
+        raise ValueError("unknown intervention: %r" % name)
+    extras = {}
+    cells, history = simulate(steps, c, p, r, deps, extras=extras,
+                              prune_mode=prune_mode, seed=seed)
+    rep = modes_report(history)
+    lin = lineage_stats(extras["lineage"], cells)
+    return {
+        "modes": rep,
+        "fitness": sum(fitness(cell, p) for cell in cells),
+        "lineage_nodes": lin["nodes"],
+        "lineage_depth": lin["max_depth"],
+        "sackin": lin["sackin"],
+    }
+
+
+def do_effects(base, arm, keys):
+    out = {}
+    for k in keys:
+        b = base["modes"][k] if k in base["modes"] else base[k]
+        a = arm["modes"][k] if k in arm["modes"] else arm[k]
+        out[k] = round(a - b, 3)
+    return out
+
+
+def do_audit(steps=6, cap=30, params=None, rule="growth", seed=0,
+             arms=INTERVENTIONS):
+    """Paired counterfactual audit over a fixed intervention set."""
+    if params is None:
+        params = list(PARAMS)
+    base = do_condition("noop", steps, cap, params, rule, seed)
+    keys = ("change", "novelty", "complexity", "ecology",
+            "fitness", "lineage_nodes", "lineage_depth", "sackin")
+    report = {"baseline": base, "arms": {}, "noop_identical": True}
+    for arm in arms:
+        res = do_condition(arm, steps, cap, params, rule, seed)
+        eff = do_effects(base, res, keys)
+        report["arms"][arm] = {"result": res, "effect": eff}
+        if arm == "noop" and any(v != 0 for v in eff.values()):
+            report["noop_identical"] = False
+    report["verdict"] = ("pass" if report["noop_identical"]
+                         else "fail")
+    return report
+
+
 def cli_hardening():
     report = {"checks": {}, "verdict": "pass"}
     path = __file__
@@ -980,7 +1048,7 @@ def _main(argv=None):
                         choices=["run", "selftest", "datum", "verify",
                                  "audit", "shadow", "lineage", "modes",
                                  "property", "ladder", "mapelites",
-                                 "novelty", "cli", "harden"])
+                                 "novelty", "do", "cli", "harden"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1074,6 +1142,12 @@ def _main(argv=None):
         print("novelty: %.3f added=%s archive=%d"
               % (res["novelty"], res["added"], res["archive_size"]))
         return 0
+    if args.command == "do":
+        params = [p.strip() for p in args.params.split(",") if p.strip()]
+        rep = do_audit(args.steps, args.cap, params, args.rule,
+                       args.seed)
+        print(json.dumps(rep))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command in ("cli", "harden"):
         import json as _j
         print(_j.dumps(cli_hardening()))
@@ -1234,6 +1308,20 @@ def selftest():
         assert behavior_distance(frozenset(["a"]), frozenset(["a"])) == 0.0
         assert novelty_score(frozenset(["a"]), [frozenset(["b"])],
                             [], 15) >= 0.0
+        drep = do_audit(2, 5, params, "growth", 0)
+        assert drep["verdict"] == "pass" and drep["noop_identical"]
+        assert drep["arms"]["noop"]["result"] == drep["baseline"]
+        assert all(v == 0 for v in
+                   drep["arms"]["noop"]["effect"].values())
+        assert "union" in drep["arms"]
+        _bad_arm = False
+        try:
+            do_condition("nope", 1, 5, params)
+        except ValueError:
+            _bad_arm = True
+        assert _bad_arm
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert main(["do", "--steps", "2", "--cap", "5"]) == 0
     assert cli_hardening()["verdict"] == "pass"
     # path containment
     import tempfile as _tf
