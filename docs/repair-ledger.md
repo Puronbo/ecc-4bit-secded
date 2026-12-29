@@ -3979,9 +3979,23 @@ and be fresh. The RP must find the session and terminate it.
 | shape | non-dict logout |
 | ok | every logout passes all checks |
 
+## REAL-863: Fixture corpus for the identity audits
+
+`tools/fixture_corpus_identity.py` holds 22 fixtures, one good and one
+bad case for each identity audit. Every fixture states its expected
+outcome, so an audit that flips a result fails here. The corpus locks
+the audit set after the protocol audits (PKCE, refresh, logout).
+
+| Case | Result |
+| --- | --- |
+| fixture | named case with expected outcome |
+| run | execute all, report pass/fail counts |
+| count | 22 fixtures, all pass |
+| scope | issuer, jwt, nonce, dpop, time, redirect, state, pkce, id-token, refresh, logout |
+
 ## The identity map
 
-`docs/identity-map.md` organizes REAL-724 to REAL-862 along three axes:
+`docs/identity-map.md` organizes REAL-724 to REAL-863 along three axes:
 problem, perspective, and possibility. It has one row per problem, a coverage
 matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
