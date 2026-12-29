@@ -25,6 +25,7 @@ import jwt_algorithm_policy_identity as jwt
 import oidc_backchannel_logout_identity as logout
 import oidc_nonce_policy_identity as oidc
 import oidc_scope_consent_policy_identity as scope
+import tls_channel_binding_identity as tls
 import anchor_problem_severity_identity as anchor
 import oidc_pkce_policy_identity as pkce
 import oidc_redirect_uri_policy_identity as redirect
@@ -259,6 +260,20 @@ def fixture_scope_bad():
             "granted scope not consented flagged")
 
 
+def fixture_tls_good():
+    bindings = [tls._binding()]
+    pol = tls._policy()
+    return ("tls channel binding good", tls.ok(bindings, pol) is True,
+            "clean binding passes")
+
+
+def fixture_tls_bad():
+    bindings = [tls._binding(presented={"jkt": "other"})]
+    pol = tls._policy()
+    return ("tls channel binding bad", tls.ok(bindings, pol) is False,
+            "presented mismatch flagged")
+
+
 def default_fixtures():
     return [
         fixture_issuer_good, fixture_issuer_bad,
@@ -274,6 +289,7 @@ def default_fixtures():
         fixture_logout_good, fixture_logout_bad,
         fixture_anchor_good, fixture_anchor_bad,
         fixture_scope_good, fixture_scope_bad,
+        fixture_tls_good, fixture_tls_bad,
     ]
 
 
@@ -308,10 +324,10 @@ def run():
 
 def selftest():
     results = run_fixtures(default_fixtures())
-    assert len(results) == 26
+    assert len(results) == 28
     text, failed = report(results)
     assert failed == 0, text
-    assert "passed: 26 / 26" in text
+    assert "passed: 28 / 28" in text
     # a flipped expectation fails
     def badfix():
         return ("x", False, "d")
@@ -319,7 +335,7 @@ def selftest():
     _, f2 = report(r2)
     assert f2 == 1
     print("selftest PASS")
-    print("  26 fixtures, all pass")
+    print("  28 fixtures, all pass")
     print("  good and bad cases per identity audit")
     return 0
 

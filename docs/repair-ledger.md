@@ -4134,3 +4134,24 @@ matrix over seven perspectives (record, links, outside datum, cost, noise,
 adversary, human and time), one table of built tools, and one table of open
 ideas mapped to the problem they close. Use it to pick the next question and
 to check a new tool from all seven perspectives.
+
+## USRT-REAL-870: Wire TLS channel binding into the combined pipeline and fixture corpus
+
+This follow-up adds the TLS channel binding audit (REAL-869) to the two
+lock points. The audit was added but was missing from the combined
+pipeline and the fixture corpus.
+
+`tools/combined_identity_audit_pipeline_identity.py` now runs fourteen
+audits: it imports the TLS channel binding tool, calls it on
+`tls_bindings`/`tls_policy` fields in the sample record, and its
+self-test checks a single failure. `tools/fixture_corpus_identity.py`
+now holds 28 fixtures: it adds one good and one bad case for TLS
+channel binding, and its count assertions and report text read 28.
+
+| Item | Result |
+| --- | --- |
+| combined pipeline | fourteen audits, including TLS channel binding |
+| fixture corpus | 28 fixtures, including TLS channel binding |
+| map rows 856, 863 | counts updated to fourteen and twenty-eight |
+| README | combined pipeline row updated to fourteen audits |
+| checks | both selftests pass; map consistency ok: True |

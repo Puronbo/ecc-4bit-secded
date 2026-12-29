@@ -4,8 +4,9 @@
 One identity record can fail in several ways at once. This tool runs
 the issuer-subject, JWT algorithm, OIDC nonce, DPoP proof, token time,
 OIDC redirect URI, OIDC state, PKCE, ID token binding, refresh token
-rotation, back-channel logout, anchor problem severity, and OIDC scope
-and consent audits on one sample record and returns each result together.
+rotation, back-channel logout, anchor problem severity, OIDC scope and
+consent, and TLS channel binding audits on one sample record and returns
+each result together.
 
   sample        dict with policy, tokens, flows, proof, request,
                 seen, claims, time_policy, records,
@@ -40,6 +41,7 @@ import refresh_token_rotation_reuse_identity as refresh
 import oidc_backchannel_logout_identity as logout
 import anchor_problem_severity_identity as anchor
 import oidc_scope_consent_policy_identity as scope
+import tls_channel_binding_identity as tls
 
 
 def audit(sample):
@@ -73,6 +75,9 @@ def audit(sample):
     out.append(("scope-consent", scope.audit(
         sample.get("scope_grants", []),
         sample.get("scope_policy", {}))))
+    out.append(("tls-channel-binding", tls.audit(
+        sample.get("tls_bindings", []),
+        sample.get("tls_policy", {}))))
     return out
 
 
@@ -176,6 +181,8 @@ def sample_record():
         ],
         "scope_policy": scope._policy(),
         "scope_grants": [scope._grant()],
+        "tls_policy": tls._policy(),
+        "tls_bindings": [tls._binding()],
     }
 
 
@@ -265,15 +272,23 @@ def selftest():
         scope._grant(granted=["openid", "profile", "email"])]
     names10 = failed(bad10)
     assert names10 == ["scope-consent"]
+    # bad tls-channel-binding: presented thumbprint mismatch
+    bad11 = sample_record()
+    bad11["tls_bindings"] = [
+        tls._binding(presented={"jkt": "other"})]
+    names11 = failed(bad11)
+    assert names11 == ["tls-channel-binding"]
     out = audit(good)
     assert [name for name, _ in out] == [
         "issuer-subject", "jwt", "oidc-nonce", "dpop", "token-time",
         "oidc-redirect", "oidc-state", "pkce", "id-token", "refresh",
-        "backchannel-logout", "anchor-severity", "scope-consent"]
+        "backchannel-logout", "anchor-severity", "scope-consent",
+        "tls-channel-binding"]
     print("selftest PASS")
     print("  issuer-subject, jwt, oidc-nonce, dpop, token-time,")
     print("  oidc-redirect, oidc-state, pkce, id-token, refresh,")
-    print("  backchannel-logout, anchor-severity, scope-consent")
+    print("  backchannel-logout, anchor-severity, scope-consent,")
+    print("  tls-channel-binding")
     print("  all ok, single failure, multi failure")
     return 0
 
