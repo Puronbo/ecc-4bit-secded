@@ -4169,6 +4169,22 @@ in the audience, and that the token is not expired.
 | shape | non-dict token |
 | ok | every token passes all checks |
 
+## REAL-876: Client auth method audit
+
+`tools/client_auth_method_audit_identity.py` audits client authentication
+method use: one method per request, registered for the client, public
+clients not authenticated, confidential clients authenticated.
+
+| Case | Result |
+| --- | --- |
+| multiple | more than one method in one request |
+| unregistered | method not registered for the client |
+| unknown | method not in the standard set |
+| public | public client authenticated |
+| no auth | confidential client uses no auth |
+| none combined | none combined with another method |
+| ok | True only when all rules hold |
+
 ## REAL-875: Open question recurrence counter audit
 
 `tools/open_question_recurrence_counter_identity.py` counts how often each

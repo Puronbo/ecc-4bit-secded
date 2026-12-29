@@ -181,6 +181,7 @@ datum is the final anchor in every exact result below.
 | 873 | Which matrix cells are empty or weak? | `perspective_gap_finder_identity.py` | lists untested (-) and rhyme cells by row and perspective | Perspective gap finder audit |
 | 874 | Did an anchor move, change, or disappear between versions? | `anchor_diff_report_identity.py` | added, removed, changed anchors across two versions | Anchor diff report audit |
 | 875 | Does an open question recur? | `open_question_recurrence_counter_identity.py` | counts recurrences of open questions | Open question recurrence counter audit |
+| 876 | Is client authentication method use valid? | `client_auth_method_audit_identity.py` | one method per request, registered, public not authenticated | Client auth method audit |
 
 ## 3. Perspectives
 
@@ -350,6 +351,7 @@ any new tool:
 | 873 | - | - | - | - | - | exact | rhyme |
 | 874 | - | - | - | - | - | exact | rhyme |
 | 875 | - | - | - | - | - | exact | rhyme |
+| 876 | - | - | - | - | - | exact | rhyme |
 
 How to read the matrix:
 
@@ -517,7 +519,7 @@ How to read the matrix:
 
 ### Built (one tool per problem)
 
-The 149 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
+The 150 tools in section 2. Each is run with `python3 tools/NAME.py run`, and
 each has a `selftest`.
 
 ### Open ideas, ranked
