@@ -1801,6 +1801,7 @@ GOLDEN_CASES = (
      "phylogeny          Report phylogeny metrics\n"
      "property           Run property tests\n"
      "provenance         Audit provenance chain\n"
+     "replay-verify      Verify journal replay\n"
      "run                Run the life-zero simulation\n"
      "selftest           Run the built-in self-test suite\n"
      "selftest-coverage  Selftest coverage self-check\n"
@@ -1909,6 +1910,10 @@ BAD_INPUTS = (
      "{tmp}/run.jsonl"], 1),
     ("diff-traversal", ["diff", "../sentinel.txt",
      "{tmp}/run.jsonl"], 1),
+    ("replay-verify-missing", ["replay-verify", "{tmp}/missing.json",
+     "{tmp}/run.jsonl"], 1),
+    ("replay-verify-traversal", ["replay-verify", "{tmp}/run.jsonl",
+     "../sentinel.txt"], 1),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2270,6 +2275,8 @@ COMMANDS = (
      "Aggregate health checks into one verdict."),
     ("commands", "List registered commands",
      "List all registered commands."),
+    ("replay-verify", "Verify journal replay",
+     "Replay a journal and check final cells."),
     ("diff", "Compare two run histories",
      "Compare two runs and report first difference."),
     ("explain", "Explain one command",
@@ -2535,6 +2542,14 @@ def _main(argv=None):
         rep = diff_runs(left, right)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "replay-verify":
+        if len(args.paths) < 2:
+            raise ValueError("replay-verify requires two paths")
+        run_path = safe_path(args.paths[0], must_exist=True)
+        journal_path = safe_path(args.paths[1], must_exist=True)
+        rep = replay_verify(run_path, journal_path)
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command == "commands":
         if args.paths:
             entry = command_explain(args.paths[0])
@@ -2688,6 +2703,26 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def replay_verify(run_path, journal_path):
+    """Replay a journal and check it matches the run's final cells."""
+    history = read_run_history(run_path)
+    if not history:
+        raise ValueError("run history is empty")
+    last = history[-1]
+    raw = last.get("cells", [])
+    final = {frozenset(c) for c in raw}
+    replayed, events = replay(journal_path)
+    rebuilt = {frozenset(c) for c in replayed}
+    match = (rebuilt == final)
+    return {"schema": 1,
+            "run_steps": len(history),
+            "journal_events": len(events),
+            "final_cells": len(final),
+            "replayed_cells": len(rebuilt),
+            "match": match,
+            "verdict": "pass" if match else "fail"}
 
 
 def diff_runs(path_a, path_b):
