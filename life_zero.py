@@ -1776,34 +1776,35 @@ GOLDEN_CASES = (
      "verdict: no difference"),
     ("commands",
      ["commands"],
-     "audit       Audit run metrics\n"
-     "badinput    Run the bad-input harness\n"
-     "cli         Report CLI hardening status\n"
-     "commands    List registered commands\n"
-     "datum       Write a derived datum file\n"
-     "do          Run do-audit arms\n"
-     "dups        Audit duplicate cells\n"
-     "explain     Explain one command\n"
-     "fuzz        Fuzz parser inputs\n"
-     "golden      Run the golden corpus\n"
-     "harden      Report CLI hardening status\n"
-     "ladder      Run the audit ladder\n"
-     "lineage     Run with lineage tracking\n"
-     "manifest    Write or verify a manifest\n"
-     "mapelites   Run MAP-Elites archive\n"
-     "modes       Report mode counts\n"
-     "novelty     Run novelty search\n"
-     "openness    Report openness metrics\n"
-     "parents     Select archive parents\n"
-     "phylogeny   Report phylogeny metrics\n"
-     "property    Run property tests\n"
-     "provenance  Audit provenance chain\n"
-     "run         Run the life-zero simulation\n"
-     "selftest    Run the built-in self-test suite\n"
-     "shadow      Compare adaptive and neutral pruning\n"
-     "sweep       Sweep cap and step values\n"
-     "tree        Export lineage tree\n"
-     "verify      Verify a run against a datum"),
+     "audit              Audit run metrics\n"
+     "badinput           Run the bad-input harness\n"
+     "cli                Report CLI hardening status\n"
+     "commands           List registered commands\n"
+     "datum              Write a derived datum file\n"
+     "do                 Run do-audit arms\n"
+     "dups               Audit duplicate cells\n"
+     "explain            Explain one command\n"
+     "fuzz               Fuzz parser inputs\n"
+     "golden             Run the golden corpus\n"
+     "harden             Report CLI hardening status\n"
+     "ladder             Run the audit ladder\n"
+     "lineage            Run with lineage tracking\n"
+     "manifest           Write or verify a manifest\n"
+     "mapelites          Run MAP-Elites archive\n"
+     "modes              Report mode counts\n"
+     "novelty            Run novelty search\n"
+     "openness           Report openness metrics\n"
+     "parents            Select archive parents\n"
+     "phylogeny          Report phylogeny metrics\n"
+     "property           Run property tests\n"
+     "provenance         Audit provenance chain\n"
+     "run                Run the life-zero simulation\n"
+     "selftest           Run the built-in self-test suite\n"
+     "selftest-coverage  Selftest coverage self-check\n"
+     "shadow             Compare adaptive and neutral pruning\n"
+     "sweep              Sweep cap and step values\n"
+     "tree               Export lineage tree\n"
+     "verify             Verify a run against a datum"),
     ("tree",
      ["tree", "--steps", "2", "--cap", "5", "--params", "a,b",
       "--seed", "0"],
@@ -1901,6 +1902,7 @@ BAD_INPUTS = (
     ("tree-bad-steps", ["tree", "--steps", "abc"], 2),
     ("tree-bad-cap", ["tree", "--cap", "-1"], 2),
     ("tree-bad-rule", ["tree", "--rule", "nope"], 2),
+    ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
 )
 
 
@@ -2254,6 +2256,8 @@ COMMANDS = (
      "Deterministic parser fuzzing."),
     ("tree", "Export lineage tree",
      "Export the lineage tree as JSON."),
+    ("selftest-coverage", "Selftest coverage self-check",
+     "Check selftest coverage of commands."),
     ("commands", "List registered commands",
      "List all registered commands."),
     ("explain", "Explain one command",
@@ -2503,6 +2507,10 @@ def _main(argv=None):
             return 0
         sys.stdout.write(text)
         return 0
+    if args.command == "selftest-coverage":
+        rep = selftest_coverage_report()
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["status"] == "pass" else 1
     if args.command == "commands":
         if args.paths:
             entry = command_explain(args.paths[0])
@@ -2632,6 +2640,27 @@ def lineage_tree_report(steps=4, cap=8, params=None, rule="growth",
     return {"schema": 1, "steps": steps, "cap": cap,
             "params": list(params), "rule": rule, "seed": seed,
             "roots": root_ids, "nodes": nodes}
+
+
+def selftest_coverage_report():
+    greport = golden_corpus()
+    breport = bad_input_harness()
+    gcount = len(greport["checks"])
+    bcount = len(breport["checks"])
+    gok = gcount == len(GOLDEN_CASES)
+    bok = bcount == len(BAD_INPUTS) + 1
+    status = "pass" if (gok and bok and greport["verdict"] == "pass"
+                        and breport["verdict"] == "pass") else "fail"
+    return {
+        "schema": 1,
+        "golden_checks": gcount,
+        "golden_cases": len(GOLDEN_CASES),
+        "bad_input_checks": bcount,
+        "bad_input_cases": len(BAD_INPUTS) + 1,
+        "golden_verdict": greport["verdict"],
+        "bad_input_verdict": breport["verdict"],
+        "status": status,
+    }
 
 
 def selftest():
@@ -2932,6 +2961,10 @@ def selftest():
     assert _treerep["roots"] == [0]
     assert _treerep["nodes"][0]["cell"] == []
     assert _treerep["nodes"][-1]["extant"] is True
+    _covrep = selftest_coverage_report()
+    assert _covrep["status"] == "pass"
+    assert _covrep["golden_checks"] == len(GOLDEN_CASES)
+    assert _covrep["bad_input_checks"] == len(BAD_INPUTS) + 1
     _tamper = (("tamper", ["novelty", "--seed", "0"], "wrong"),)
     assert golden_corpus(_tamper)["verdict"] == "fail"
     breport = bad_input_harness()
@@ -3156,7 +3189,8 @@ def selftest():
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
     print("  provenance chain, parent selection, sweep, "
-          "parser fuzzing, command registry, lineage tree")
+          "parser fuzzing, command registry, lineage tree, "
+          "selftest coverage")
     return 0
 
 
