@@ -14,6 +14,7 @@ Commands:
   python3 life_zero.py do [options]
   python3 life_zero.py openness [options]
   python3 life_zero.py phylogeny [options]
+  python3 life_zero.py dups [PATH]
   python3 life_zero.py golden [--out PATH]
   python3 life_zero.py badinput
 
@@ -345,9 +346,7 @@ def save_state(path, cells, params, rule, deps):
     return data
 
 
-def load_state(path):
-    with open(path) as f:
-        data = json.load(f)
+def validate_state_data(data):
     if not isinstance(data, dict):
         raise ValueError("state must be a JSON object")
     for key in ("cells", "params", "rule", "deps"):
@@ -372,9 +371,16 @@ def load_state(path):
             and all(isinstance(x, str) for x in v)
             for k, v in raw_deps.items()):
         raise ValueError("state deps must map strings to string lists")
-    cells = [frozenset(c) for c in raw_cells]
-    deps = {k: set(v) for k, v in raw_deps.items()}
-    return cells, params, rule, deps
+    return data
+
+
+def load_state(path):
+    with open(path) as f:
+        data = json.load(f)
+    validate_state_data(data)
+    cells = [frozenset(c) for c in data["cells"]]
+    deps = {k: set(v) for k, v in data["deps"].items()}
+    return cells, data["params"], data["rule"], deps
 
 
 def parse_deps(text, params):
@@ -1244,6 +1250,135 @@ def phylogeny_report(steps=6, cap=20, params=None, rule="growth",
     }
 
 
+def _duplicate_groups(items):
+    """Return sorted (item, indices) pairs for repeated items."""
+    seen = {}
+    for i, x in enumerate(items):
+        seen.setdefault(x, []).append(i)
+    return [(k, seen[k]) for k in sorted(seen) if len(seen[k]) > 1]
+
+
+def duplicate_cell_groups(raw_cells):
+    """Group cells by set identity; cells are sets of param names."""
+    groups = {}
+    for i, cell in enumerate(raw_cells):
+        key = tuple(sorted(cell))
+        groups.setdefault(key, []).append(i)
+    out = []
+    for key in sorted(groups):
+        idx = groups[key]
+        if len(idx) > 1:
+            out.append({"key": list(key), "count": len(idx),
+                        "indices": idx})
+    return out
+
+
+def duplicate_audit_state(data):
+    """Audit a raw state object for repeated cells, params and deps."""
+    validate_state_data(data)
+    raw_cells = data["cells"]
+    dup_cells = duplicate_cell_groups(raw_cells)
+    dup_params = [{"name": k, "count": len(ix), "indices": ix}
+                  for k, ix in _duplicate_groups(data["params"])]
+    dup_deps = []
+    for owner in sorted(data["deps"]):
+        for target, ix in _duplicate_groups(data["deps"][owner]):
+            dup_deps.append({"owner": owner, "target": target,
+                             "count": len(ix), "indices": ix})
+    report = {
+        "cells": len(raw_cells),
+        "duplicate_cells": dup_cells,
+        "duplicate_params": dup_params,
+        "duplicate_deps": dup_deps,
+    }
+    bad = bool(dup_cells or dup_params or dup_deps)
+    report["verdict"] = "fail" if bad else "pass"
+    return report
+
+
+def duplicate_audit_history(history):
+    """Audit each step of a run history for repeated cells."""
+    steps = []
+    for h in history:
+        if not isinstance(h, dict):
+            raise ValueError("history entry must be a JSON object")
+        raw_cells = h.get("cells", [])
+        if not isinstance(raw_cells, list) or not all(
+                isinstance(c, list)
+                and all(isinstance(x, str) for x in c)
+                for c in raw_cells):
+            raise ValueError(
+                "history cells must be a list of string lists")
+        dups = duplicate_cell_groups(raw_cells)
+        if dups:
+            steps.append({"step": h.get("step"),
+                          "duplicate_cells": dups})
+    report = {"steps": len(history),
+              "steps_with_duplicates": steps}
+    report["verdict"] = "fail" if steps else "pass"
+    return report
+
+
+def load_audit_input(path):
+    """Classify a state or history file and return (kind, data)."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read().strip()
+    if not text:
+        raise ValueError("input is empty")
+    obj = None
+    try:
+        obj = json.loads(text)
+    except ValueError:
+        obj = None
+    if isinstance(obj, list):
+        return "history", obj
+    if isinstance(obj, dict):
+        if any(k in obj for k in ("params", "rule", "deps")):
+            return "state", obj
+        if "cells" in obj and "step" in obj:
+            return "history", [obj]
+        return "state", obj
+    history = []
+    for i, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            history.append(json.loads(line))
+        except ValueError as e:
+            raise ValueError("line %d: %s" % (i, e))
+    if not history:
+        raise ValueError("input is empty")
+    return "history", history
+
+
+def duplicate_audit_file(path):
+    kind, data = load_audit_input(path)
+    if kind == "state":
+        return duplicate_audit_state(data)
+    return duplicate_audit_history(data)
+
+
+def duplicate_audit_run(steps, cap, params, rule="growth", deps=None):
+    """Simulate, then audit the final state and the run history."""
+    if deps is None:
+        deps = default_deps(params)
+    cells, history = simulate(steps, cap, params, rule, deps)
+    state = {
+        "cells": [sorted(c) for c in cells],
+        "params": list(params),
+        "rule": rule,
+        "deps": {k: sorted(v) for k, v in deps.items()},
+    }
+    report = duplicate_audit_state(state)
+    hist = duplicate_audit_history(history)
+    report["history_steps"] = hist["steps"]
+    report["history_duplicates"] = hist["steps_with_duplicates"]
+    if hist["verdict"] == "fail":
+        report["verdict"] = "fail"
+    return report
+
+
 def cli_hardening():
     report = {"checks": {}, "verdict": "pass"}
     path = __file__
@@ -1314,6 +1449,11 @@ GOLDEN_CASES = (
      '"max_depth": 3, "verdict": "plateau"}'),
     ("novelty", ["novelty", "--seed", "0"],
      "novelty: 0.458 added=True archive=1"),
+    ("dups",
+     ["dups", "--steps", "2", "--cap", "5", "--params", "a,b"],
+     '{"cells": 3, "duplicate_cells": [], "duplicate_deps": [], '
+     '"duplicate_params": [], "history_duplicates": [], '
+     '"history_steps": 3, "verdict": "pass"}'),
     ("shadow",
      ["shadow", "--steps", "2", "--cap", "5", "--params",
       "a,b,c", "--seed", "1"],
@@ -1374,6 +1514,10 @@ BAD_INPUTS = (
      ["verify", "{tmp}/run.jsonl", "{tmp}/datum.json",
       "--manifest", "{tmp}/listmanifest.json"], 1),
     ("traversal-out", ["run", "--out", "../sentinel.txt"], 2),
+    ("malformed-dups", ["dups", "{tmp}/malformed.json"], 1),
+    ("empty-dups", ["dups", "{tmp}/empty.json"], 1),
+    ("bad-cells-dups", ["dups", "{tmp}/badcells.json"], 1),
+    ("traversal-dups", ["dups", "../sentinel.txt"], 1),
 )
 
 
@@ -1502,7 +1646,8 @@ def _main(argv=None):
                                  "property", "ladder", "mapelites",
                                  "novelty", "do", "openness",
                                  "phylogeny", "manifest", "cli",
-                                 "harden", "golden", "badinput"])
+                                 "harden", "golden", "badinput",
+                                 "dups"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1632,6 +1777,18 @@ def _main(argv=None):
                                args.rule, args.seed)
         print(json.dumps(rep))
         return 0
+    if args.command == "dups":
+        if args.paths:
+            path = safe_path(args.paths[0], must_exist=True)
+            rep = duplicate_audit_file(path)
+        else:
+            params = [p.strip() for p in args.params.split(",")
+                      if p.strip()]
+            deps = parse_deps(args.deps, params)
+            rep = duplicate_audit_run(args.steps, args.cap, params,
+                                      args.rule, deps)
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command == "golden":
         if args.out:
             text = json.dumps(golden_snapshot(), sort_keys=True,
@@ -1978,13 +2135,67 @@ def selftest():
         _snap = json.load(_gf)
     assert any(e["name"] == "run-basic" for e in _snap)
     os.remove(_gtmp)
+    # duplicate-cell audit
+    dgroups = duplicate_cell_groups(
+        [["a", "b"], ["b", "a"], ["a"], ["a"]])
+    assert dgroups == [
+        {"key": ["a"], "count": 2, "indices": [2, 3]},
+        {"key": ["a", "b"], "count": 2, "indices": [0, 1]}]
+    clean = {"cells": [["a"], ["a", "b"]],
+             "params": ["a", "b"], "rule": "growth",
+             "deps": {"a": [], "b": ["a"]}}
+    assert duplicate_audit_state(clean)["verdict"] == "pass"
+    dirty = {"cells": [["a"], ["a"]], "params": ["a"],
+             "rule": "growth", "deps": {"a": []}}
+    drep = duplicate_audit_state(dirty)
+    assert drep["verdict"] == "fail"
+    assert drep["duplicate_cells"][0]["count"] == 2
+    pdup = duplicate_audit_state(
+        {"cells": [], "params": ["a", "a"],
+         "rule": "growth", "deps": {}})
+    assert pdup["verdict"] == "fail" and pdup["duplicate_params"]
+    edup = duplicate_audit_state(
+        {"cells": [], "params": ["a"], "rule": "growth",
+         "deps": {"a": ["a", "a"]}})
+    assert edup["verdict"] == "fail" and edup["duplicate_deps"]
+    erun = duplicate_audit_run(3, 8, params)
+    assert erun == duplicate_audit_run(3, 8, params)
+    assert erun["verdict"] == "pass"
+    assert duplicate_audit_history(
+        [{"step": 0, "cells": [["a"], ["a"]]}])["verdict"] == "fail"
+    _dpath = os.path.join(tempfile.gettempdir(),
+                          "life_zero_dups.json")
+    with open(_dpath, "w", encoding="utf-8") as _df:
+        json.dump(clean, _df)
+    assert duplicate_audit_file(_dpath)["verdict"] == "pass"
+    with open(_dpath, "w", encoding="utf-8") as _df:
+        json.dump(dirty, _df)
+    assert duplicate_audit_file(_dpath)["verdict"] == "fail"
+    _hpath = os.path.join(tempfile.gettempdir(),
+                          "life_zero_dups.jsonl")
+    with open(_hpath, "w", encoding="utf-8") as _hf:
+        _hf.write(json.dumps({"step": 0,
+                              "cells": [["a"], ["a"]]}))
+        _hf.write("\n")
+    assert duplicate_audit_file(_hpath)["verdict"] == "fail"
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["dups", "--steps", "2", "--cap", "5"]) == 0
+        assert main(["dups", _dpath]) == 1
+        assert main(["dups", _hpath]) == 1
+    _dups_err = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(_dups_err):
+        assert main(["dups", _dpath + ".absent"]) == 1
+    assert "error:" in _dups_err.getvalue()
+    os.remove(_dpath)
+    os.remove(_hpath)
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
     print("  rules, deps, fitness, prune, metrics, step")
     print("  determinism, lineage, journal, reversal, replay")
     print("  generations, caching, save/load, visual, train, grid")
-    print("  golden corpus, bad-input harness")
+    print("  golden corpus, bad-input harness, duplicate-cell audit")
     return 0
 
 
