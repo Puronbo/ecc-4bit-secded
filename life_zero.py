@@ -1799,6 +1799,7 @@ GOLDEN_CASES = (
      "normalize          Normalize a state file\n"
      "novelty            Run novelty search\n"
      "openness           Report openness metrics\n"
+     "param-coverage     Report parameter coverage\n"
      "parents            Select archive parents\n"
      "phylogeny          Report phylogeny metrics\n"
      "property           Run property tests\n"
@@ -1932,6 +1933,9 @@ BAD_INPUTS = (
     ("validate-journal-traversal", ["validate-journal",
      "../sentinel.txt"], 1),
     ("validate-journal-bad-flag", ["validate-journal", "--nope"], 2),
+    ("param-coverage-missing", ["param-coverage", "{tmp}/missing.json"], 1),
+    ("param-coverage-traversal", ["param-coverage", "../sentinel.txt"], 1),
+    ("param-coverage-bad-flag", ["param-coverage", "--nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2267,6 +2271,8 @@ COMMANDS = (
      "Compare intervention arms to baseline."),
     ("openness", "Report openness metrics",
      "Openness and archive coverage report."),
+    ("param-coverage", "Report parameter coverage",
+     "Report when params first appear."),
     ("phylogeny", "Report phylogeny metrics",
      "Phylogenetic diversity report."),
     ("manifest", "Write or verify a manifest",
@@ -2506,6 +2512,14 @@ def _main(argv=None):
                                  args.rule, deps)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "param-coverage":
+        path = safe_path(args.paths[0], must_exist=True) \
+            if args.paths else None
+        if path is None:
+            raise ValueError("param-coverage requires a path")
+        rep = param_coverage_report(path)
+        print(json.dumps(rep, sort_keys=True))
+        return 0
     if args.command == "parents":
         params = [p.strip() for p in args.params.split(",")
                   if p.strip()]
@@ -2770,6 +2784,37 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def param_coverage_report(path):
+    """Report parameter coverage across a run history."""
+    history = read_run_history(path)
+    if not history:
+        raise ValueError("run history is empty")
+    params = []
+    # infer params from first non-empty? Use all strings seen.
+    seen_params = set()
+    for h in history:
+        for c in h.get("cells", []):
+            for x in c:
+                seen_params.add(x)
+    params = sorted(seen_params)
+    first_step = {}
+    for idx, h in enumerate(history):
+        for c in h.get("cells", []):
+            for x in c:
+                first_step.setdefault(x, idx)
+    final_cells = history[-1].get("cells", [])
+    final_counts = {p: sum(1 for c in final_cells if p in c)
+                    for p in params}
+    return {
+        "schema": 1,
+        "steps": len(history),
+        "params": params,
+        "first_seen_step": first_step,
+        "final_cell_counts": final_counts,
+        "verdict": "pass",
+    }
 
 
 def validate_journal(path):
