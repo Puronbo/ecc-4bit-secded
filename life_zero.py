@@ -17,6 +17,7 @@ Commands:
   python3 life_zero.py dups [PATH]
   python3 life_zero.py golden [--out PATH]
   python3 life_zero.py badinput
+  python3 life_zero.py doctor
 
 Options:
   --steps N        number of steps (default 6)
@@ -1782,6 +1783,7 @@ GOLDEN_CASES = (
      "commands           List registered commands\n"
      "datum              Write a derived datum file\n"
      "do                 Run do-audit arms\n"
+     "doctor             Run the health report\n"
      "dups               Audit duplicate cells\n"
      "explain            Explain one command\n"
      "fuzz               Fuzz parser inputs\n"
@@ -1903,6 +1905,7 @@ BAD_INPUTS = (
     ("tree-bad-cap", ["tree", "--cap", "-1"], 2),
     ("tree-bad-rule", ["tree", "--rule", "nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
+    ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
 
 
@@ -2258,6 +2261,8 @@ COMMANDS = (
      "Export the lineage tree as JSON."),
     ("selftest-coverage", "Selftest coverage self-check",
      "Check selftest coverage of commands."),
+    ("doctor", "Run the health report",
+     "Aggregate health checks into one verdict."),
     ("commands", "List registered commands",
      "List all registered commands."),
     ("explain", "Explain one command",
@@ -2507,6 +2512,10 @@ def _main(argv=None):
             return 0
         sys.stdout.write(text)
         return 0
+    if args.command == "doctor":
+        rep = doctor_report()
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command == "selftest-coverage":
         rep = selftest_coverage_report()
         print(json.dumps(rep, sort_keys=True))
@@ -2661,6 +2670,45 @@ def selftest_coverage_report():
         "bad_input_verdict": breport["verdict"],
         "status": status,
     }
+
+
+DOCTOR_FUZZ_CASES = 4
+
+
+def doctor_report():
+    """Aggregate health checks into one verdict."""
+    checks = {}
+    details = {}
+    ch = cli_hardening()
+    checks["cli_hardening"] = (ch["verdict"] == "pass")
+    details["cli_hardening"] = ch
+    sc = selftest_coverage_report()
+    checks["selftest_coverage"] = (sc["status"] == "pass")
+    details["selftest_coverage"] = sc
+    gc = golden_corpus()
+    checks["golden"] = (gc["verdict"] == "pass")
+    details["golden"] = {"verdict": gc["verdict"],
+                         "checks": len(gc["checks"])}
+    bi = bad_input_harness()
+    checks["badinput"] = (bi["verdict"] == "pass")
+    details["badinput"] = {"verdict": bi["verdict"],
+                           "checks": len(bi["checks"])}
+    fz = fuzz_parser_report(0, DOCTOR_FUZZ_CASES)
+    checks["fuzz"] = (fz["verdict"] == "pass")
+    details["fuzz"] = {"verdict": fz["verdict"],
+                       "cases": fz["cases"],
+                       "checks": fz["checks"]}
+    env_ok = (sys.version_info >= (3, 8)
+              and os.cpu_count() is not None)
+    checks["environment"] = bool(env_ok)
+    details["environment"] = {
+        "python": "%d.%d.%d" % sys.version_info[:3],
+        "platform": __import__("platform").system(),
+        "cpu_count": os.cpu_count(),
+    }
+    verdict = "pass" if all(checks.values()) else "fail"
+    return {"schema": 1, "checks": checks,
+            "details": details, "verdict": verdict}
 
 
 def selftest():
@@ -2962,6 +3010,7 @@ def selftest():
     assert _treerep["nodes"][0]["cell"] == []
     assert _treerep["nodes"][-1]["extant"] is True
     assert selftest_coverage_report()["status"] == "pass"
+    assert doctor_report()["verdict"] == "pass"
     _tamper = (("tamper", ["novelty", "--seed", "0"], "wrong"),)
     assert golden_corpus(_tamper)["verdict"] == "fail"
     breport = bad_input_harness()
