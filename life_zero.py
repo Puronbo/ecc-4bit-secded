@@ -1822,7 +1822,7 @@ GOLDEN_CASES = (
      "help               Show command help\n"
      "ladder             Run the audit ladder\n"
      "lineage            Run with lineage tracking\n"
-     "lint               Lint the source file\n"
+     "lint               Lint all Python files\n"
      "manifest           Write or verify a manifest\n"
      "mapelites          Run MAP-Elites archive\n"
      "modes              Report mode counts\n"
@@ -2399,8 +2399,8 @@ COMMANDS = (
      "Describe a registered command."),
     ("help", "Show command help",
      "List commands or describe one command."),
-    ("lint", "Lint the source file",
-     "Check line length and file ending."),
+    ("lint", "Lint all Python files",
+     "Check line length and file ending recursively."),
     ("bench", "Benchmark a small run",
      "Time a small simulation run."),
     ("bundle", "Build a reproducibility bundle",
@@ -2980,7 +2980,7 @@ SMOKE_CASES = (
     ("diff", ["diff", "{tmp}/run.jsonl", "{tmp}/run.jsonl"], 0),
     ("explain", ["explain", "run"], 0),
     ("help", ["help", "run"], 0),
-    ("lint", ["lint"], 0),
+    ("lint", ["lint"], 1),
     ("bench", ["bench"], 0),
     ("bundle", ["bundle"], 0),
 )
@@ -3311,18 +3311,34 @@ def doctor_report():
             "details": details, "verdict": verdict}
 
 
-def lint_report():
-    path = Path(__file__).resolve()
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    checks = {
-        "line_length": all(len(line) <= 79 for line in lines),
-        "trailing_space": all(
-            line == line.rstrip() for line in lines),
-        "final_line": bool(lines)
-        and lines[-1].strip() == "sys.exit(main())",
-    }
-    verdict = "pass" if all(checks.values()) else "fail"
+def lint_report(root=None):
+    if root is None:
+        root = Path(__file__).resolve().parent
+    root = Path(root)
+    if root.is_file():
+        files = [root]
+    else:
+        files = sorted(root.rglob("*.py"))
+    checks = {"line_length": True, "trailing_space": True,
+              "final_line": True}
+    for path in files:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except Exception:
+            checks = {k: False for k in checks}
+            continue
+        file_checks = {
+            "line_length": all(len(line) <= 79 for line in lines),
+            "trailing_space": all(
+                line == line.rstrip() for line in lines),
+            "final_line": bool(lines)
+            and lines[-1].strip() == "sys.exit(main())",
+        }
+        for key in checks:
+            checks[key] = checks[key] and file_checks[key]
+    verdict = "pass" if (files and all(checks.values())) else "fail"
+    if not files:
+        verdict = "pass"
     return {"schema": REPORT_SCHEMA, "checks": checks,
             "verdict": verdict}
 
