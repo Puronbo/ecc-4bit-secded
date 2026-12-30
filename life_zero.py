@@ -201,7 +201,6 @@ def step(cells, params, rule, cap, deps=None, lineage=None, journal=None,
                 p for p in parents if p is not None)
         if journal is not None:
             journal.append({
-                "schema": JOURNAL_SCHEMA,
                 "schema_version": JOURNAL_SCHEMA,
                 "parents": [sorted(p) for p in parents if p is not None],
                 "out": sorted(r),
@@ -307,14 +306,11 @@ def evolve(generations, steps, cap, params, rule="growth", deps=None):
 
 
 STATE_SCHEMA = 1
-STATE_SCHEMA_VERSION = STATE_SCHEMA
 JOURNAL_SCHEMA = 1
-JOURNAL_SCHEMA_VERSION = JOURNAL_SCHEMA
 
 
 def save_state(path, cells, params, rule, deps):
     data = {
-        "schema": STATE_SCHEMA,
         "schema_version": STATE_SCHEMA,
         "cells": [sorted(c) for c in cells],
         "params": params,
@@ -3131,7 +3127,6 @@ def normalize_state_data(data):
     for p in params:
         deps.setdefault(p, [])
     return {
-        "schema": STATE_SCHEMA,
         "schema_version": STATE_SCHEMA,
         "cells": [list(c) for c in cells],
         "params": params,
@@ -3298,9 +3293,7 @@ def selftest():
     replayed, events = replay(jpath)
     assert replayed and events
     assert frozenset(["a"]) in replayed
-    assert all(e.get("schema") == JOURNAL_SCHEMA
-               for e in ex3["journal"])
-    assert all(e.get("schema_version") == JOURNAL_SCHEMA_VERSION
+    assert all(e.get("schema_version") == JOURNAL_SCHEMA
                for e in ex3["journal"])
     # validate bad schema version in journal
     _jbad = os.path.join(tempfile.gettempdir(),
@@ -3330,8 +3323,7 @@ def selftest():
     assert lc == a1 and lp == params and lr == "growth"
     with open(path, encoding="utf-8") as _sf:
         _sdata = json.load(_sf)
-    assert _sdata.get("schema") == STATE_SCHEMA
-    assert _sdata.get("schema_version") == STATE_SCHEMA_VERSION
+    assert _sdata.get("schema_version") == STATE_SCHEMA
     _bad_sv = False
     try:
         validate_state_data(
