@@ -11,5 +11,7 @@ jobs:
       - run: python3 life_zero.py selftest
       - run: python3 life_zero.py golden
       - run: python3 life_zero.py badinput
+      - run: python3 life_zero.py lint
+      - run: python3 life_zero.py lint --strict
       - run: python3 life_zero.py smoke
       - run: awk 'length > 79 {print NR; bad=1} END{exit bad}' life_zero.py

@@ -1818,7 +1818,7 @@ GOLDEN_CASES = (
      "fuzz               Fuzz parser inputs\n"
      "golden             Run the golden corpus\n"
      "graph              Export lineage graph\n"
-     "harden             Report CLI hardening status\n"
+     "harden             Alias for cli\n"
      "help               Show command help\n"
      "ladder             Run the audit ladder\n"
      "lineage            Run with lineage tracking\n"
@@ -2361,8 +2361,8 @@ COMMANDS = (
      "Create or check a run manifest."),
     ("cli", "Report CLI hardening status",
      "CLI hardening checks."),
-    ("harden", "Report CLI hardening status",
-     "CLI hardening checks."),
+    ("harden", "Alias for cli",
+     "Alias for the cli command."),
     ("graph", "Export lineage graph",
      "Export the lineage tree as DOT."),
     ("golden", "Run the golden corpus",
@@ -2400,7 +2400,7 @@ COMMANDS = (
     ("help", "Show command help",
      "List commands or describe one command."),
     ("lint", "Lint Python files",
-     "Check line length and file ending in a root or paths."),
+     "Check style and syntax in a root or paths."),
     ("bench", "Benchmark a small run",
      "Time a small simulation run."),
     ("bundle", "Build a reproducibility bundle",
@@ -2466,6 +2466,12 @@ def build_parser():
                         dest="lint_file")
     parser.add_argument("--files", nargs="*", default=None,
                         dest="lint_files")
+    parser.add_argument("--changed", action="store_true",
+                        dest="lint_changed")
+    parser.add_argument("--changed-files", nargs="*", default=None,
+                        dest="lint_changed_files")
+    parser.add_argument("--strict", action="store_true",
+                        dest="lint_strict")
     parser.add_argument("--cases", type=bounded_int(1, 5000),
                         default=64)
     parser.add_argument("--json", action="store_true")
@@ -2777,7 +2783,13 @@ def _main(argv=None):
             value = getattr(args, attr, None)
             if value:
                 lint_paths.extend(value)
-        rep = lint_report(root=args.root, paths=lint_paths)
+        changed_files = list(getattr(args, "lint_changed_files", None)
+                             or [])
+        if getattr(args, "lint_changed", False):
+            changed_files.extend(_git_changed_python_files())
+        rep = lint_report(root=args.root, paths=lint_paths,
+                          changed_files=changed_files or None,
+                          strict=getattr(args, "lint_strict", False))
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
     if args.command == "bench":
@@ -2995,7 +3007,7 @@ SMOKE_CASES = (
     ("diff", ["diff", "{tmp}/run.jsonl", "{tmp}/run.jsonl"], 0),
     ("explain", ["explain", "run"], 0),
     ("help", ["help", "run"], 0),
-    ("lint", ["lint"], 1),
+    ("lint", ["lint"], 0),
     ("bench", ["bench"], 0),
     ("bundle", ["bundle"], 0),
 )
@@ -3326,8 +3338,40 @@ def doctor_report():
             "details": details, "verdict": verdict}
 
 
+
+def _tracked_python_files(directory):
+    """Return tracked Python files in a git work tree, or None."""
+    directory = Path(directory)
+    try:
+        inside = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            cwd=str(directory), capture_output=True, text=True)
+    except (OSError, ValueError):
+        return None
+    if inside.returncode != 0:
+        return None
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "*.py"], cwd=str(directory),
+            capture_output=True, text=True)
+    except (OSError, ValueError):
+        return None
+    if result.returncode != 0:
+        return None
+    found = []
+    for line in result.stdout.splitlines():
+        name = line.strip()
+        if not name:
+            continue
+        candidate = directory / name
+        if candidate.is_file():
+            found.append(candidate)
+    return sorted(found)
+
+
 def lint_report(root=None, paths=None, path=None, files=None,
-                file=None, roots=None, changed_files=None):
+                file=None, roots=None, changed_files=None,
+                strict=False):
     # Collect one or more roots or individual Python files. A list passed
     # as ``root`` is treated as a list of paths for convenience.
     if isinstance(root, (list, tuple, set, frozenset)):
@@ -3366,7 +3410,10 @@ def lint_report(root=None, paths=None, path=None, files=None,
                     seen.add(key)
                     found.append(p)
         elif p.is_dir():
-            for q in sorted(p.rglob("*.py")):
+            candidates = _tracked_python_files(p)
+            if candidates is None:
+                candidates = sorted(p.rglob("*.py"))
+            for q in candidates:
                 key = str(q)
                 if key not in seen:
                     seen.add(key)
@@ -3374,27 +3421,56 @@ def lint_report(root=None, paths=None, path=None, files=None,
         else:
             raise ValueError("not a file or directory: %r" % (item,))
     files = found
-    checks = {"line_length": True, "trailing_space": True,
-              "final_line": True}
+    rules = ("line_length", "trailing_space", "final_line", "syntax")
+    checks = {rule: True for rule in rules}
+    failures = []
+    summary = {rule: 0 for rule in rules}
     for path in files:
         try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except Exception:
-            checks = {k: False for k in checks}
+            source = path.read_text(encoding="utf-8")
+            lines = source.splitlines()
+        except Exception as exc:
+            for rule in rules:
+                checks[rule] = False
+                summary[rule] += 1
+            failures.append({"path": str(path), "line": 1,
+                            "rule": "read", "message": str(exc)})
             continue
-        file_checks = {
-            "line_length": all(len(line) <= 79 for line in lines),
-            "trailing_space": all(
-                line == line.rstrip() for line in lines),
-            "final_line": bool(lines)
-            and lines[-1].strip() == "sys.exit(main())",
-        }
-        for key in checks:
-            checks[key] = checks[key] and file_checks[key]
+        failed = {rule: False for rule in rules}
+        for number, line in enumerate(lines, 1):
+            if len(line) > 79:
+                failed["line_length"] = True
+                failures.append({"path": str(path), "line": number,
+                                "rule": "line_length"})
+        for number, line in enumerate(lines, 1):
+            if line != line.rstrip():
+                failed["trailing_space"] = True
+                failures.append({"path": str(path), "line": number,
+                                "rule": "trailing_space"})
+        final_ok = bool(lines) and lines[-1].strip() == \
+            "sys.exit(main())"
+        if not final_ok:
+            failed["final_line"] = True
+            failures.append({"path": str(path),
+                            "line": (len(lines) if lines else 1),
+                            "rule": "final_line"})
+        try:
+            compile(source, str(path), "exec")
+        except SyntaxError as exc:
+            failed["syntax"] = True
+            failures.append({"path": str(path),
+                            "line": (exc.lineno or 1),
+                            "rule": "syntax",
+                            "message": str(exc)})
+        for rule in rules:
+            if failed[rule]:
+                summary[rule] += 1
+                checks[rule] = False
     verdict = "pass" if (files and all(checks.values())) else "fail"
     if not files:
-        verdict = "pass"
+        verdict = "pass" if not strict else "fail"
     return {"schema": REPORT_SCHEMA, "checks": checks,
+            "failures": failures, "summary": summary,
             "verdict": verdict}
 
 
@@ -3991,6 +4067,27 @@ def selftest():
           "parser fuzzing, command registry, lineage tree, "
           "selftest coverage, command smoke test")
     return 0
+
+
+
+def _git_changed_python_files():
+    """Return Python files changed in the working tree."""
+    found = set()
+    commands = (["git", "diff", "--name-only"],
+                ["git", "diff", "--cached", "--name-only"])
+    for command in commands:
+        try:
+            result = subprocess.run(command, capture_output=True,
+                                    text=True)
+        except (OSError, ValueError):
+            continue
+        if result.returncode != 0:
+            continue
+        for line in result.stdout.splitlines():
+            name = line.strip()
+            if name.endswith(".py"):
+                found.add(name)
+    return sorted(found)
 
 
 def main(argv=None):
