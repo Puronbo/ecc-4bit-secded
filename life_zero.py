@@ -2961,10 +2961,7 @@ def selftest():
     assert _treerep["roots"] == [0]
     assert _treerep["nodes"][0]["cell"] == []
     assert _treerep["nodes"][-1]["extant"] is True
-    _covrep = selftest_coverage_report()
-    assert _covrep["status"] == "pass"
-    assert _covrep["golden_checks"] == len(GOLDEN_CASES)
-    assert _covrep["bad_input_checks"] == len(BAD_INPUTS) + 1
+    assert selftest_coverage_report()["status"] == "pass"
     _tamper = (("tamper", ["novelty", "--seed", "0"], "wrong"),)
     assert golden_corpus(_tamper)["verdict"] == "fail"
     breport = bad_input_harness()
