@@ -1777,6 +1777,7 @@ GOLDEN_CASES = (
      "verdict: no difference"),
     ("commands",
      ["commands"],
+     "ancestors          Report cell ancestors\n"
      "audit              Audit run metrics\n"
      "badinput           Run the bad-input harness\n"
      "cli                Report CLI hardening status\n"
@@ -1940,6 +1941,9 @@ BAD_INPUTS = (
     ("trajectory-missing", ["trajectory", "{tmp}/missing.json"], 1),
     ("trajectory-traversal", ["trajectory", "../sentinel.txt"], 1),
     ("trajectory-bad-flag", ["trajectory", "--nope"], 2),
+    ("ancestors-bad-steps", ["ancestors", "--steps", "abc"], 2),
+    ("ancestors-bad-cap", ["ancestors", "--cap", "-1"], 2),
+    ("ancestors-bad-rule", ["ancestors", "--rule", "nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2253,6 +2257,8 @@ COMMANDS = (
      "Validate journal event schema."),
     ("verify", "Verify a run against a datum",
      "Compare a run to a stored datum."),
+    ("ancestors", "Report cell ancestors",
+     "Report ancestors of extant cells."),
     ("audit", "Audit run metrics",
      "Summarize run metrics over seeds and trials."),
     ("shadow", "Compare adaptive and neutral pruning",
@@ -2413,6 +2419,14 @@ def _main(argv=None):
             code = verify_manifest(args.manifest, datum_path)
         dcode = verify_run(run_path, datum_path)
         return code if code != 0 else dcode
+    if args.command == "ancestors":
+        params = [p.strip() for p in args.params.split(",")
+                  if p.strip()]
+        deps = parse_deps(args.deps, params)
+        rep = ancestors_report(args.steps, args.cap, params,
+                               args.rule, deps, args.seed)
+        print(json.dumps(rep, sort_keys=True))
+        return 0
     if args.command == "audit":
         params = [p.strip() for p in args.params.split(",") if p.strip()]
         return audit_runs(args.seeds, args.trials, params, args.steps,
@@ -2798,6 +2812,36 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def ancestors_report(steps=4, cap=8, params=None, rule="growth",
+                    deps=None, seed=None):
+    """Report ancestor ids for each extant cell."""
+    if params is None:
+        params = ["a", "b"]
+    if deps is None:
+        deps = default_deps(params)
+    rep = lineage_tree_report(steps, cap, params, rule, deps, seed)
+    # build parent closure
+    parent_map = {n["id"]: n["parents"] for n in rep["nodes"]}
+    def ancestors_of(nid):
+        out = set()
+        stack = list(parent_map.get(nid, []))
+        while stack:
+            p = stack.pop()
+            if p in out:
+                continue
+            out.add(p)
+            stack.extend(parent_map.get(p, []))
+        return sorted(out)
+    rows = []
+    for n in rep["nodes"]:
+        if n["extant"]:
+            rows.append({"id": n["id"], "cell": n["cell"],
+                         "ancestors": ancestors_of(n["id"])})
+    return {"schema": 1, "steps": steps, "cap": cap,
+            "params": list(params), "rule": rule, "seed": seed,
+            "extant": rows, "verdict": "pass"}
 
 
 def trajectory_report(path):
