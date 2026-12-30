@@ -3369,51 +3369,48 @@ def _tracked_python_files(directory):
     return sorted(found)
 
 
+def _directory_python_files(directory):
+    """Return Python files to lint in a directory."""
+    tracked = _tracked_python_files(directory)
+    if tracked:
+        return tracked
+    return sorted(Path(directory).rglob("*.py"))
+
+
 def lint_report(root=None, paths=None, path=None, files=None,
                 file=None, roots=None, changed_files=None,
                 strict=False):
-    # Collect one or more roots or individual Python files. A list passed
-    # as ``root`` is treated as a list of paths for convenience.
+    items = []
     if isinstance(root, (list, tuple, set, frozenset)):
-        if paths is None:
-            paths = list(root)
-        else:
-            paths = list(root) + list(paths)
-        root = None
-    collected_roots = []
+        items.extend(root)
+    elif root is not None:
+        items.append(root)
     if roots is not None:
         if isinstance(roots, (str, os.PathLike, Path)):
-            collected_roots.append(roots)
+            items.append(roots)
         else:
-            collected_roots.extend(roots)
-    if root is not None:
-        collected_roots.append(root)
-    path_values = []
+            items.extend(roots)
     for value in (paths, path, files, file, changed_files):
         if value is None:
             continue
         if isinstance(value, (str, os.PathLike, Path)):
-            path_values.append(value)
+            items.append(value)
         else:
-            path_values.extend(value)
-    if not collected_roots and not path_values:
-        collected_roots.append(Path(__file__).resolve().parent)
+            items.extend(value)
+    if not items:
+        items.append(Path(__file__).resolve().parent)
     found = []
     seen = set()
-    for item in collected_roots + path_values:
+    for item in items:
         resolved = safe_path(str(item), must_exist=True)
         p = Path(resolved)
         if p.is_file():
-            if p.suffix == ".py":
-                key = str(p)
-                if key not in seen:
-                    seen.add(key)
-                    found.append(p)
+            key = str(p)
+            if key not in seen:
+                seen.add(key)
+                found.append(p)
         elif p.is_dir():
-            candidates = _tracked_python_files(p)
-            if candidates is None:
-                candidates = sorted(p.rglob("*.py"))
-            for q in candidates:
+            for q in _directory_python_files(p):
                 key = str(q)
                 if key not in seen:
                     seen.add(key)
@@ -3430,9 +3427,7 @@ def lint_report(root=None, paths=None, path=None, files=None,
             source = path.read_text(encoding="utf-8")
             lines = source.splitlines()
         except Exception as exc:
-            for rule in rules:
-                checks[rule] = False
-                summary[rule] += 1
+            checks.update({rule: False for rule in rules})
             failures.append({"path": str(path), "line": 1,
                             "rule": "read", "message": str(exc)})
             continue
@@ -3440,17 +3435,20 @@ def lint_report(root=None, paths=None, path=None, files=None,
         for number, line in enumerate(lines, 1):
             if len(line) > 79:
                 failed["line_length"] = True
+                summary["line_length"] += 1
                 failures.append({"path": str(path), "line": number,
                                 "rule": "line_length"})
         for number, line in enumerate(lines, 1):
             if line != line.rstrip():
                 failed["trailing_space"] = True
+                summary["trailing_space"] += 1
                 failures.append({"path": str(path), "line": number,
                                 "rule": "trailing_space"})
         final_ok = bool(lines) and lines[-1].strip() == \
             "sys.exit(main())"
         if not final_ok:
             failed["final_line"] = True
+            summary["final_line"] += 1
             failures.append({"path": str(path),
                             "line": (len(lines) if lines else 1),
                             "rule": "final_line"})
@@ -3458,13 +3456,13 @@ def lint_report(root=None, paths=None, path=None, files=None,
             compile(source, str(path), "exec")
         except SyntaxError as exc:
             failed["syntax"] = True
+            summary["syntax"] += 1
             failures.append({"path": str(path),
                             "line": (exc.lineno or 1),
                             "rule": "syntax",
                             "message": str(exc)})
         for rule in rules:
             if failed[rule]:
-                summary[rule] += 1
                 checks[rule] = False
     verdict = "pass" if (files and all(checks.values())) else "fail"
     if not files:
@@ -4074,7 +4072,8 @@ def _git_changed_python_files():
     """Return Python files changed in the working tree."""
     found = set()
     commands = (["git", "diff", "--name-only"],
-                ["git", "diff", "--cached", "--name-only"])
+                ["git", "diff", "--cached", "--name-only"],
+                ["git", "ls-files", "--others", "--exclude-standard"])
     for command in commands:
         try:
             result = subprocess.run(command, capture_output=True,
@@ -4085,7 +4084,7 @@ def _git_changed_python_files():
             continue
         for line in result.stdout.splitlines():
             name = line.strip()
-            if name.endswith(".py"):
+            if name.endswith(".py") and Path(name).is_file():
                 found.add(name)
     return sorted(found)
 
