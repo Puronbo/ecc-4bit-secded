@@ -151,7 +151,7 @@ try {
 
   // Encode adds a header by default; --raw writes the legacy raw format.
   expect(enc4.stdout.subarray(0, 4).toString() === 'ECCF', 'encode header magic');
-  expect(enc4.stdout.length === text.length * 2 + 6, 'encode header length');
+  expect(enc4.stdout.length === text.length * 2 + 10, 'encode header length');
   const rawEnc4 = run(['encode', '--raw'], text, true);
   expect(rawEnc4.status === 0 && rawEnc4.stdout.length === text.length * 2, 'raw encode length');
   expect(rawEnc4.stdout.subarray(0, 4).toString() !== 'ECCF', 'raw encode has no header');
@@ -163,12 +163,12 @@ try {
   const headerRepair = run(['repair'], enc4.stdout, true);
   expect(headerRepair.status === 0 && headerRepair.stdout.equals(enc4.stdout), 'repair keeps header');
   const brokenHeader = Buffer.from(enc4.stdout);
-  brokenHeader[6] ^= 0x08;
+  brokenHeader[10] ^= 0x08;
   const headerDecode = run(['decode'], brokenHeader, true);
   expect(headerDecode.status === 0 && headerDecode.stdout.toString() === text, 'header decode correction');
   expect(headerDecode.stderr.includes('1 corrected bit (byte 0 low position 4)'), 'header decode positions exclude header');
   const badVersion = Buffer.from(enc4.stdout);
-  badVersion[4] = 2;
+  badVersion[4] = 3;
   const badHeader = run(['decode'], badVersion, true);
   expect(badHeader.status === 1 && badHeader.stderr.includes('bad header version'), 'bad header version rejected');
   const badHeaderMode = Buffer.from(enc4.stdout);

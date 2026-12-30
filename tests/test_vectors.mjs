@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   encode, decode, encode64, decode64, encode64Raw, decode64Raw,
   ECC4_ENCODE, encode64Value, decode64Value, decode4,
+  HEADER_SIZE, crc32, headerFor, addHeader, readHeader,
 } from '../bindings/js/ecc.js';
 
 const vectors = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
@@ -68,6 +69,32 @@ for (const item of vectors.buffers.ecc64raw) {
   assert.equal(toHex(encode64Raw(input)), item.encoded);
   assert.equal(toHex(decode64Raw(encoded)), item.decoded);
   assert.equal(toHex(decode64Raw(encoded)), toHex(decoded));
+}
+
+for (const item of vectors.headers) {
+  const encoded = hex(item.encoded);
+  const wrapped = hex(item.wrapped);
+  const hash = item.hash >>> 0;
+  const header = headerFor(item.mode, hash);
+  const expected = new Uint8Array(HEADER_SIZE + encoded.length);
+  expected.set(header, 0);
+  expected.set(encoded, HEADER_SIZE);
+  assert.equal(toHex(expected), item.wrapped);
+  const rh = readHeader(wrapped);
+  assert.ok(rh);
+  assert.equal(rh.mode, item.mode);
+  assert.equal(rh.version, 2);
+  assert.equal(rh.hash, hash);
+  assert.equal(toHex(rh.data), item.encoded);
+  // crc32 over decoded output (padded for 64raw)
+  let hashInput = hex(item.input);
+  if (item.mode === '64raw') {
+    const pad = (8 - (hashInput.length % 8)) % 8;
+    const padded = new Uint8Array(hashInput.length + pad);
+    padded.set(hashInput);
+    hashInput = padded;
+  }
+  assert.equal(crc32(hashInput), hash);
 }
 
 console.log('PASS: shared test vectors (JS)');

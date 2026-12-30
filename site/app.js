@@ -327,13 +327,13 @@ $('compareBtn').addEventListener('click', async () => {
   const data = new Uint8Array(size);
   for (let i = 0; i < size; i++) data[i] = (i * 31 + 7) & 0xff;
   const rows = [];
-  for (const m of ['4', '64', '64raw']) {
+  for (const m of ['4', '64', '64raw', '64rawlen']) {
     const t0 = performance.now();
     const enc = runJob({ mode: m, action: 'encode', bytes: data });
     const t1 = performance.now();
     const dec = runJob({ mode: m, action: 'decode', bytes: enc.data });
     const t2 = performance.now();
-    const ok = m === '64raw'
+    const ok = (m === '64raw')
       ? eq(dec.data.subarray(0, data.length), data)
       : eq(dec.data, data);
     rows.push({

@@ -604,7 +604,7 @@ int main(void) {
         check(ecc_header_write(header, ECC_FILE_4) == ECC_OK,
               "header write 4-bit");
         check(header[0] == 0x45 && header[1] == 0x43 && header[2] == 0x43 &&
-              header[3] == 0x46 && header[4] == 0x01 && header[5] == 0x34,
+              header[3] == 0x46 && header[4] == 0x02 && header[5] == 0x34,
               "header bytes 4-bit");
         check(ecc_header_write(header, ECC_FILE_64) == ECC_OK &&
               header[5] == 0x36, "header bytes 64-bit");
@@ -618,7 +618,7 @@ int main(void) {
         check(ecc_header_read(header, ECC_HEADER_SIZE) ==
               ECC_ERROR_BAD_HEADER_MODE, "header read bad mode");
         header[5] = 0x34;
-        header[4] = 0x02;
+        header[4] = 0x03;
         check(ecc_header_read(header, ECC_HEADER_SIZE) ==
               ECC_ERROR_BAD_HEADER_VERSION, "header read bad version");
         header[0] = 0x00;

@@ -111,6 +111,7 @@ func TestBytesStatsRepairAndHeader(t *testing.T) {
 		{Mode4, EncodeBytes, DecodeBytesStats, RepairBytes, false},
 		{Mode64, EncodeBytes64, DecodeBytes64Stats, RepairBytes64, false},
 		{Mode64Raw, EncodeBytes64Raw, DecodeBytes64RawStats, RepairBytes64Raw, true},
+		{Mode64RawLen, EncodeBytes64RawLen, DecodeBytes64RawLenStats, RepairBytes64RawLen, false},
 	}
 	for _, c := range cases {
 		encoded, ok := c.encode(payload)
@@ -141,10 +142,7 @@ func TestBytesStatsRepairAndHeader(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s EncodeWithHeader: %v", c.mode, err)
 		}
-		if !bytes.Equal(wrapped, append(mustHeader(t, c.mode), encoded...)) {
-			t.Fatalf("%s header wrap mismatch", c.mode)
-		}
-		mode, body, found, err := ReadHeader(wrapped)
+		mode, body, _, found, err := ReadHeader(wrapped)
 		if err != nil || !found || mode != c.mode || !bytes.Equal(body, encoded) {
 			t.Fatalf("%s ReadHeader failed: mode=%s found=%v err=%v", c.mode, mode, found, err)
 		}
@@ -155,23 +153,23 @@ func TestBytesStatsRepairAndHeader(t *testing.T) {
 	}
 
 	header4, err := HeaderFor(Mode4)
-	if err != nil || !bytes.Equal(header4, []byte{0x45, 0x43, 0x43, 0x46, 0x01, 0x34}) {
+	if err != nil || !bytes.Equal(header4, []byte{0x45, 0x43, 0x43, 0x46, 0x02, 0x34, 0, 0, 0, 0}) {
 		t.Fatalf("HeaderFor 4-bit = %x, %v", header4, err)
 	}
 	if _, err := HeaderFor("bad"); err != ErrUnknownMode {
 		t.Fatalf("bad mode accepted: %v", err)
 	}
-	if _, _, found, err := ReadHeader([]byte("hello")); err != nil || found {
+	if _, _, _, found, err := ReadHeader([]byte("hello")); err != nil || found {
 		t.Fatalf("raw data has header: found=%v err=%v", found, err)
 	}
 	badVersion := append([]byte{}, header4...)
-	badVersion[4] = 2
-	if _, _, _, err := ReadHeader(badVersion); err != ErrBadHeaderVersion {
+	badVersion[4] = 3
+	if _, _, _, _, err := ReadHeader(badVersion); err != ErrBadHeaderVersion {
 		t.Fatalf("bad version error = %v", err)
 	}
 	badMode := append([]byte{}, header4...)
 	badMode[5] = 0x39
-	if _, _, _, err := ReadHeader(badMode); err != ErrBadHeaderMode {
+	if _, _, _, _, err := ReadHeader(badMode); err != ErrBadHeaderMode {
 		t.Fatalf("bad mode error = %v", err)
 	}
 }

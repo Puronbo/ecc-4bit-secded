@@ -228,7 +228,7 @@ console.log('PASS: js malformed input');
     if (header.length !== HEADER_SIZE) { console.log('ERROR: header length'); process.exit(1); }
     const wrapped = addHeader(mode, new Uint8Array([1, 2, 3]));
     const parsed = readHeader(wrapped);
-    if (parsed === null || parsed.mode !== mode || parsed.version !== 1) {
+    if (parsed === null || parsed.mode !== mode || parsed.version !== 2) {
       console.log('ERROR: header round trip'); process.exit(1);
     }
     if (Array.from(parsed.data).join(',') !== '1,2,3') { console.log('ERROR: header data'); process.exit(1); }
@@ -236,7 +236,7 @@ console.log('PASS: js malformed input');
   if (readHeader(encode(input)) !== null) { console.log('ERROR: raw data has header'); process.exit(1); }
   expectThrow(() => headerFor('bad'), 'unknown header mode');
   const badVersion = addHeader('4', new Uint8Array(0));
-  badVersion[4] = 2;
+  badVersion[4] = 3;
   expectThrow(() => readHeader(badVersion), 'bad header version');
   const badMode = addHeader('4', new Uint8Array(0));
   badMode[5] = 0x39;

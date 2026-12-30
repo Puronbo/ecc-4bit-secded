@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
   encode, decode, encode64, decode64, encode64Raw, decode64Raw,
   decodeWithStats, decode64WithStats, decode64RawWithStats,
-  addHeader, readHeader,
+  addHeader, readHeader, encodeWithHeader,
 } from './ecc.js';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -45,6 +45,8 @@ Options:
   --mode <4|64|64raw|auto>  Override the command mode. auto detects the
                             mode for decode, check, and repair commands.
   --raw                     Write raw output without the file header.
+  --hash                    Store a CRC-32 of the decoded content in the
+                            header (encode and repair commands).
   --json                    Print a JSON summary to stdout. The output
                             must be a file, not stdout.
 
@@ -165,6 +167,7 @@ async function main() {
   const rawArgs = process.argv.slice(2);
   let json = false;
   let raw = false;
+  let hash = false;
   let modeOverride = null;
   const args = [];
   for (let i = 0; i < rawArgs.length; i++) {
@@ -173,6 +176,8 @@ async function main() {
       json = true;
     } else if (arg === '--raw') {
       raw = true;
+    } else if (arg === '--hash') {
+      hash = true;
     } else if (arg === '--mode') {
       modeOverride = rawArgs[++i];
       if (!modeOverride) throw new Error('--mode needs a value');
@@ -212,6 +217,9 @@ async function main() {
   if (raw && command.kind !== 'encode') {
     throw new Error('--raw works only for encode commands');
   }
+  if (hash && command.kind !== 'encode' && command.kind !== 'repair') {
+    throw new Error('--hash works only for encode and repair commands');
+  }
 
   let mode = command.mode;
   let detected = false;
@@ -237,7 +245,14 @@ async function main() {
 
   if (command.kind === 'encode') {
     const payloadOut = encodeFor(mode, input);
-    const encoded = raw ? payloadOut : addHeader(mode, payloadOut);
+    let encoded;
+    if (raw) {
+      encoded = payloadOut;
+    } else if (hash) {
+      encoded = encodeWithHeader(mode, input);
+    } else {
+      encoded = addHeader(mode, payloadOut);
+    }
     await writeOutput(outputPath, encoded);
     if (json) {
       process.stdout.write(`${JSON.stringify({
@@ -252,7 +267,9 @@ async function main() {
     const result = statsFor(mode, payload);
     const payloadBlocks = payloadBlocksFor(mode, payload.length);
     const repairedPayload = encodeFor(mode, result.data);
-    const repaired = hasHeader ? addHeader(mode, repairedPayload) : repairedPayload;
+    const repaired = hasHeader
+      ? (hash ? encodeWithHeader(mode, result.data) : addHeader(mode, repairedPayload))
+      : repairedPayload;
     await writeOutput(outputPath, repaired);
     if (json) {
       process.stdout.write(`${JSON.stringify({

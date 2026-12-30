@@ -55,4 +55,6 @@ export interface EccHeader {
 export declare const HEADER_SIZE: number;
 export declare function headerFor(mode: EccMode): Uint8Array;
 export declare function addHeader(mode: EccMode, input: Uint8Array): Uint8Array;
+export declare function encodeWithHeader(mode: EccMode, input: Uint8Array): Uint8Array;
 export declare function readHeader(input: Uint8Array): EccHeader | null;
+export declare function decodeWithHeader(input: Uint8Array, mode?: EccMode): Uint8Array;

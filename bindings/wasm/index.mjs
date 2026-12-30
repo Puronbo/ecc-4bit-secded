@@ -1,4 +1,4 @@
-export const MODES = ['4', '64', '64raw'];
+export const MODES = ['4', '64', '64raw', '64rawlen'];
 
 let modulePromise;
 
@@ -46,23 +46,35 @@ function freeAll(mod, ...ptrs) {
 
 export async function encode(mode, bytes) {
   checkMode(mode);
-  const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const original = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let m = mode;
+  let input = original;
+  if (mode === '64rawlen') {
+    const prefix = new Uint8Array(8);
+    let v = original.length;
+    for (let i = 0; i < 8; i++) { prefix[i] = v & 0xff; v = Math.floor(v / 256); }
+    const combined = new Uint8Array(8 + original.length);
+    combined.set(prefix, 0);
+    combined.set(original, 8);
+    input = combined;
+    m = '64raw';
+  }
   const mod = await loadEcc();
   let inPtr = 0;
   let outPtr = 0;
   try {
     inPtr = alloc(mod, input);
     let outLen;
-    if (mode === '4') outLen = mod._ecc_encoded_size(input.length);
-    else if (mode === '64') outLen = mod._ecc64_encoded_size(input.length);
+    if (m === '4') outLen = mod._ecc_encoded_size(input.length);
+    else if (m === '64') outLen = mod._ecc64_encoded_size(input.length);
     else outLen = mod._ecc64_raw_encoded_size(input.length);
     if (outLen === 0 && input.length !== 0) throw new Error('size overflow');
     outPtr = mod._malloc(outLen || 1);
     if (!outPtr) throw new Error('out of memory');
 
     let rc;
-    if (mode === '4') rc = mod._ecc_encode_buffer(inPtr, input.length, outPtr);
-    else if (mode === '64') rc = mod._ecc64_encode_buffer(inPtr, input.length, outPtr);
+    if (m === '4') rc = mod._ecc_encode_buffer(inPtr, input.length, outPtr);
+    else if (m === '64') rc = mod._ecc64_encode_buffer(inPtr, input.length, outPtr);
     else rc = mod._ecc64_encode_buffer_raw(inPtr, input.length, outPtr);
     if (rc !== 0) throw new Error('encode failed');
     return readBytes(mod, outPtr, outLen);
@@ -74,6 +86,7 @@ export async function encode(mode, bytes) {
 export async function decode(mode, bytes) {
   checkMode(mode);
   const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const rawMode = mode === '64rawlen' ? '64raw' : mode;
   const mod = await loadEcc();
   let inPtr = 0;
   let outPtr = 0;
@@ -83,10 +96,10 @@ export async function decode(mode, bytes) {
   try {
     inPtr = alloc(mod, input);
     let outCap;
-    if (mode === '4') {
+    if (rawMode === '4') {
       if (input.length % 2 !== 0) throw new Error('bad length');
       outCap = input.length / 2;
-    } else if (mode === '64') {
+    } else if (rawMode === '64') {
       if (input.length === 0 || input.length % 9 !== 0) throw new Error('bad length');
       outCap = mod._ecc64_decoded_capacity(input.length);
     } else {
@@ -106,9 +119,9 @@ export async function decode(mode, bytes) {
     mod.HEAPU32[(statsPtr >>> 2) + 2] = 0;
 
     let rc;
-    if (mode === '4') {
+    if (rawMode === '4') {
       rc = mod._ecc_decode_buffer_stats(inPtr, input.length, outPtr, badPtr, statsPtr);
-    } else if (mode === '64') {
+    } else if (rawMode === '64') {
       rc = mod._ecc64_decode_buffer_stats(inPtr, input.length, outPtr, writtenPtr, badPtr, statsPtr);
     } else {
       rc = mod._ecc64_decode_buffer_raw_stats(inPtr, input.length, outPtr, writtenPtr, badPtr, statsPtr);
@@ -119,8 +132,17 @@ export async function decode(mode, bytes) {
       throw err;
     }
     const stats = readStats(mod, statsPtr);
-    const written = mode === '4' ? outCap : mod.HEAPU32[writtenPtr >>> 2];
-    return { data: readBytes(mod, outPtr, written), stats };
+    const written = rawMode === '4' ? outCap : mod.HEAPU32[writtenPtr >>> 2];
+    let data = readBytes(mod, outPtr, written);
+    if (mode === '64rawlen') {
+      if (data.length < 8) throw new Error('bad length');
+      let L = 0;
+      for (let i = 7; i >= 0; i--) L = L * 256 + data[i];
+      if (L > data.length - 8) throw new Error('bad length');
+      data = data.slice(8, 8 + L);
+      stats.bytes = data.length;
+    }
+    return { data, stats };
   } finally {
     freeAll(mod, inPtr, outPtr, writtenPtr, badPtr, statsPtr);
   }

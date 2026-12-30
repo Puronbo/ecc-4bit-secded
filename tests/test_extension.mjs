@@ -161,6 +161,6 @@ for (const mode of ['4', '64', '64raw']) {
   assert.equal(toHex(repaired.data), toHex(wrapped), `header repair ${mode}`);
   assert.equal(repaired.header, true);
 }
-assert.throws(() => readHeader(Uint8Array.from([0x45, 0x43, 0x43, 0x46, 0x02, 0x34])), /bad header version/);
+assert.throws(() => readHeader(Uint8Array.from([0x45, 0x43, 0x43, 0x46, 0x09, 0x34])), /bad header version/);
 
 console.log('PASS: extension manifest, security, and codec helpers');

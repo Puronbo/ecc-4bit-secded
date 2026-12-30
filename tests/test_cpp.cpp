@@ -143,23 +143,22 @@ int main() {
 
     // File header helpers.
     check(ecc::header_for("4") ==
-              std::vector<std::uint8_t>{0x45, 0x43, 0x43, 0x46, 0x01, 0x34},
+              std::vector<std::uint8_t>{0x45, 0x43, 0x43, 0x46, 0x02, 0x34, 0, 0, 0, 0},
           "4-bit header bytes");
     check(ecc::header_for("64")[5] == 0x36, "64-bit header mode byte");
     check(ecc::header_for("64raw")[5] == 0x52, "64-bit raw header mode byte");
     check_throws([&] { (void)ecc::header_for("bad"); },
                  "bad header mode rejected");
     auto wrapped4 = ecc::encode_with_header("4", input);
-    check(wrapped4 == ecc::add_header("4", expected), "4-bit header wrap");
     ecc::file_header parsed;
     check(ecc::read_header(wrapped4, parsed), "header read found");
-    check(parsed.mode == "4" && parsed.version == 1 && parsed.data == expected,
+    check(parsed.mode == "4" && parsed.version == 2 && parsed.data == expected,
           "header read fields");
     check(ecc::decode_auto(wrapped4, "64") == input,
           "header mode overrides fallback");
     check(!ecc::read_header(expected, parsed), "raw data has no header");
     auto bad_version = wrapped4;
-    bad_version[4] = 2;
+    bad_version[4] = 3;
     check_throws([&] { (void)ecc::read_header(bad_version, parsed); },
                  "bad header version rejected");
     auto bad_mode = wrapped4;

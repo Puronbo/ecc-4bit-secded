@@ -65,6 +65,20 @@ def main() -> None:
         assert ecc.encode_bytes64_raw(data) == encoded
         assert ecc.decode_bytes64_raw(encoded) == decoded
 
+    for item in vectors.get("headers", []):
+        mode = item["mode"]
+        data = bytes.fromhex(item["input"])
+        encoded = bytes.fromhex(item["encoded"])
+        wrapped = bytes.fromhex(item["wrapped"])
+        decoded = bytes.fromhex(item["decoded"])
+        assert ecc.header_for(mode, item["hash"]) + bytes(encoded) == wrapped
+        assert ecc.add_header(mode, encoded) == ecc.header_for(mode, 0) + bytes(encoded)
+        hdr = ecc.read_header(wrapped)
+        assert hdr is not None and hdr["mode"] == mode and hdr["version"] == 2
+        assert hdr["hash"] == item["hash"]
+        assert ecc.read_header(wrapped)["data"] == encoded
+        assert ecc.decode_with_header(wrapped) == decoded
+
     print("PASS: shared test vectors (Python/C)")
 
 

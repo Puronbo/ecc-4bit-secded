@@ -198,6 +198,18 @@ empty output. Decode requires the input size to be a multiple of 9 bytes.
 The command-line `encode64raw`, `decode64raw`, `check64raw`, and `repair64raw`
 commands use this format as the file format.
 
+### Raw length-prefixed format
+
+The length-prefixed raw format applies the raw 64-bit code to an 8-byte length
+prefix followed by the input data. The prefix is the input size as a 64-bit
+unsigned integer in little-endian byte order. The rest of the format is the
+same as the raw buffer format.
+
+The command-line `encode64rawlen`, `decode64rawlen`, `check64rawlen`, and
+`repair64rawlen` commands use this format. The header mode byte is `4C` (ASCII
+`L`). Decode reads the prefix, checks that the stated size fits the decoded
+blocks, and returns exactly that many data bytes.
+
 ## Buffer test vectors
 
 4-bit buffer:
@@ -245,19 +257,24 @@ Chunk-based streaming is supported for 4-bit and 64-bit modes.
 
 ## File header
 
-Encode tools can put a 6-byte header before the encoded data:
+Encode tools can put a 10-byte header before the encoded data:
 
 | Offset | Size | Value |
 |---|---|---|
 | 0 | 4 | magic `45 43 43 46` (ASCII `ECCF`) |
-| 4 | 1 | version `01` |
-| 5 | 1 | mode: `34` (`4` = 4-bit), `36` (`6` = 64-bit), `52` (`R` = 64-bit raw) |
+| 4 | 1 | version `02` (`01` is the legacy 6-byte header) |
+| 5 | 1 | mode: `34` (`4` = 4-bit), `36` (`6` = 64-bit), `52` (`R` = 64-bit raw), `4C` (`L` = 64-bit raw, length-prefixed) |
+| 6 | 4 | CRC-32 (little-endian) of the decoded content |
 
 The header is not covered by ECC. A wrong version or mode byte is rejected as a
 bad header; a wrong magic means the input has no header. When a header is
 present, decoders use its mode and ignore the selected mode. Correction
 positions, block counts, and data byte counts refer to the encoded payload
 after the header. Repair keeps the header, and check prints the payload size.
+
+The stored CRC-32 lets a decoder detect a 3-bit miscorrection: after decoding,
+it hashes the result and reports a bad content hash on mismatch. Legacy version 1
+headers carry no hash and are still read.
 
 Raw data without a header stays valid. The JavaScript CLI, web demo, browser
 extension, and all language bindings add the header when asked to encode with

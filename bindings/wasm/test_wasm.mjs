@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { encode, decode } from './index.mjs';
-import { encode as jsEncode, encode64, encode64Raw } from '../js/ecc.js';
+import { encode as jsEncode, encode64, encode64Raw, encode64RawLen } from '../js/ecc.js';
 
 const text = new TextEncoder().encode('hello world');
 
-for (const mode of ['4', '64', '64raw']) {
+for (const mode of ['4', '64', '64raw', '64rawlen']) {
   const encoded = await encode(mode, text);
   const expected = mode === '4'
     ? jsEncode(text)
-    : mode === '64' ? encode64(text) : encode64Raw(text);
+    : mode === '64' ? encode64(text)
+    : mode === '64raw' ? encode64Raw(text) : encode64RawLen(text);
   assert.deepEqual(Array.from(encoded), Array.from(expected), `${mode} encoding matches JS`);
 
   const decoded = await decode(mode, encoded);

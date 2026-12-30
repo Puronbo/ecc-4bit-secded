@@ -10,13 +10,14 @@ import (
 )
 
 // HeaderSize is the size of the ECCF file header in bytes.
-const HeaderSize = 6
+const HeaderSize = 10
 
 // File header mode names.
 const (
-	Mode4     = "4"
-	Mode64    = "64"
-	Mode64Raw = "64raw"
+	Mode4        = "4"
+	Mode64       = "64"
+	Mode64Raw    = "64raw"
+	Mode64RawLen = "64rawlen"
 )
 
 // Header errors.
@@ -150,8 +151,8 @@ func DecodeBytes64(input []byte) ([]byte, int, bool) {
 		return nil, 0, false
 	}
 	capacity := int(C.ecc64_decoded_capacity(C.size_t(len(input))))
-	if capacity == 0 {
-		return nil, 0, false
+	if capacity < 1 {
+		capacity = 1
 	}
 	output := make([]byte, capacity)
 	written := C.size_t(0)
@@ -168,8 +169,8 @@ func DecodeBytes64Stats(input []byte) ([]byte, Stats, int, bool) {
 		return nil, Stats{}, 0, false
 	}
 	capacity := int(C.ecc64_decoded_capacity(C.size_t(len(input))))
-	if capacity == 0 {
-		return nil, Stats{}, 0, false
+	if capacity < 1 {
+		capacity = 1
 	}
 	output := make([]byte, capacity)
 	written := C.size_t(0)
@@ -206,8 +207,8 @@ func DecodeBytes64Raw(input []byte) ([]byte, int, bool) {
 		return []byte{}, 0, true
 	}
 	capacity := int(C.ecc64_raw_decoded_capacity(C.size_t(len(input))))
-	if capacity == 0 {
-		return nil, 0, false
+	if capacity < 1 {
+		capacity = 1
 	}
 	output := make([]byte, capacity)
 	written := C.size_t(0)
@@ -216,6 +217,42 @@ func DecodeBytes64Raw(input []byte) ([]byte, int, bool) {
 		return nil, int(bad), false
 	}
 	return output[:int(written)], int(bad), true
+}
+
+// EncodeBytes64RawLen encodes bytes with the 64-bit raw format, prefixed by
+// an 8-byte little-endian length.
+func EncodeBytes64RawLen(input []byte) ([]byte, bool) {
+	prefix := make([]byte, 8)
+	v := len(input)
+	for i := 0; i < 8; i++ {
+		prefix[i] = byte(v & 0xff)
+		v >>= 8
+	}
+	combined := make([]byte, 0, 8+len(input))
+	combined = append(combined, prefix...)
+	combined = append(combined, input...)
+	return EncodeBytes64Raw(combined)
+}
+
+// DecodeBytes64RawLen decodes 64-bit raw bytes written by EncodeBytes64RawLen.
+func DecodeBytes64RawLen(input []byte) ([]byte, int, bool) {
+	raw, bad, ok := DecodeBytes64Raw(input)
+	if !ok {
+		return nil, bad, false
+	}
+	if len(raw) < 8 {
+		return nil, 0, false
+	}
+	length := 0
+	for i := 7; i >= 0; i-- {
+		length = length*256 + int(raw[i])
+	}
+	if length > len(raw)-8 {
+		return nil, 0, false
+	}
+	out := make([]byte, length)
+	copy(out, raw[8:])
+	return out, bad, true
 }
 
 // DecodeBytes64RawStats decodes raw 64-bit bytes and returns stats.
@@ -227,8 +264,8 @@ func DecodeBytes64RawStats(input []byte) ([]byte, Stats, int, bool) {
 		return []byte{}, Stats{}, 0, true
 	}
 	capacity := int(C.ecc64_raw_decoded_capacity(C.size_t(len(input))))
-	if capacity == 0 {
-		return nil, Stats{}, 0, false
+	if capacity < 1 {
+		capacity = 1
 	}
 	output := make([]byte, capacity)
 	written := C.size_t(0)
@@ -238,6 +275,36 @@ func DecodeBytes64RawStats(input []byte) ([]byte, Stats, int, bool) {
 		return nil, statsFromC(stats), int(bad), false
 	}
 	return output[:int(written)], statsFromC(stats), int(bad), true
+}
+
+// DecodeBytes64RawLenStats decodes raw 64-bit bytes written by
+// EncodeBytes64RawLen and returns stats over the decoded payload.
+func DecodeBytes64RawLenStats(input []byte) ([]byte, Stats, int, bool) {
+	if len(input)%9 != 0 {
+		return nil, Stats{}, 0, false
+	}
+	if len(input) == 0 {
+		return nil, Stats{}, 0, false
+	}
+	raw, rawStats, bad, ok := DecodeBytes64RawStats(input)
+	if !ok {
+		return nil, rawStats, bad, false
+	}
+	if len(raw) < 8 {
+		return nil, Stats{}, 0, false
+	}
+	length := 0
+	for i := 7; i >= 0; i-- {
+		length = length*256 + int(raw[i])
+	}
+	if length > len(raw)-8 {
+		return nil, Stats{}, 0, false
+	}
+	out := make([]byte, length)
+	copy(out, raw[8:])
+	stats := rawStats
+	stats.Bytes = uint64(length)
+	return out, stats, bad, true
 }
 
 // RepairBytes repairs one-bit errors in 4-bit encoded bytes.
@@ -288,6 +355,13 @@ func RepairBytes64Raw(input []byte) ([]byte, int, Stats, bool) {
 	return output, int(bad), statsFromC(stats), true
 }
 
+// RepairBytes64RawLen repairs one-bit errors in raw 64-bit bytes written by
+// EncodeBytes64RawLen. The encoded form is identical to raw 64-bit data, so
+// this delegates to RepairBytes64Raw.
+func RepairBytes64RawLen(input []byte) ([]byte, int, Stats, bool) {
+	return RepairBytes64Raw(input)
+}
+
 func fileMode(mode string) (C.ecc_file_mode, bool) {
 	switch mode {
 	case Mode4:
@@ -296,19 +370,41 @@ func fileMode(mode string) (C.ecc_file_mode, bool) {
 		return C.ECC_FILE_64, true
 	case Mode64Raw:
 		return C.ECC_FILE_64RAW, true
+	case Mode64RawLen:
+		return C.ECC_FILE_64RAWLEN, true
 	default:
 		return C.ECC_FILE_NONE, false
 	}
 }
 
-// HeaderFor returns the 6-byte ECCF header for mode.
+func crc32Go(data []byte) uint32 {
+	crc := uint32(0xFFFFFFFF)
+	for _, b := range data {
+		crc ^= uint32(b)
+		for k := 0; k < 8; k++ {
+			if crc&1 != 0 {
+				crc = (crc >> 1) ^ 0xEDB88320
+			} else {
+				crc >>= 1
+			}
+		}
+	}
+	return crc ^ 0xFFFFFFFF
+}
+
+// HeaderFor returns the ECCF header for mode.
 func HeaderFor(mode string) ([]byte, error) {
+	return HeaderForHash(mode, 0)
+}
+
+// HeaderForHash returns the ECCF header for mode with a content hash.
+func HeaderForHash(mode string, hash uint32) ([]byte, error) {
 	fileMode, ok := fileMode(mode)
 	if !ok {
 		return nil, ErrUnknownMode
 	}
 	var buf [HeaderSize]C.uchar
-	if C.ecc_header_write(&buf[0], fileMode) != 0 {
+	if C.ecc_header_write_hash(&buf[0], fileMode, C.uint(hash)) != 0 {
 		return nil, ErrUnknownMode
 	}
 	out := make([]byte, HeaderSize)
@@ -332,21 +428,36 @@ func AddHeader(mode string, data []byte) ([]byte, error) {
 
 // ReadHeader reads an ECCF header from data.
 // It returns found=false when data has no header.
-func ReadHeader(data []byte) (mode string, payload []byte, found bool, err error) {
-	if len(data) < HeaderSize {
-		return "", data, false, nil
+func ReadHeader(data []byte) (mode string, payload []byte, hash uint32, found bool, err error) {
+	if len(data) < 6 {
+		return "", data, 0, false, nil
+	}
+	if data[0] != 0x45 || data[1] != 0x43 || data[2] != 0x43 || data[3] != 0x46 {
+		return "", data, 0, false, nil
+	}
+	version := data[4]
+	if version != 1 && version != 2 {
+		return "", data, 0, false, ErrBadHeaderVersion
 	}
 	result := C.ecc_header_read((*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)))
 	switch result {
 	case C.ECC_ERROR_BAD_HEADER_VERSION:
-		return "", data, false, ErrBadHeaderVersion
+		return "", data, 0, false, ErrBadHeaderVersion
 	case C.ECC_ERROR_BAD_HEADER_MODE:
-		return "", data, false, ErrBadHeaderMode
+		return "", data, 0, false, ErrBadHeaderMode
 	case C.ECC_FILE_NONE:
-		return "", data, false, nil
+		return "", data, 0, false, nil
 	}
-	payload = make([]byte, len(data)-HeaderSize)
-	copy(payload, data[HeaderSize:])
+	offset := 6
+	if version == 2 {
+		if len(data) < HeaderSize {
+			return "", data, 0, false, ErrBadHeaderVersion
+		}
+		offset = HeaderSize
+		hash = uint32(C.ecc_header_read_hash((*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data))))
+	}
+	payload = make([]byte, len(data)-offset)
+	copy(payload, data[offset:])
 	switch result {
 	case C.ECC_FILE_4:
 		mode = Mode4
@@ -354,10 +465,12 @@ func ReadHeader(data []byte) (mode string, payload []byte, found bool, err error
 		mode = Mode64
 	case C.ECC_FILE_64RAW:
 		mode = Mode64Raw
+	case C.ECC_FILE_64RAWLEN:
+		mode = Mode64RawLen
 	default:
-		return "", data, false, nil
+		return "", data, 0, false, nil
 	}
-	return mode, payload, true, nil
+	return mode, payload, hash, true, nil
 }
 
 // EncodeWithHeader encodes data with mode and adds the ECCF header.
@@ -371,19 +484,33 @@ func EncodeWithHeader(mode string, data []byte) ([]byte, error) {
 		encoded, ok = EncodeBytes64(data)
 	case Mode64Raw:
 		encoded, ok = EncodeBytes64Raw(data)
+	case Mode64RawLen:
+		encoded, ok = EncodeBytes64RawLen(data)
 	default:
 		return nil, ErrUnknownMode
 	}
 	if !ok {
 		return nil, errors.New("encode failed")
 	}
-	return AddHeader(mode, encoded)
+	hashData := data
+	if mode == Mode64Raw {
+		pad := (8 - len(data)%8) % 8
+		hashData = append(append([]byte{}, data...), make([]byte, pad)...)
+	}
+	header, err := HeaderForHash(mode, crc32Go(hashData))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]byte, 0, len(header)+len(encoded))
+	out = append(out, header...)
+	out = append(out, encoded...)
+	return out, nil
 }
 
 // DecodeAuto decodes data with its header mode, or fallback when there is no
 // header.
 func DecodeAuto(data []byte, fallback string) ([]byte, error) {
-	mode, payload, found, err := ReadHeader(data)
+	mode, payload, hash, found, err := ReadHeader(data)
 	if err != nil {
 		return nil, err
 	}
@@ -391,26 +518,28 @@ func DecodeAuto(data []byte, fallback string) ([]byte, error) {
 		mode = fallback
 		payload = data
 	}
+	hasHash := found && hash != 0
+	var out []byte
+	var ok bool
 	switch mode {
 	case Mode4:
-		out, _, ok := DecodeBytes(payload)
-		if !ok {
-			return nil, errors.New("decode failed")
-		}
-		return out, nil
+		out, _, ok = DecodeBytes(payload)
 	case Mode64:
-		out, _, ok := DecodeBytes64(payload)
-		if !ok {
-			return nil, errors.New("decode failed")
-		}
-		return out, nil
+		out, _, ok = DecodeBytes64(payload)
 	case Mode64Raw:
-		out, _, ok := DecodeBytes64Raw(payload)
-		if !ok {
-			return nil, errors.New("decode failed")
-		}
-		return out, nil
+		out, _, ok = DecodeBytes64Raw(payload)
+	case Mode64RawLen:
+		out, _, ok = DecodeBytes64RawLen(payload)
 	default:
 		return nil, ErrUnknownMode
 	}
+	if !ok {
+		return nil, errors.New("decode failed")
+	}
+	if hasHash {
+		if crc32Go(out) != hash {
+			return nil, errors.New("bad content hash")
+		}
+	}
+	return out, nil
 }

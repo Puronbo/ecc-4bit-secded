@@ -28,7 +28,11 @@ enum {
     CODEC_CHECK64RAW,
     CODEC_REPAIR,
     CODEC_REPAIR64,
-    CODEC_REPAIR64RAW
+    CODEC_REPAIR64RAW,
+    CODEC_ENCODE64RAWLEN,
+    CODEC_DECODE64RAWLEN,
+    CODEC_CHECK64RAWLEN,
+    CODEC_REPAIR64RAWLEN
 };
 
 static void usage(const char *program) {
@@ -55,7 +59,8 @@ static void usage(const char *program) {
             "encode64raw, decode64raw, repair64raw, and check64raw use 64-bit\n"
             "codewords with no length word. decode64raw keeps the zero padding\n"
             "of the last block.\n"
-            "--header adds the 6-byte ECCF mode header when encoding. Decode,\n"
+            "--header adds the 10-byte ECCF mode header when encoding. --hash\n"
+            "stores a CRC-32 of the decoded content in that header. Decode,\n"
             "check, and repair read a header automatically, use its mode, and\n"
             "repair keeps the header. Output is raw without --header.\n",
             program, program, program, program, program, program, program,
@@ -1045,6 +1050,10 @@ static const char *codec_label(int mode) {
     case CODEC_REPAIR: return "repair";
     case CODEC_REPAIR64: return "repair64";
     case CODEC_REPAIR64RAW: return "repair64raw";
+    case CODEC_ENCODE64RAWLEN: return "encode64rawlen";
+    case CODEC_DECODE64RAWLEN: return "decode64rawlen";
+    case CODEC_CHECK64RAWLEN: return "check64rawlen";
+    case CODEC_REPAIR64RAWLEN: return "repair64rawlen";
     default: return "decode";
     }
 }
@@ -1078,11 +1087,67 @@ static int codec_for_action(int action, int header_mode) {
 }
 
 static int run_codec(int mode, const char *input_path,
-                     const char *output_path, int with_header) {
+                     const char *output_path, int with_header, int with_hash) {
+    int encode_mode = (mode == CODEC_ENCODE || mode == CODEC_ENCODE64 ||
+                       mode == CODEC_ENCODE64RAW);
+
+    uint32_t header_hash = 0;
+    int has_hash = 0;
+
     FILE *input = open_input(input_path);
     if (input == NULL) {
         perror(input_path);
         return 1;
+    }
+
+    if (encode_mode && with_hash) {
+        uint8_t *buf = NULL;
+        size_t sz = 0;
+        if (read_all(input, &buf, &sz) != 0) {
+            if (input != stdin) fclose(input);
+            return 1;
+        }
+        uint32_t crc;
+        if (mode == CODEC_ENCODE64RAW) {
+            size_t rem = sz % 8u;
+            size_t pad = rem ? (8u - rem) : 0;
+            size_t total = sz + pad;
+            uint8_t *padded = total ? malloc(total) : NULL;
+            if (total && padded == NULL) {
+                free(buf);
+                if (input != stdin) fclose(input);
+                return 1;
+            }
+            if (total) {
+                memcpy(padded, buf, sz);
+                memset(padded + sz, 0, pad);
+                crc = ecc_crc32(padded, sz + pad);
+                free(padded);
+            } else {
+                crc = ecc_crc32(NULL, 0);
+            }
+        } else {
+            crc = ecc_crc32(buf, sz);
+        }
+        header_hash = crc;
+        has_hash = 1;
+        FILE *tmp = tmpfile();
+        if (tmp == NULL) {
+            free(buf);
+            if (input != stdin) fclose(input);
+            return 1;
+        }
+        if (sz > 0 && fwrite(buf, 1, sz, tmp) != sz) {
+            free(buf);
+            fclose(tmp);
+            if (input != stdin) fclose(input);
+            return 1;
+        }
+        fflush(tmp);
+        rewind(tmp);
+        free(buf);
+        if (input != stdin) fclose(input);
+        input = tmp;
     }
 
     cli_input in;
@@ -1090,12 +1155,20 @@ static int run_codec(int mode, const char *input_path,
     in.prefix_len = 0;
     in.prefix_pos = 0;
     uint8_t header_bytes[ECC_HEADER_SIZE];
+    size_t header_size = 0;
     int header_mode = ECC_FILE_NONE;
-    int encode_mode = (mode == CODEC_ENCODE || mode == CODEC_ENCODE64 ||
-                       mode == CODEC_ENCODE64RAW);
     if (!encode_mode) {
-        size_t got = fread(header_bytes, 1, ECC_HEADER_SIZE, input);
-        if (got == ECC_HEADER_SIZE) {
+        /* Read at least the 6-byte legacy header first. */
+        size_t got = fread(header_bytes, 1, 6, input);
+        if (got == 6 && header_bytes[0] == 0x45 && header_bytes[1] == 0x43 &&
+            header_bytes[2] == 0x43 && header_bytes[3] == 0x46) {
+            if (header_bytes[4] == 0x02) {
+                /* Version 2: read the remaining 4 hash bytes. */
+                size_t extra = fread(header_bytes + 6, 1, 4, input);
+                if (extra == 4) {
+                    got = 10;
+                }
+            }
             header_mode = ecc_header_read(header_bytes, got);
             if (header_mode == ECC_ERROR_BAD_HEADER_VERSION ||
                 header_mode == ECC_ERROR_BAD_HEADER_MODE) {
@@ -1111,6 +1184,10 @@ static int run_codec(int mode, const char *input_path,
         }
         if (header_mode > 0) {
             mode = codec_for_action(codec_action(mode), header_mode);
+            header_size = (header_bytes[4] == 0x02) ? 10u : 6u;
+            if (header_bytes[4] == 0x02) {
+                header_hash = ecc_header_read_hash(header_bytes, header_size);
+            }
         } else {
             memcpy(in.prefix, header_bytes, got);
             in.prefix_len = got;
@@ -1155,19 +1232,28 @@ static int run_codec(int mode, const char *input_path,
 
     if (output != NULL) {
         uint8_t out_header[ECC_HEADER_SIZE];
+        size_t out_header_size = ECC_HEADER_SIZE;
         int write_header = 0;
         if (with_header && encode_mode) {
             ecc_file_mode file_mode = ECC_FILE_4;
             if (mode == CODEC_ENCODE64) file_mode = ECC_FILE_64;
             if (mode == CODEC_ENCODE64RAW) file_mode = ECC_FILE_64RAW;
-            if (ecc_header_write(out_header, file_mode) == ECC_OK) {
+            int ok;
+            if (has_hash) {
+                ok = ecc_header_write_hash(out_header, file_mode, header_hash);
+            } else {
+                ok = ecc_header_write(out_header, file_mode);
+            }
+            if (ok == ECC_OK) {
                 write_header = 1;
             }
         } else if (header_mode > 0 && codec_action(mode) == 2) {
-            memcpy(out_header, header_bytes, ECC_HEADER_SIZE);
+            size_t hs = header_size > 0 ? header_size : ECC_HEADER_SIZE;
+            memcpy(out_header, header_bytes, hs);
+            out_header_size = hs;
             write_header = 1;
         }
-        if (write_header && write_all(output, out_header, ECC_HEADER_SIZE) != 0) {
+        if (write_header && write_all(output, out_header, out_header_size) != 0) {
             fprintf(stderr, "%s: read or write failed\n", label);
             status = STREAM_IO;
         }
@@ -1293,6 +1379,49 @@ static int run_codec(int mode, const char *input_path,
         }
     }
 
+    /* Verify the content hash when a v2 header carried one. */
+    if (status == STREAM_OK && header_hash != 0 && temp_path != NULL &&
+        !encode_mode && codec_action(mode) != 2) {
+        FILE *vf = fopen(temp_path, "rb");
+        if (vf != NULL) {
+            uint32_t crc = 0xFFFFFFFFu;
+            uint8_t buf[8192];
+            size_t n;
+            size_t total = 0;
+            while ((n = fread(buf, 1, sizeof(buf), vf)) > 0) {
+                for (size_t i = 0; i < n; i++) {
+                    crc ^= buf[i];
+                    for (int k = 0; k < 8; k++) {
+                        if (crc & 1u) crc = (crc >> 1) ^ 0xEDB88320u;
+                        else crc >>= 1;
+                    }
+                }
+                total += n;
+            }
+            /* 64raw keeps zero padding of the last block. */
+            if (header_mode == ECC_FILE_64RAW) {
+                size_t rem = total % 8u;
+                if (rem != 0) {
+                    size_t pad = 8u - rem;
+                    for (size_t i = 0; i < pad; i++) {
+                        uint8_t z = 0;
+                        crc ^= z;
+                        for (int k = 0; k < 8; k++) {
+                            if (crc & 1u) crc = (crc >> 1) ^ 0xEDB88320u;
+                            else crc >>= 1;
+                        }
+                    }
+                }
+            }
+            crc ^= 0xFFFFFFFFu;
+            fclose(vf);
+            if (crc != header_hash) {
+                fprintf(stderr, "%s: bad content hash\n", codec_label(mode));
+                status = STREAM_IO;
+            }
+        }
+    }
+
     if (status == STREAM_OK && temp_path != NULL) {
         if (rename(temp_path, output_path) != 0) {
             perror(output_path);
@@ -1344,6 +1473,175 @@ static int run_flip(const char *input_path, const char *output_path,
     return status == 0 ? 0 : 1;
 }
 
+
+static int run_codec64rawlen(int mode, const char *input_path,
+                            const char *output_path, int with_header,
+                            int with_hash) {
+    int encode_mode = (mode == CODEC_ENCODE64RAWLEN);
+    int verify_only = (mode == CODEC_CHECK64RAWLEN);
+
+    FILE *input = open_input(input_path);
+    if (input == NULL) { perror(input_path); return 1; }
+
+    uint8_t *inbuf = NULL; size_t insz = 0;
+    if (read_all(input, &inbuf, &insz) != 0) {
+        if (input != stdin) fclose(input);
+        return 1;
+    }
+    if (input != stdin) fclose(input);
+
+    int has_header = 0;
+    uint8_t header_bytes[ECC_HEADER_SIZE];
+    size_t header_size = 0;
+    uint32_t header_hash = 0;
+    uint8_t *payload = inbuf;
+    size_t payload_sz = insz;
+
+    if (!encode_mode) {
+        if (insz >= 6 && inbuf[0]==0x45 && inbuf[1]==0x43 && inbuf[2]==0x43 && inbuf[3]==0x46) {
+            if (inbuf[4] == 0x02 && insz >= ECC_HEADER_SIZE) {
+                header_size = ECC_HEADER_SIZE;
+            } else if (inbuf[4] == 0x01) {
+                header_size = 6;
+            }
+            if (header_size > 0) {
+                memcpy(header_bytes, inbuf, header_size);
+                int hm = ecc_header_read(header_bytes, header_size);
+                if (hm == ECC_ERROR_BAD_HEADER_VERSION || hm == ECC_ERROR_BAD_HEADER_MODE) {
+                    fprintf(stderr, "bad header\n");
+                    free(inbuf); return 1;
+                }
+                if (hm != ECC_FILE_NONE) {
+                    has_header = 1;
+                    header_hash = (inbuf[4] == 0x02) ? ecc_header_read_hash(header_bytes, header_size) : 0;
+                    payload = inbuf + header_size;
+                    payload_sz = insz - header_size;
+                }
+            }
+        }
+    }
+
+    if (encode_mode) {
+        size_t combined_sz = 8 + insz;
+        uint8_t *combined = malloc(combined_sz ? combined_sz : 1);
+        if (!combined) { free(inbuf); return 1; }
+        size_t v = insz;
+        for (int i = 0; i < 8; i++) { combined[i] = (uint8_t)(v & 0xff); v >>= 8; }
+        memcpy(combined + 8, inbuf, insz);
+
+        size_t raw_sz = ecc64_raw_encoded_size(combined_sz);
+        uint8_t *raw = malloc(raw_sz > 0 ? raw_sz : 1);
+        if (!raw) { free(combined); free(inbuf); return 1; }
+        if (ecc64_encode_buffer_raw(combined, combined_sz, raw) != 0) {
+            fprintf(stderr, "encode failed\n");
+            free(raw); free(combined); free(inbuf); return 1;
+        }
+
+        uint32_t h = 0;
+        if (with_header && with_hash) {
+            h = ecc_crc32(inbuf, insz);
+        }
+
+        FILE *output = NULL; char *temp_path = NULL;
+        if (output_path && strcmp(output_path, "-") != 0) {
+            temp_path = temp_path_for(output_path);
+            if (!temp_path) { free(raw); free(combined); free(inbuf); return 1; }
+            output = fopen(temp_path, "wb");
+            if (!output) { perror(temp_path); free(temp_path); free(raw); free(combined); free(inbuf); return 1; }
+        } else {
+            output = stdout;
+        }
+
+        if (with_header) {
+            uint8_t out_header[ECC_HEADER_SIZE];
+            if (with_hash) ecc_header_write_hash(out_header, ECC_FILE_64RAWLEN, h);
+            else ecc_header_write(out_header, ECC_FILE_64RAWLEN);
+            write_all(output, out_header, ECC_HEADER_SIZE);
+        }
+        write_all(output, raw, raw_sz);
+
+        if (output != stdout) fclose(output);
+        if (temp_path) { remove(output_path); rename(temp_path, output_path); free(temp_path); }
+        free(raw); free(combined); free(inbuf);
+        return 0;
+    }
+
+    /* Decode path. */
+    size_t capacity = ecc64_raw_decoded_capacity(payload_sz);
+    if (capacity < 1) capacity = 1;
+    uint8_t *dec = malloc(capacity);
+    if (!dec) { free(inbuf); return 1; }
+    size_t written = 0; size_t bad = 0;
+    if (ecc64_decode_buffer_raw(payload, payload_sz, dec, &written, &bad) != 0) {
+        fprintf(stderr, "uncorrectable error at output byte %zu\n", bad);
+        free(dec); free(inbuf); return 1;
+    }
+    if (written < 8) {
+        fprintf(stderr, "bad length\n");
+        free(dec); free(inbuf); return 1;
+    }
+    size_t L = 0;
+    for (int i = 7; i >= 0; i--) L = L * 256 + dec[i];
+    if (L > written - 8) {
+        fprintf(stderr, "bad length\n");
+        free(dec); free(inbuf); return 1;
+    }
+
+    if (has_header && header_hash != 0) {
+        if (ecc_crc32(dec + 8, L) != header_hash) {
+            fprintf(stderr, "bad content hash\n");
+            free(dec); free(inbuf); return 1;
+        }
+    }
+
+    if (verify_only) {
+        free(dec); free(inbuf);
+        return 0;
+    }
+
+    if (mode == CODEC_REPAIR64RAWLEN) {
+        size_t combined_sz = 8 + L;
+        uint8_t *combined = malloc(combined_sz ? combined_sz : 1);
+        size_t v = L;
+        for (int i = 0; i < 8; i++) { combined[i] = (uint8_t)(v & 0xff); v >>= 8; }
+        memcpy(combined + 8, dec + 8, L);
+        size_t raw_sz = ecc64_raw_encoded_size(combined_sz);
+        uint8_t *raw = malloc(raw_sz > 0 ? raw_sz : 1);
+        if (ecc64_encode_buffer_raw(combined, combined_sz, raw) != 0) {
+            fprintf(stderr, "encode failed\n");
+            free(raw); free(combined); free(dec); free(inbuf); return 1;
+        }
+        FILE *output = NULL; char *temp_path = NULL;
+        if (output_path && strcmp(output_path, "-") != 0) {
+            temp_path = temp_path_for(output_path);
+            output = fopen(temp_path, "wb");
+        } else output = stdout;
+        if (has_header) {
+            uint8_t out_header[ECC_HEADER_SIZE];
+            if (header_hash != 0) ecc_header_write_hash(out_header, ECC_FILE_64RAWLEN, header_hash);
+            else ecc_header_write(out_header, ECC_FILE_64RAWLEN);
+            write_all(output, out_header, ECC_HEADER_SIZE);
+        }
+        write_all(output, raw, raw_sz);
+        if (output != stdout) fclose(output);
+        if (temp_path) { remove(output_path); rename(temp_path, output_path); free(temp_path); }
+        free(raw); free(combined); free(dec); free(inbuf);
+        return 0;
+    }
+
+    FILE *output = NULL; char *temp_path = NULL;
+    if (output_path && strcmp(output_path, "-") != 0) {
+        temp_path = temp_path_for(output_path);
+        output = fopen(temp_path, "wb");
+    } else output = stdout;
+    write_all(output, dec + 8, L);
+    if (output != stdout) fclose(output);
+    if (temp_path) { remove(output_path); rename(temp_path, output_path); free(temp_path); }
+    free(dec); free(inbuf);
+    return 0;
+}
+
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         usage(argv[0]);
@@ -1392,23 +1690,44 @@ int main(int argc, char **argv) {
         mode = CODEC_REPAIR64;
     } else if (strcmp(argv[1], "repair64raw") == 0) {
         mode = CODEC_REPAIR64RAW;
+    } else if (strcmp(argv[1], "encode64rawlen") == 0) {
+        mode = CODEC_ENCODE64RAWLEN;
+    } else if (strcmp(argv[1], "decode64rawlen") == 0) {
+        mode = CODEC_DECODE64RAWLEN;
+    } else if (strcmp(argv[1], "check64rawlen") == 0) {
+        mode = CODEC_CHECK64RAWLEN;
+    } else if (strcmp(argv[1], "repair64rawlen") == 0) {
+        mode = CODEC_REPAIR64RAWLEN;
     }
     if (mode >= 0) {
         int argi = 2;
         int with_header = 0;
-        if (argi < argc && strcmp(argv[argi], "--header") == 0) {
-            with_header = 1;
+        int with_hash = 0;
+        while (argi < argc && (strcmp(argv[argi], "--header") == 0 ||
+                               strcmp(argv[argi], "--hash") == 0)) {
+            if (strcmp(argv[argi], "--header") == 0) {
+                with_header = 1;
+            } else {
+                with_hash = 1;
+                with_header = 1;
+            }
             argi++;
         }
         int verify_only = (mode == CODEC_CHECK || mode == CODEC_CHECK64 ||
-                           mode == CODEC_CHECK64RAW);
+                           mode == CODEC_CHECK64RAW || mode == CODEC_CHECK64RAWLEN);
         int wants_output = !verify_only;
         if (argc - argi != (wants_output ? 2 : 1)) {
             usage(argv[0]);
             return 2;
         }
+        if (mode == CODEC_ENCODE64RAWLEN || mode == CODEC_DECODE64RAWLEN ||
+            mode == CODEC_CHECK64RAWLEN || mode == CODEC_REPAIR64RAWLEN) {
+            return run_codec64rawlen(mode, argv[argi],
+                                     wants_output ? argv[argi + 1] : NULL,
+                                     with_header, with_hash);
+        }
         return run_codec(mode, argv[argi], wants_output ? argv[argi + 1] : NULL,
-                         with_header);
+                         with_header, with_hash);
     }
 
     usage(argv[0]);

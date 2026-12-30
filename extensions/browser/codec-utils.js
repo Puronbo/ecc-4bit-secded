@@ -1,12 +1,13 @@
 import {
   encode, decode, encode64, decode64, encode64Raw, decode64Raw,
+  encode64RawLen, decode64RawLen, decode64RawLenWithStats,
   decodeWithStats, decode64WithStats, decode64RawWithStats,
   addHeader, headerFor, readHeader, HEADER_SIZE,
 } from './ecc.js';
 
 export { addHeader, headerFor, readHeader, HEADER_SIZE };
 
-export const MODES = ['4', '64', '64raw'];
+export const MODES = ['4', '64', '64raw', '64rawlen'];
 
 export function normalizeMode(mode) {
   return MODES.includes(mode) ? mode : '4';
@@ -15,34 +16,69 @@ export function normalizeMode(mode) {
 export function modeLabel(mode) {
   if (mode === '64') return '64-bit';
   if (mode === '64raw') return '64-bit raw';
+  if (mode === '64rawlen') return '64-bit raw (length-prefixed)';
   return '4-bit';
 }
 
 export function encodeMode(mode, bytes) {
   if (mode === '64') return encode64(bytes);
   if (mode === '64raw') return encode64Raw(bytes);
+  if (mode === '64rawlen') return encode64RawLen(bytes);
   return encode(bytes);
 }
 
 export function decodeMode(mode, bytes) {
   const header = readHeader(bytes);
+  let expectedHash = 0;
   if (header !== null) {
     mode = header.mode;
     bytes = header.data;
+    expectedHash = header.hash || 0;
   }
+  let result;
   if (mode === '64') {
-    const result = decode64WithStats(bytes);
-    return { ...result, payloadBlocks: bytes.length / 9 - 1 };
+    result = { ...decode64WithStats(bytes), payloadBlocks: bytes.length / 9 - 1 };
+  } else if (mode === '64raw') {
+    result = { ...decode64RawWithStats(bytes), payloadBlocks: bytes.length / 9 };
+  } else if (mode === '64rawlen') {
+    result = { ...decode64RawLenWithStats(bytes), payloadBlocks: bytes.length / 9 };
+  } else {
+    result = { ...decodeWithStats(bytes), payloadBlocks: 0 };
   }
-  if (mode === '64raw') {
-    const result = decode64RawWithStats(bytes);
-    return { ...result, payloadBlocks: bytes.length / 9 };
+  if (expectedHash && expectedHash !== 0) {
+    const calc = crc32(result.data);
+    if (calc !== expectedHash) {
+      throw new Error('bad content hash');
+    }
   }
-  return { ...decodeWithStats(bytes), payloadBlocks: 0 };
+  return result;
+}
+
+function crc32(data) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < data.length; i++) {
+    crc ^= data[i];
+    for (let k = 0; k < 8; k++) {
+      crc = (crc & 1) ? (crc >>> 1) ^ 0xEDB88320 : (crc >>> 1);
+    }
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 
 export function encodeWithHeader(mode, bytes) {
-  return addHeader(mode, encodeMode(mode, bytes));
+  const encoded = encodeMode(mode, bytes);
+  let hashBytes = bytes;
+  if (mode === '64raw') {
+    const pad = (8 - (bytes.length % 8)) % 8;
+    hashBytes = new Uint8Array(bytes.length + pad);
+    hashBytes.set(bytes);
+  }
+  const hash = crc32(hashBytes);
+  const header = headerFor(mode, hash);
+  const out = new Uint8Array(header.length + encoded.length);
+  out.set(header, 0);
+  out.set(encoded, header.length);
+  return out;
 }
 
 export function repairMode(mode, bytes) {
@@ -51,7 +87,7 @@ export function repairMode(mode, bytes) {
   const result = decodeMode(actualMode, bytes);
   const payload = encodeMode(actualMode, result.data);
   return {
-    data: header === null ? payload : addHeader(actualMode, payload),
+    data: header === null ? payload : (function(){ const h = headerFor(actualMode, crc32(result.data)); const o = new Uint8Array(h.length + payload.length); o.set(h,0); o.set(payload,h.length); return o; })(),
     mode: actualMode,
     header: header !== null,
     stats: result.stats,

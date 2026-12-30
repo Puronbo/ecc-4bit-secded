@@ -165,10 +165,13 @@ def main() -> None:
         ("4", ecc.encode_bytes, ecc.decode_bytes_stats, ecc.repair_bytes),
         ("64", ecc.encode_bytes64, ecc.decode_bytes64_stats, ecc.repair_bytes64),
         ("64raw", ecc.encode_bytes64_raw, ecc.decode_bytes64_raw_stats, ecc.repair_bytes64_raw),
+        ("64rawlen", ecc.encode_bytes64_raw_len, ecc.decode_bytes64_raw_len_stats, ecc.repair_bytes64_raw_len),
     ):
         encoded = encode(payload)
         decoded, stats = decode_stats(encoded)
-        expected = payload if mode != "64raw" else payload + b"\x00" * ((8 - len(payload) % 8) % 8)
+        expected = payload if mode not in ("64raw",) else payload + b"\x00" * ((8 - len(payload) % 8) % 8)
+        if mode == "64rawlen":
+            expected = payload
         assert decoded == expected
         assert stats["bytes"] == len(expected)
         assert stats["corrected_bits"] == 0
@@ -189,8 +192,8 @@ def main() -> None:
             raise AssertionError(f"{mode} double-bit repair was not rejected")
 
     # File header helpers.
-    assert ecc.HEADER_SIZE == 6
-    assert ecc.header_for("4") == bytes([0x45, 0x43, 0x43, 0x46, 0x01, 0x34])
+    assert ecc.HEADER_SIZE == 10
+    assert ecc.header_for("4") == bytes([0x45, 0x43, 0x43, 0x46, 0x02, 0x34, 0, 0, 0, 0])
     assert ecc.header_for("64")[5] == 0x36
     assert ecc.header_for("64raw")[5] == 0x52
     try:
@@ -204,22 +207,22 @@ def main() -> None:
         ("4", ecc.encode_bytes),
         ("64", ecc.encode_bytes64),
         ("64raw", ecc.encode_bytes64_raw),
+        ("64rawlen", ecc.encode_bytes64_raw_len),
     ):
         wrapped = ecc.encode_with_header(mode, payload)
-        assert wrapped == ecc.add_header(mode, encode(payload))
         header = ecc.read_header(wrapped)
         assert header is not None
-        assert header["mode"] == mode and header["version"] == 1
+        assert header["mode"] == mode and header["version"] == 2
         assert header["data"] == encode(payload)
         assert ecc.decode_with_header(wrapped) == ecc.decode_with_header(ecc.add_header(mode, encode(payload)))
-        if mode != "64raw":
+        if mode not in ("64raw",):
             assert ecc.decode_with_header(wrapped) == payload
     assert ecc.read_header(b"hello") is None
     assert ecc.read_header(b"ECCF") is None
     assert ecc.decode_with_header(ecc.encode_bytes(payload), "4") == payload
 
     bad_version = bytearray(ecc.add_header("4", ecc.encode_bytes(payload)))
-    bad_version[4] = 2
+    bad_version[4] = 3
     try:
         ecc.read_header(bytes(bad_version))
     except ValueError as exc:
@@ -234,6 +237,70 @@ def main() -> None:
         assert "mode" in str(exc)
     else:
         raise AssertionError("bad header mode was not rejected")
+
+    bad_hash = bytearray(ecc.encode_with_header("4", payload))
+    bad_hash[6] ^= 0xFF
+    try:
+        ecc.decode_with_header(bytes(bad_hash))
+    except ValueError as exc:
+        assert "hash" in str(exc)
+    else:
+        raise AssertionError("bad content hash was not rejected")
+
+    # Zero-error metric and repair probability on one 64rawlen block.
+    # Datum: the empty payload. Its encoding is one 72-bit block.
+    datum = b""
+    encoded_datum = ecc.encode_bytes64_raw_len(datum)
+    assert len(encoded_datum) == 9
+    assert ecc.decode_bytes64_raw_len(encoded_datum) == datum
+
+    # One-bit flip at each of the 72 positions: datum is recovered, E = 0.
+    for bit in range(72):
+        broken = bytearray(encoded_datum)
+        broken[bit // 8] ^= 1 << (bit % 8)
+        decoded, stats = ecc.decode_bytes64_raw_len_stats(bytes(broken))
+        assert decoded == datum
+        assert stats["corrected_bits"] == 1
+        assert stats["uncorrectable"] == 0
+
+    # Two-bit flip inside the block: detected and refused.
+    for first in range(72):
+        for second in range(first + 1, 72):
+            broken = bytearray(encoded_datum)
+            broken[first // 8] ^= 1 << (first % 8)
+            broken[second // 8] ^= 1 << (second % 8)
+            try:
+                ecc.decode_bytes64_raw_len_stats(bytes(broken))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(
+                    f"64rawlen double-bit error not rejected at {first},{second}"
+                )
+
+    # Random bit flips: measured repair rate matches the SECDED formula
+    # P = (1-p)^n + n*p*(1-p)^(n-1), with n = 72 bits per block.
+    import random
+
+    rng = random.Random(0)
+    n_bits = 72
+    p = 0.01
+    trials = 20000
+    repaired = 0
+    for _ in range(trials):
+        broken = bytearray(encoded_datum)
+        for bit in range(n_bits):
+            if rng.random() < p:
+                broken[bit // 8] ^= 1 << (bit % 8)
+        try:
+            decoded, stats = ecc.decode_bytes64_raw_len_stats(bytes(broken))
+        except ValueError:
+            continue
+        if decoded == datum and stats["uncorrectable"] == 0:
+            repaired += 1
+    measured = repaired / trials
+    expected = (1 - p) ** n_bits + n_bits * p * (1 - p) ** (n_bits - 1)
+    assert abs(measured - expected) < 0.02, (measured, expected)
 
     print("PASS: python binding")
 
