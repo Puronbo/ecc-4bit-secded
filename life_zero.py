@@ -1802,7 +1802,18 @@ GOLDEN_CASES = (
      "selftest    Run the built-in self-test suite\n"
      "shadow      Compare adaptive and neutral pruning\n"
      "sweep       Sweep cap and step values\n"
+     "tree        Export lineage tree\n"
      "verify      Verify a run against a datum"),
+    ("tree",
+     ["tree", "--steps", "2", "--cap", "5", "--params", "a,b",
+      "--seed", "0"],
+     '{"cap": 5, "nodes": [{"cell": [], "children": [1], '
+     '"depth": 0, "extant": true, "id": 0, "parents": []}, '
+     '{"cell": ["a"], "children": [2], "depth": 1, "extant": '
+     'true, "id": 1, "parents": [0]}, {"cell": ["a", "b"], '
+     '"children": [], "depth": 2, "extant": true, "id": 2, '
+     '"parents": [1]}], "params": ["a", "b"], "roots": [0], '
+     '"rule": "growth", "schema": 1, "seed": 0, "steps": 2}'),
 )
 
 
@@ -1887,6 +1898,9 @@ BAD_INPUTS = (
     ("commands-unknown", ["commands", "frobnicate"], 1),
     ("commands-bad-flag", ["commands", "--nope"], 2),
     ("explain-bad-flag", ["explain", "run", "--nope"], 2),
+    ("tree-bad-steps", ["tree", "--steps", "abc"], 2),
+    ("tree-bad-cap", ["tree", "--cap", "-1"], 2),
+    ("tree-bad-rule", ["tree", "--rule", "nope"], 2),
 )
 
 
@@ -2238,6 +2252,8 @@ COMMANDS = (
      "Sensitivity sweep over caps and steps."),
     ("fuzz", "Fuzz parser inputs",
      "Deterministic parser fuzzing."),
+    ("tree", "Export lineage tree",
+     "Export the lineage tree as JSON."),
     ("commands", "List registered commands",
      "List all registered commands."),
     ("explain", "Explain one command",
@@ -2470,6 +2486,23 @@ def _main(argv=None):
         rep = fuzz_parser_report(args.seed, args.cases)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "tree":
+        params = [p.strip() for p in args.params.split(",")
+                  if p.strip()]
+        deps = parse_deps(args.deps, params)
+        rep = lineage_tree_report(args.steps, args.cap, params,
+                                 args.rule, deps, args.seed)
+        text = json.dumps(rep, sort_keys=True) + "\n"
+        out_path = args.out
+        if args.paths:
+            out_path = safe_path(args.paths[0], must_exist=False)
+        if out_path:
+            with open(out_path, "w", encoding="utf-8") as f:
+                f.write(text)
+            print("wrote", out_path)
+            return 0
+        sys.stdout.write(text)
+        return 0
     if args.command == "commands":
         if args.paths:
             entry = command_explain(args.paths[0])
@@ -2556,6 +2589,49 @@ def command_explain_text(entry):
     lines.append("Options: global flags; run 'life_zero %s --help'."
                  % entry["name"])
     return "\n".join(lines)
+
+
+def lineage_tree_report(steps=4, cap=8, params=None, rule="growth",
+                        deps=None, seed=None):
+    if params is None:
+        params = ["a", "b"]
+    if deps is None:
+        deps = default_deps(params)
+    extras = {}
+    cells, _history = simulate(steps, cap, params, rule, deps,
+                               extras=extras, seed=seed)
+    lineage = extras["lineage"]
+    all_cells = sorted(_lineage_cells(lineage),
+                      key=lambda c: (len(c), sorted(c)))
+    index = {c: i for i, c in enumerate(all_cells)}
+    parents_map = {i: [] for i in range(len(all_cells))}
+    children = {i: [] for i in range(len(all_cells))}
+    for c, ps in lineage.items():
+        ci = index[c]
+        for p in (ps or ()):
+            if p in index:
+                pid = index[p]
+                if pid not in parents_map[ci]:
+                    parents_map[ci].append(pid)
+                if ci not in children[pid]:
+                    children[pid].append(ci)
+    for i in range(len(all_cells)):
+        parents_map[i] = sorted(set(parents_map[i]))
+        children[i] = sorted(set(children[i]))
+    depth, _order, _children, roots_cells = lineage_depths(lineage)
+    root_ids = sorted(index[c] for c in roots_cells
+                      if c in index)
+    final = set(cells)
+    nodes = []
+    for i, c in enumerate(all_cells):
+        nodes.append({"id": i, "cell": sorted(c),
+                      "parents": parents_map[i],
+                      "children": children[i],
+                      "depth": depth.get(c, 0),
+                      "extant": c in final})
+    return {"schema": 1, "steps": steps, "cap": cap,
+            "params": list(params), "rule": rule, "seed": seed,
+            "roots": root_ids, "nodes": nodes}
 
 
 def selftest():
@@ -2852,6 +2928,10 @@ def selftest():
     assert _raised_cmd
     assert build_parser().parse_args(["commands"]).command == \
         "commands"
+    _treerep = lineage_tree_report(2, 5, ["a", "b"], "growth", seed=0)
+    assert _treerep["roots"] == [0]
+    assert _treerep["nodes"][0]["cell"] == []
+    assert _treerep["nodes"][-1]["extant"] is True
     _tamper = (("tamper", ["novelty", "--seed", "0"], "wrong"),)
     assert golden_corpus(_tamper)["verdict"] == "fail"
     breport = bad_input_harness()
@@ -3076,7 +3156,7 @@ def selftest():
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
     print("  provenance chain, parent selection, sweep, "
-          "parser fuzzing, command registry")
+          "parser fuzzing, command registry, lineage tree")
     return 0
 
 
