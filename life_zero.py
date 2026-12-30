@@ -4170,14 +4170,76 @@ def selftest():
         assert main(["fuzz", "--seed", "0", "--cases", "4"]) == 0
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
+    # lint features: fix, ignore, config, workers
+    with tempfile.TemporaryDirectory() as _lt:
+        _lp = Path(_lt)
+        _good = ("def main():\n"
+                 "    return 0\n\n\n"
+                 "if __name__ == \"__main__\":\n"
+                 "    sys.exit(main())\n")
+        _bad = ("x = '" + "a" * 90 + "'\n"
+                "y = 1   \n"
+                "z = (\n")
+        _fixable = ("def main():\n"
+                    "    return 0   \n\n\n"
+                    "if __name__ == \"__main__\":\n"
+                    "    sys.exit(main())")
+        _fd = _lp / "fix"
+        _fd.mkdir()
+        _ff = _fd / "f.py"
+        _ff.write_text(_fixable, encoding="utf-8")
+        _fr = lint_report(root=str(_fd), fix=True)
+        assert _fr["verdict"] == "pass"
+        assert str(_ff) in _fr["fixed"]
+        assert "   \n" not in _ff.read_text(encoding="utf-8")
+        _id = _lp / "ign"
+        _id.mkdir()
+        (_id / "bad.py").write_text(_bad, encoding="utf-8")
+        (_id / "good.py").write_text(_good, encoding="utf-8")
+        assert lint_report(root=str(_id))["verdict"] == "fail"
+        assert lint_report(root=str(_id),
+                           ignore=["bad.py"])["verdict"] == "pass"
+        (_id / ".life_zeroignore").write_text("bad.py\n",
+                                              encoding="utf-8")
+        assert lint_report(root=str(_id))["verdict"] == "pass"
+        _code, _out, _err = run_cli_capture(
+            ["lint", str(_id), "--ignore", "bad.py"])
+        assert _code == 0 and json.loads(_out)["verdict"] == "pass"
+        _code, _out, _err = run_cli_capture(
+            ["lint", "--ignore", "bad.py", str(_id)])
+        assert _code != 0 and "unrecognized arguments" in _err
+        _cd = _lp / "cfg"
+        _cd.mkdir()
+        (_cd / "bad.py").write_text(_bad, encoding="utf-8")
+        (_cd / "good.py").write_text(_good, encoding="utf-8")
+        (_cd / ".life_zero.json").write_text(
+            json.dumps({"lint": {"root": str(_cd),
+                                 "ignore": ["bad.py"]}}),
+            encoding="utf-8")
+        _oldcwd = os.getcwd()
+        os.chdir(str(_cd))
+        try:
+            _code, _out, _err = run_cli_capture(["lint"])
+        finally:
+            os.chdir(_oldcwd)
+        assert _code == 0 and json.loads(_out)["verdict"] == "pass"
+        _ws = _lp / "ws"
+        _ws.mkdir()
+        (_ws / "a.py").write_text(_good, encoding="utf-8")
+        (_ws / "b.py").write_text(_bad, encoding="utf-8")
+        _s1 = lint_report(root=str(_ws), workers=1)
+        _s4 = lint_report(root=str(_ws), workers=4)
+        assert _s1["verdict"] == _s4["verdict"] == "fail"
+        assert _s1["summary"] == _s4["summary"]
     print("selftest PASS")
     print("  rules, deps, fitness, prune, metrics, step")
     print("  determinism, lineage, journal, reversal, replay")
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
-    print("  provenance chain, parent selection, sweep, "
+    print(          "provenance chain, parent selection, sweep, "
           "parser fuzzing, command registry, lineage tree, "
-          "selftest coverage, command smoke test")
+          "selftest coverage, command smoke test, "
+          "lint fix/ignore/config/workers")
     return 0
 
 
