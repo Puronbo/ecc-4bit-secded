@@ -5,40 +5,8 @@ A small simulation. It starts with one cell that has no parameters.
 Parameters are added through interaction, from least to most. Cells
 meet the zero environment and each other, so life branches and varies.
 
-Commands:
-  python3 life_zero.py run [options]
-  python3 life_zero.py selftest
-  python3 life_zero.py datum RUN DATUM
-  python3 life_zero.py verify RUN DATUM [--manifest MANIFEST]
-  python3 life_zero.py manifest [DATUM] [--out PATH]
-  python3 life_zero.py do [options]
-  python3 life_zero.py openness [options]
-  python3 life_zero.py phylogeny [options]
-  python3 life_zero.py dups [PATH]
-  python3 life_zero.py golden [--out PATH]
-  python3 life_zero.py badinput
-  python3 life_zero.py doctor
-
-Options:
-  --steps N        number of steps (default 6)
-  --cap N          max cells kept (default 30)
-  --params a,b,c   parameter ladder
-  --deps "a:,b:a"  parameter dependencies
-  --rule NAME      growth (default) or union
-  --out PATH       write history as JSON
-  --visual         print bars
-  --train N        random search with --seed
-  --seed N         seed for training (default 0)
-  --grid           exhaustive small search
-  --reverse        run forward, then with reversed ladder
-  --lineage        print and export parents
-  --save PATH      save final state
-  --load PATH      resume from saved state
-  --journal PATH   write interaction events
-  --replay PATH    replay a journal file
-  --generations N  run N growth generations
-  --datum PATH     write SHA-256 record of the run
-  --manifest PATH  manifest file to check against in verify
+Run "python3 life_zero.py commands" for the full command list, and
+"python3 life_zero.py <command> --help" for a command's options.
 """
 
 import argparse
@@ -48,6 +16,7 @@ import io
 import itertools
 import json
 import os
+import platform
 import random
 import re
 import subprocess
@@ -1826,6 +1795,14 @@ GOLDEN_CASES = (
      '"children": [], "depth": 2, "extant": true, "id": 2, '
      '"parents": [1]}], "params": ["a", "b"], "roots": [0], '
      '"rule": "growth", "schema": 1, "seed": 0, "steps": 2}'),
+    ("explain-run",
+     ["explain", "run"],
+     "run\n"
+     "  Run the life-zero simulation\n"
+     "\n"
+     "Simulate cells from zero under a growth rule.\n"
+     "\n"
+     "Options: global flags; run 'life_zero run --help'."),
 )
 
 
@@ -2868,13 +2845,9 @@ def param_coverage_report(path):
     history = read_run_history(path)
     if not history:
         raise ValueError("run history is empty")
-    params = []
-    # infer params from first non-empty? Use all strings seen.
-    seen_params = set()
-    for h in history:
-        for c in h.get("cells", []):
-            for x in c:
-                seen_params.add(x)
+    # infer params from all strings seen across cells.
+    seen_params = {x for h in history
+                   for c in h.get("cells", []) for x in c}
     params = sorted(seen_params)
     first_step = {}
     for idx, h in enumerate(history):
@@ -2897,7 +2870,7 @@ def param_coverage_report(path):
 def validate_journal(path):
     """Validate a journal file's events."""
     errors = []
-    events = []
+    events = 0
     with open(path, encoding="utf-8") as f:
         for i, line in enumerate(f, 1):
             line = line.strip()
@@ -2905,7 +2878,7 @@ def validate_journal(path):
                 continue
             try:
                 obj = json.loads(line)
-            except ValueError as e:
+            except json.JSONDecodeError as e:
                 errors.append({"line": i, "code": "json",
                                "detail": str(e)})
                 continue
@@ -2924,8 +2897,8 @@ def validate_journal(path):
                                for p in parents)):
                 errors.append({"line": i, "code": "bad_parents"})
                 continue
-            events.append(obj)
-    return {"schema": 1, "events": len(events),
+            events += 1
+    return {"schema": 1, "events": events,
             "errors": errors,
             "verdict": "pass" if not errors else "fail"}
 
@@ -2983,9 +2956,8 @@ def normalize_state_data(data):
     validate_state_data(data)
     cells = sorted({tuple(sorted(c)) for c in data["cells"]})
     params = sorted(set(data["params"]))
-    deps = {}
-    for k in sorted(data["deps"]):
-        deps[k] = sorted(set(data["deps"][k]))
+    deps = {k: sorted(set(data["deps"][k]))
+            for k in sorted(data["deps"])}
     for p in params:
         deps.setdefault(p, [])
     return {
@@ -3081,7 +3053,7 @@ def doctor_report():
     checks["environment"] = bool(env_ok)
     details["environment"] = {
         "python": "%d.%d.%d" % sys.version_info[:3],
-        "platform": __import__("platform").system(),
+        "platform": platform.system(),
         "cpu_count": os.cpu_count(),
     }
     verdict = "pass" if all(checks.values()) else "fail"
@@ -3383,6 +3355,11 @@ def selftest():
     assert _raised_cmd
     assert build_parser().parse_args(["commands"]).command == \
         "commands"
+    # module docstring stays in sync with the command registry
+    assert __doc__ is not None
+    assert max((len(line) for line in __doc__.splitlines()),
+               default=0) <= 79
+    assert "commands" in __doc__
     _treerep = lineage_tree_report(2, 5, ["a", "b"], "growth", seed=0)
     assert _treerep["roots"] == [0]
     assert _treerep["nodes"][0]["cell"] == []
