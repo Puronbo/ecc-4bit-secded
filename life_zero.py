@@ -1379,6 +1379,106 @@ def duplicate_audit_run(steps, cap, params, rule="growth", deps=None):
     return report
 
 
+PROVENANCE_SCHEMA = 1
+PROVENANCE_DOMAIN = "life_zero.provenance.v1"
+
+
+def provenance_canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=True, allow_nan=False)
+
+
+def provenance_hash(value):
+    payload = PROVENANCE_DOMAIN + "\n" + provenance_canonical(value)
+    return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+
+def provenance_genesis(params, rule):
+    return provenance_hash(["genesis", list(params), rule])
+
+
+def provenance_record_hash(step):
+    return provenance_hash(["record", step])
+
+
+def provenance_link(index, prev, record_hash):
+    return provenance_hash(["link", index, prev, record_hash])
+
+
+def provenance_state_digest(step, params):
+    cells = [frozenset(c) for c in step["cells"]]
+    return state_digest(cells, params)
+
+
+def provenance_verify_history(history, params, rule):
+    errors = []
+    entries = []
+    genesis = provenance_genesis(params, rule)
+    prev = genesis
+    for i, h in enumerate(history):
+        if not isinstance(h, dict):
+            raise ValueError("history entry must be a JSON object")
+        if h.get("step") != i:
+            errors.append({"code": "step_index", "step": i})
+        raw_cells = h.get("cells")
+        if not (isinstance(raw_cells, list) and all(
+                isinstance(c, list)
+                and all(isinstance(x, str) for x in c)
+                for c in raw_cells)):
+            raise ValueError(
+                "history cells must be a list of string lists")
+        actual = provenance_state_digest(h, params)
+        if actual != h.get("digest"):
+            errors.append({"code": "state_digest", "step": i})
+        rec = provenance_record_hash(h)
+        link = provenance_link(i, prev, rec)
+        entries.append({"step": i, "digest": h.get("digest"),
+                        "prev": prev, "record_hash": rec,
+                        "link": link})
+        prev = link
+    if not history:
+        errors.append({"code": "history_empty", "step": -1})
+    errors.sort(key=lambda e: (e["step"], e["code"]))
+    report = {
+        "algorithm": "sha256",
+        "entries": entries,
+        "errors": errors,
+        "genesis": genesis,
+        "head": prev,
+        "params": list(params),
+        "rule": rule,
+        "schema": PROVENANCE_SCHEMA,
+        "steps": len(history),
+        "verdict": "fail" if errors else "pass",
+    }
+    return report
+
+
+def provenance_state_report(state):
+    validate_state_data(state)
+    params = state["params"]
+    cells = [frozenset(c) for c in state["cells"]]
+    step = {"step": 0,
+            "cells": [sorted(c) for c in state["cells"]],
+            "metrics": metrics(cells, params),
+            "digest": state_digest(cells, params)}
+    return provenance_verify_history([step], params, state["rule"])
+
+
+def provenance_file(path, params, rule):
+    kind, data = load_audit_input(path)
+    if kind == "state":
+        return provenance_state_report(data)
+    return provenance_verify_history(data, params, rule)
+
+
+def provenance_run(steps, cap, params, rule="growth", deps=None):
+    if deps is None:
+        deps = default_deps(params)
+    _, history = simulate(steps, cap, params, rule, deps)
+    return provenance_verify_history(history, params, rule)
+
+
 def cli_hardening():
     report = {"checks": {}, "verdict": "pass"}
     path = __file__
@@ -1454,6 +1554,34 @@ GOLDEN_CASES = (
      '{"cells": 3, "duplicate_cells": [], "duplicate_deps": [], '
      '"duplicate_params": [], "history_duplicates": [], '
      '"history_steps": 3, "verdict": "pass"}'),
+    ("provenance",
+     ["provenance", "--steps", "2", "--cap", "5", "--params",
+      "a,b"],
+     '{"algorithm": "sha256", "entries": [{"digest": "77d5afbc1696'
+     'd56088d1f7e079ca6a315f0463b2835c3debb74a7a9cf92761d980b72b4c'
+     '1293269f74d0514fed11c8aa988bc32a5ffb68ed74a1123816159d59", "'
+     'link": "726eb248763a318a6a7b9290154adacbdfad34967abe46c88195'
+     '9219d638f3d1", "prev": "32ab912f8e7196201d84a456426a51bdbe1a'
+     'b24f2336e841e46ee53842084694", "record_hash": "57dcb3f65c0b2'
+     '823311aa21ef57949179e7e8493a3cbd8f27ef3ff93fb0ce930", "step'
+     '": 0}, {"digest": "7dbef3d1b8dfd01d06315b80028bc4d7a35ba224bd'
+     '6003d8aba189918cfbcdbdda9fffd304c8d9cb6a0ebd5f06f2ad22d88962'
+     '82d5813fa7a28c3ab315f81e3b", "link": "4be564194c4284e3d80e8b'
+     'b05fc7115325c5597e3fe127a5157716387a5277d4", "prev": "726eb2'
+     '48763a318a6a7b9290154adacbdfad34967abe46c881959219d638f3d1",'
+     ' "record_hash": "54f5e9597aa1e369282b767432c0ef0a1a332a67d06'
+     '4f9e6ce024d76c479cc3d", "step": 1}, {"digest": "1fd3655dd836'
+     '993f58bcc23ec828c247a65953e353a829de2ebed7be447722068843b3c7'
+     'f568a52cd50e5a31658d91866f28c85fc983e7e24cc6e8d43ede047f", "'
+     'link": "45196bb54cbd7338e3d2534c52aec900fdcf187d69bd17940f21'
+     'f717521cb909", "prev": "4be564194c4284e3d80e8bb05fc7115325c5'
+     '597e3fe127a5157716387a5277d4", "record_hash": "cb11efb22b8e8'
+     '72c98a57d49ca9a6de21f969e2472a511b994f03cb85b12f206", "step'
+     '": 2}], "errors": [], "genesis": "32ab912f8e7196201d84a456426'
+     'a51bdbe1ab24f2336e841e46ee53842084694", "head": "45196bb54cb'
+     'd7338e3d2534c52aec900fdcf187d69bd17940f21f717521cb909", "par'
+     'ams": ["a", "b"], "rule": "growth", "schema": 1, "steps": 3,'
+     ' "verdict": "pass"}'),
     ("shadow",
      ["shadow", "--steps", "2", "--cap", "5", "--params",
       "a,b,c", "--seed", "1"],
@@ -1518,6 +1646,11 @@ BAD_INPUTS = (
     ("empty-dups", ["dups", "{tmp}/empty.json"], 1),
     ("bad-cells-dups", ["dups", "{tmp}/badcells.json"], 1),
     ("traversal-dups", ["dups", "../sentinel.txt"], 1),
+    ("malformed-provenance", ["provenance", "{tmp}/malformed.json"], 1),
+    ("empty-provenance", ["provenance", "{tmp}/empty.json"], 1),
+    ("bad-cells-provenance", ["provenance", "{tmp}/badcells.json"], 1),
+    ("wrong-root-provenance", ["provenance", "{tmp}/wrongroot.json"], 1),
+    ("traversal-provenance", ["provenance", "../sentinel.txt"], 1),
 )
 
 
@@ -1647,7 +1780,7 @@ def _main(argv=None):
                                  "novelty", "do", "openness",
                                  "phylogeny", "manifest", "cli",
                                  "harden", "golden", "badinput",
-                                 "dups"])
+                                 "dups", "provenance"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1787,6 +1920,18 @@ def _main(argv=None):
             deps = parse_deps(args.deps, params)
             rep = duplicate_audit_run(args.steps, args.cap, params,
                                       args.rule, deps)
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "provenance":
+        params = [p.strip() for p in args.params.split(",")
+                  if p.strip()]
+        if args.paths:
+            path = safe_path(args.paths[0], must_exist=True)
+            rep = provenance_file(path, params, args.rule)
+        else:
+            deps = parse_deps(args.deps, params)
+            rep = provenance_run(args.steps, args.cap, params,
+                                 args.rule, deps)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
     if args.command == "golden":
@@ -2189,6 +2334,57 @@ def selftest():
     assert "error:" in _dups_err.getvalue()
     os.remove(_dpath)
     os.remove(_hpath)
+    # provenance chain
+    _, ph = simulate(2, 5, ["a", "b"])
+    prep = provenance_verify_history(ph, ["a", "b"], "growth")
+    assert prep["verdict"] == "pass" and prep["steps"] == 3
+    assert prep["head"] == prep["entries"][-1]["link"]
+    assert prep["entries"][0]["prev"] == prep["genesis"]
+    assert prep["entries"][1]["prev"] == prep["entries"][0]["link"]
+    assert provenance_run(2, 5, ["a", "b"]) == prep
+    rev = [dict(reversed(list(h.items()))) for h in ph]
+    assert provenance_verify_history(rev, ["a", "b"], "growth") == prep
+    bad_ph = json.loads(json.dumps(ph))
+    bad_ph[1]["cells"] = [["a"], ["a"]]
+    bprep = provenance_verify_history(bad_ph, ["a", "b"], "growth")
+    assert bprep["verdict"] == "fail"
+    assert bprep["errors"][0]["code"] == "state_digest"
+    assert provenance_verify_history(
+        ph, ["a"], "growth")["verdict"] == "fail"
+    bad_idx = json.loads(json.dumps(ph))
+    bad_idx[1]["step"] = 5
+    assert provenance_verify_history(
+        bad_idx, ["a", "b"], "growth")["verdict"] == "fail"
+    erep = provenance_verify_history([], ["a"], "growth")
+    assert erep["verdict"] == "fail"
+    assert erep["errors"][0]["code"] == "history_empty"
+    assert erep["head"] == erep["genesis"]
+    st = {"cells": [[], ["a"]], "params": ["a"],
+          "rule": "growth", "deps": {"a": []}}
+    srep = provenance_state_report(st)
+    assert srep["verdict"] == "pass" and srep["steps"] == 1
+    nan_ok = False
+    try:
+        provenance_canonical(float("nan"))
+    except ValueError:
+        nan_ok = True
+    assert nan_ok
+    _ppath = os.path.join(tempfile.gettempdir(),
+                          "life_zero_prov.jsonl")
+    with open(_ppath, "w", encoding="utf-8") as _pf:
+        for h in ph:
+            _pf.write(json.dumps(h) + "\n")
+    assert provenance_file(_ppath, ["a", "b"], "growth") == prep
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["provenance", "--steps", "2", "--cap", "5",
+                     "--params", "a,b"]) == 0
+        assert main(["provenance", _ppath, "--params", "a,b"]) == 0
+    _perr = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(_perr):
+        assert main(["provenance", _ppath + ".absent"]) == 1
+    assert "error:" in _perr.getvalue()
+    os.remove(_ppath)
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
@@ -2196,6 +2392,7 @@ def selftest():
     print("  determinism, lineage, journal, reversal, replay")
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
+    print("  provenance chain")
     return 0
 
 
