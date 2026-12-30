@@ -1795,6 +1795,7 @@ GOLDEN_CASES = (
      "manifest           Write or verify a manifest\n"
      "mapelites          Run MAP-Elites archive\n"
      "modes              Report mode counts\n"
+     "normalize          Normalize a state file\n"
      "novelty            Run novelty search\n"
      "openness           Report openness metrics\n"
      "parents            Select archive parents\n"
@@ -1914,6 +1915,9 @@ BAD_INPUTS = (
      "{tmp}/run.jsonl"], 1),
     ("replay-verify-traversal", ["replay-verify", "{tmp}/run.jsonl",
      "../sentinel.txt"], 1),
+    ("normalize-missing", ["normalize", "{tmp}/missing.json"], 1),
+    ("normalize-traversal", ["normalize", "../sentinel.txt"], 1),
+    ("normalize-bad-flag", ["normalize", "--nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2239,6 +2243,8 @@ COMMANDS = (
      "Run the chained audit ladder."),
     ("mapelites", "Run MAP-Elites archive",
      "Fill an archive with elite cells."),
+    ("normalize", "Normalize a state file",
+     "Canonicalize a state file."),
     ("novelty", "Run novelty search",
      "Score novelty against an archive."),
     ("do", "Run do-audit arms",
@@ -2410,6 +2416,15 @@ def _main(argv=None):
         cov = archive_coverage(archive)
         print("mapelites: %d elites, coverage %.3f" % (len(archive), cov))
         return 0
+    if args.command == "normalize":
+        path = safe_path(args.paths[0], must_exist=True) \
+            if args.paths else None
+        if path is None:
+            raise ValueError("normalize requires a path")
+        out_path = args.out
+        if args.paths and len(args.paths) > 1:
+            out_path = safe_path(args.paths[1], must_exist=False)
+        return normalize_state_file(path, out_path)
     if args.command == "novelty":
         import random as _r
         params = ["a", "b", "c"]
@@ -2703,6 +2718,38 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def normalize_state_data(data):
+    """Return a canonical copy of a state object."""
+    validate_state_data(data)
+    cells = sorted({tuple(sorted(c)) for c in data["cells"]})
+    params = sorted(set(data["params"]))
+    deps = {}
+    for k in sorted(data["deps"]):
+        deps[k] = sorted(set(data["deps"][k]))
+    for p in params:
+        deps.setdefault(p, [])
+    return {
+        "cells": [list(c) for c in cells],
+        "params": params,
+        "rule": data["rule"],
+        "deps": {k: deps[k] for k in sorted(deps)},
+    }
+
+
+def normalize_state_file(path, out_path=None):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    canon = normalize_state_data(data)
+    text = json.dumps(canon, sort_keys=True) + "\n"
+    if out_path:
+        with open(out_path, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("wrote", out_path)
+        return 0
+    sys.stdout.write(text)
+    return 0
 
 
 def replay_verify(run_path, journal_path):
