@@ -307,6 +307,29 @@ def evolve(generations, steps, cap, params, rule="growth", deps=None):
 
 STATE_SCHEMA = 1
 JOURNAL_SCHEMA = 1
+REPORT_SCHEMA = 1
+
+
+def atomic_write_text(path: str, text: str) -> None:
+    """Write text to path without leaving a partial file."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def atomic_write_json(path: str, data) -> dict:
+    text = json.dumps(data, sort_keys=True) + "\n"
+    atomic_write_text(path, text)
+    return data
 
 
 def save_state(path, cells, params, rule, deps):
@@ -317,8 +340,7 @@ def save_state(path, cells, params, rule, deps):
         "rule": rule,
         "deps": {k: sorted(v) for k, v in deps.items()},
     }
-    with open(path, "w") as f:
-        json.dump(data, f)
+    atomic_write_json(path, data)
     return data
 
 
@@ -357,6 +379,8 @@ def validate_state_data(data):
             and all(isinstance(x, str) for x in v)
             for k, v in raw_deps.items()):
         raise ValueError("state deps must map strings to string lists")
+    validate_deps({k: list(v) for k, v in raw_deps.items()},
+                  params)
     return data
 
 
@@ -367,6 +391,24 @@ def load_state(path):
     cells = [frozenset(c) for c in data["cells"]]
     deps = {k: set(v) for k, v in data["deps"].items()}
     return cells, data["params"], data["rule"], deps
+
+
+def validate_deps(deps, params) -> dict:
+    """Raise ValueError when deps are not valid for params."""
+    if not isinstance(deps, dict):
+        raise ValueError("deps must be a JSON object")
+    param_set = set(params)
+    for name, needs in deps.items():
+        if name not in param_set:
+            raise ValueError("unknown dep key: %r" % (name,))
+        if not isinstance(needs, (list, set, tuple)):
+            raise ValueError("deps for %r must be a list" % (name,))
+        for need in needs:
+            if not isinstance(need, str) or need not in param_set:
+                raise ValueError("unknown dependency: %r" % (need,))
+    for p in params:
+        deps.setdefault(p, [])
+    return deps
 
 
 def parse_deps(text, params):
@@ -386,7 +428,7 @@ def parse_deps(text, params):
         deps[name] = need
     for p in params:
         deps.setdefault(p, set())
-    return deps
+    return validate_deps(deps, params)
 
 
 def bar(value, width=20):
@@ -1002,9 +1044,7 @@ def read_run_history(path):
 
 
 def write_datum(path, digest):
-    with open(path, "w") as f:
-        json.dump({"sha256": digest}, f)
-        f.write("\n")
+    atomic_write_json(path, {"sha256": digest})
 
 
 def read_datum(path):
@@ -1765,6 +1805,8 @@ GOLDEN_CASES = (
      "ancestors          Report cell ancestors\n"
      "audit              Audit run metrics\n"
      "badinput           Run the bad-input harness\n"
+     "bench              Benchmark a small run\n"
+     "bundle             Build a reproducibility bundle\n"
      "cli                Report CLI hardening status\n"
      "commands           List registered commands\n"
      "datum              Write a derived datum file\n"
@@ -1777,8 +1819,10 @@ GOLDEN_CASES = (
      "golden             Run the golden corpus\n"
      "graph              Export lineage graph\n"
      "harden             Report CLI hardening status\n"
+     "help               Show command help\n"
      "ladder             Run the audit ladder\n"
      "lineage            Run with lineage tracking\n"
+     "lint               Lint the source file\n"
      "manifest           Write or verify a manifest\n"
      "mapelites          Run MAP-Elites archive\n"
      "modes              Report mode counts\n"
@@ -1802,6 +1846,7 @@ GOLDEN_CASES = (
      "tree               Export lineage tree\n"
      "validate-journal   Validate a journal file\n"
      "verify             Verify a run against a datum"),
+
     ("tree",
      ["tree", "--steps", "2", "--cap", "5", "--params", "a,b",
       "--seed", "0"],
@@ -1822,20 +1867,19 @@ GOLDEN_CASES = (
      "Options: global flags; run 'life_zero run --help'."),
     ("smoke",
      ["smoke"],
-     '{"checks": {"ancestors": true, "audit": true, "cli": true, '
-     '"commands": true, "datum": true, "diff": true, "do": true, '
-     '"dups": true, "explain": true, "fuzz": true, "graph": true, '
-     '"harden": true, "ladder": true, "lineage": true, "manifest": '
-     'true, "mapelites": true, "modes": true, "normalize": true, '
-     '"novelty": true, "openness": true, "param-coverage": true, '
-     '"parents": true, "phylogeny": true, "property": true, '
-     '"provenance": true, "replay-verify": true, "run": true, '
-     '"shadow": true, "summary": true, "sweep": true, '
-     '"trajectory": true, "tree": true, "validate-journal": true, '
-     '"verify": true}, "failures": [], "schema": 1, "verdict": '
-     '"pass"}'),
+     '{"checks": {"ancestors": true, "audit": true, "bench": true, "bundle'
+     '": true, "cli": true, "commands": true, "datum": true, "diff": true,'
+     ' "do": true, "dups": true, "explain": true, "fuzz": true, "graph": t'
+     'rue, "harden": true, "help": true, "ladder": true, "lineage": true, '
+     '"lint": true, "manifest": true, "mapelites": true, "modes": true, "n'
+     'ormalize": true, "novelty": true, "openness": true, "param-coverage"'
+     ': true, "parents": true, "phylogeny": true, "property": true, "prove'
+     'nance": true, "replay-verify": true, "run": true, "shadow": true, "s'
+     'ummary": true, "sweep": true, "trajectory": true, "tree": true, "val'
+     'idate-journal": true, "verify": true}, "failures": [], "schema": 1, '
+     '"verdict": "pass"}',
+    ),
 )
-
 
 BAD_FIXTURES = {
     "malformed.json": "{not json",
@@ -2353,6 +2397,14 @@ COMMANDS = (
      "Compare two runs and report first difference."),
     ("explain", "Explain one command",
      "Describe a registered command."),
+    ("help", "Show command help",
+     "List commands or describe one command."),
+    ("lint", "Lint the source file",
+     "Check line length and file ending."),
+    ("bench", "Benchmark a small run",
+     "Time a small simulation run."),
+    ("bundle", "Build a reproducibility bundle",
+     "Export a small run as a bundle."),
     ("smoke", "Run the command smoke test",
      "Run every registered command once."),
 )
@@ -2693,6 +2745,34 @@ def _main(argv=None):
         rep = replay_verify(run_path, journal_path)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "help":
+        if args.paths:
+            entry = command_explain(args.paths[0])
+            if args.json:
+                print(json.dumps(entry, sort_keys=True))
+            else:
+                print(command_explain_text(entry))
+            return 0
+        entries = command_entries()
+        if args.json:
+            print(json.dumps(
+                {"schema": REPORT_SCHEMA, "tool": "life_zero",
+                 "commands": entries}, sort_keys=True))
+        else:
+            print(command_list_text(entries))
+        return 0
+    if args.command == "lint":
+        rep = lint_report()
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "bench":
+        rep = bench_report()
+        print(json.dumps(rep, sort_keys=True))
+        return 0
+    if args.command == "bundle":
+        rep = bundle_report()
+        print(json.dumps(rep, sort_keys=True))
+        return 0
     if args.command == "commands":
         if args.paths:
             entry = command_explain(args.paths[0])
@@ -2899,6 +2979,10 @@ SMOKE_CASES = (
      0),
     ("diff", ["diff", "{tmp}/run.jsonl", "{tmp}/run.jsonl"], 0),
     ("explain", ["explain", "run"], 0),
+    ("help", ["help", "run"], 0),
+    ("lint", ["lint"], 0),
+    ("bench", ["bench"], 0),
+    ("bundle", ["bundle"], 0),
 )
 
 
@@ -3141,8 +3225,7 @@ def normalize_state_file(path, out_path=None):
     canon = normalize_state_data(data)
     text = json.dumps(canon, sort_keys=True) + "\n"
     if out_path:
-        with open(out_path, "w", encoding="utf-8") as f:
-            f.write(text)
+        atomic_write_text(out_path, text)
         print("wrote", out_path)
         return 0
     sys.stdout.write(text)
@@ -3226,6 +3309,50 @@ def doctor_report():
     verdict = "pass" if all(checks.values()) else "fail"
     return {"schema": 1, "checks": checks,
             "details": details, "verdict": verdict}
+
+
+def lint_report():
+    path = Path(__file__).resolve()
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    checks = {
+        "line_length": all(len(line) <= 79 for line in lines),
+        "trailing_space": all(
+            line == line.rstrip() for line in lines),
+        "final_line": bool(lines)
+        and lines[-1].strip() == "sys.exit(main())",
+    }
+    verdict = "pass" if all(checks.values()) else "fail"
+    return {"schema": REPORT_SCHEMA, "checks": checks,
+            "verdict": verdict}
+
+
+def bench_report(steps=2, cap=4, params=None):
+    if params is None:
+        params = ["a", "b"]
+    deps = default_deps(params)
+    start = time.perf_counter() if False else None
+    import time
+    start = time.perf_counter()
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_sim(steps, cap, params, "growth", deps=deps)
+    elapsed = time.perf_counter() - start
+    return {"schema": REPORT_SCHEMA,
+            "elapsed_seconds": round(elapsed, 6),
+            "verdict": "pass"}
+
+
+def bundle_report(steps=2, cap=4, params=None, rule="growth",
+                  seed=0):
+    if params is None:
+        params = ["a", "b"]
+    deps = default_deps(params)
+    cells, history = simulate(steps, cap, params, rule, deps=deps)
+    return {"schema": REPORT_SCHEMA, "steps": steps, "cap": cap,
+            "params": params, "rule": rule, "seed": seed,
+            "final_cells": [sorted(c) for c in cells],
+            "run_sha256": run_sha256(history),
+            "verdict": "pass"}
 
 
 def selftest():
