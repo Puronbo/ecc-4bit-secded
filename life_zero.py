@@ -201,6 +201,8 @@ def step(cells, params, rule, cap, deps=None, lineage=None, journal=None,
                 p for p in parents if p is not None)
         if journal is not None:
             journal.append({
+                "schema": JOURNAL_SCHEMA,
+                "schema_version": JOURNAL_SCHEMA,
                 "parents": [sorted(p) for p in parents if p is not None],
                 "out": sorted(r),
                 "rule": rule,
@@ -304,8 +306,16 @@ def evolve(generations, steps, cap, params, rule="growth", deps=None):
     return cells, all_hist
 
 
+STATE_SCHEMA = 1
+STATE_SCHEMA_VERSION = STATE_SCHEMA
+JOURNAL_SCHEMA = 1
+JOURNAL_SCHEMA_VERSION = JOURNAL_SCHEMA
+
+
 def save_state(path, cells, params, rule, deps):
     data = {
+        "schema": STATE_SCHEMA,
+        "schema_version": STATE_SCHEMA,
         "cells": [sorted(c) for c in cells],
         "params": params,
         "rule": rule,
@@ -322,6 +332,16 @@ def validate_state_data(data):
     for key in ("cells", "params", "rule", "deps"):
         if key not in data:
             raise ValueError("state missing field: %s" % key)
+    for key in ("schema", "schema_version"):
+        if key in data:
+            version = data[key]
+            if (not isinstance(version, int)
+                    or isinstance(version, bool)
+                    or version < 0
+                    or version > STATE_SCHEMA):
+                raise ValueError(
+                    "state schema version is not supported: %r"
+                    % (version,))
     raw_cells = data["cells"]
     if not isinstance(raw_cells, list) or not all(
             isinstance(c, list)
@@ -3007,6 +3027,20 @@ def validate_journal(path):
                     isinstance(x, str) for x in outs):
                 errors.append({"line": i, "code": "bad_out"})
                 continue
+            _bad_schema = False
+            for key in ("schema", "schema_version"):
+                if key in obj:
+                    version = obj[key]
+                    if (not isinstance(version, int)
+                            or isinstance(version, bool)
+                            or version < 0
+                            or version > JOURNAL_SCHEMA):
+                        errors.append(
+                            {"line": i, "code": "bad_schema"})
+                        _bad_schema = True
+                        break
+            if _bad_schema:
+                continue
             parents = obj.get("parents")
             if parents is not None and (not isinstance(parents, list)
                     or not all(isinstance(p, list)
@@ -3078,6 +3112,8 @@ def normalize_state_data(data):
     for p in params:
         deps.setdefault(p, [])
     return {
+        "schema": STATE_SCHEMA,
+        "schema_version": STATE_SCHEMA,
         "cells": [list(c) for c in cells],
         "params": params,
         "rule": data["rule"],
@@ -3243,6 +3279,21 @@ def selftest():
     replayed, events = replay(jpath)
     assert replayed and events
     assert frozenset(["a"]) in replayed
+    assert all(e.get("schema") == JOURNAL_SCHEMA
+               for e in ex3["journal"])
+    assert all(e.get("schema_version") == JOURNAL_SCHEMA_VERSION
+               for e in ex3["journal"])
+    # validate bad schema version in journal
+    _jbad = os.path.join(tempfile.gettempdir(),
+                         "life_zero_bad_schema.jsonl")
+    with open(_jbad, "w", encoding="utf-8") as _jf:
+        _jf.write(json.dumps(
+            {"schema_version": 99, "out": ["a"]}) + "\n")
+    _jrep = validate_journal(_jbad)
+    assert _jrep["verdict"] == "fail"
+    assert any(e.get("code") == "bad_schema"
+               for e in _jrep["errors"])
+    os.remove(_jbad)
     os.remove(jpath)
     # generations
     with contextlib.redirect_stdout(io.StringIO()):
@@ -3258,6 +3309,18 @@ def selftest():
     save_state(path, a1, params, "growth", default_deps(params))
     lc, lp, lr, ld = load_state(path)
     assert lc == a1 and lp == params and lr == "growth"
+    with open(path, encoding="utf-8") as _sf:
+        _sdata = json.load(_sf)
+    assert _sdata.get("schema") == STATE_SCHEMA
+    assert _sdata.get("schema_version") == STATE_SCHEMA_VERSION
+    _bad_sv = False
+    try:
+        validate_state_data(
+            {"cells": [], "params": ["a"], "rule": "growth",
+             "deps": {"a": []}, "schema_version": 99})
+    except ValueError:
+        _bad_sv = True
+    assert _bad_sv
     os.remove(path)
     # import/export run and visual
     buf = io.StringIO()
