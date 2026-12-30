@@ -1811,6 +1811,7 @@ GOLDEN_CASES = (
      "shadow             Compare adaptive and neutral pruning\n"
      "summary            Summarize a run history\n"
      "sweep              Sweep cap and step values\n"
+     "trajectory         Track cell trajectories\n"
      "tree               Export lineage tree\n"
      "validate-journal   Validate a journal file\n"
      "verify             Verify a run against a datum"),
@@ -1936,6 +1937,9 @@ BAD_INPUTS = (
     ("param-coverage-missing", ["param-coverage", "{tmp}/missing.json"], 1),
     ("param-coverage-traversal", ["param-coverage", "../sentinel.txt"], 1),
     ("param-coverage-bad-flag", ["param-coverage", "--nope"], 2),
+    ("trajectory-missing", ["trajectory", "{tmp}/missing.json"], 1),
+    ("trajectory-traversal", ["trajectory", "../sentinel.txt"], 1),
+    ("trajectory-bad-flag", ["trajectory", "--nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2299,6 +2303,8 @@ COMMANDS = (
      "Sensitivity sweep over caps and steps."),
     ("fuzz", "Fuzz parser inputs",
      "Deterministic parser fuzzing."),
+    ("trajectory", "Track cell trajectories",
+     "Track each cell across run steps."),
     ("tree", "Export lineage tree",
      "Export the lineage tree as JSON."),
     ("selftest-coverage", "Selftest coverage self-check",
@@ -2590,6 +2596,14 @@ def _main(argv=None):
         rep = fuzz_parser_report(args.seed, args.cases)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "trajectory":
+        path = safe_path(args.paths[0], must_exist=True) \
+            if args.paths else None
+        if path is None:
+            raise ValueError("trajectory requires a path")
+        rep = trajectory_report(path)
+        print(json.dumps(rep, sort_keys=True))
+        return 0
     if args.command == "tree":
         params = [p.strip() for p in args.params.split(",")
                   if p.strip()]
@@ -2784,6 +2798,25 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def trajectory_report(path):
+    """Track each cell's presence across run steps."""
+    history = read_run_history(path)
+    if not history:
+        raise ValueError("run history is empty")
+    traj = {}
+    for idx, h in enumerate(history):
+        cells = {tuple(sorted(c)) for c in h.get("cells", [])}
+        for c in cells:
+            traj.setdefault(c, []).append(idx)
+    rows = []
+    for cell in sorted(traj):
+        rows.append({"cell": list(cell),
+                     "steps": traj[cell],
+                     "count": len(traj[cell])})
+    return {"schema": 1, "steps": len(history),
+            "trajectories": rows, "verdict": "pass"}
 
 
 def param_coverage_report(path):
