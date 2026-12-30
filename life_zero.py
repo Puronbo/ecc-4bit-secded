@@ -2475,7 +2475,7 @@ def build_parser():
                         dest="lint_strict")
     parser.add_argument("--fix", action="store_true",
                         dest="lint_fix")
-    parser.add_argument("--ignore", nargs="*", default=None,
+    parser.add_argument("--ignore", action="append", default=None,
                         dest="lint_ignore")
     parser.add_argument("--workers", type=int, default=1,
                         dest="lint_workers")
