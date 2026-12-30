@@ -1755,6 +1755,12 @@ GOLDEN_CASES = (
      '"count": 2, "rule": "growth", "schema": 1, "seed": 0, '
      '"steps_values": [4, 8], "verdict": "sensitive", '
      '"verdicts": {"plateau": 1, "underpowered": 1}}'),
+    ("fuzz",
+     ["fuzz", "--seed", "0", "--cases", "4"],
+     '{"cases": 4, "checks": 32, "failures": [], "max_len": 4096, '
+     '"schema": 1, "seed": 0, "targets": {"audit": 4, "bytes": 12, '
+     '"cli": 4, "history": 4, "replay": 4, "state": 4}, '
+     '"verdict": "pass"}'),
     ("shadow",
      ["shadow", "--steps", "2", "--cap", "5", "--params",
       "a,b,c", "--seed", "1"],
@@ -1845,6 +1851,8 @@ BAD_INPUTS = (
     ("large-grid-sweep",
      ["sweep", "--step-values", "1,2,3,4,5,6,7,8,9",
       "--cap-values", "1,2,3,4,5,6,7,8"], 1),
+    ("bad-cases-fuzz", ["fuzz", "--cases", "0"], 2),
+    ("bad-cases-fuzz-str", ["fuzz", "--cases", "abc"], 2),
 )
 
 
@@ -1962,6 +1970,189 @@ def bad_input_harness(cases=None):
     return report
 
 
+FUZZ_SCHEMA = 1
+FUZZ_MAX_LEN = 4096
+FUZZ_CLEAN_ERRORS = (OSError, ValueError, KeyError, IndexError,
+                     TypeError, RecursionError)
+FUZZ_CORPUS = (
+    "",
+    "   ",
+    "{",
+    "[",
+    "{not json",
+    "[1, 2",
+    "{}garbage",
+    "\ufeff{}",
+    "null",
+    "true",
+    "123",
+    "\"text\"",
+    "{\"cells\": null}",
+    "{\"cells\": [[1]]}",
+    "{\"cells\": [[\"a\"]], \"params\": \"a\"}",
+    "{\"cells\": [[\"a\"]], \"params\": [\"a\"], "
+    "\"rule\": \"x\", \"deps\": {}}",
+    "{\"cells\": [[\"a\"]], \"params\": [\"a\"], "
+    "\"rule\": \"growth\", \"deps\": []}",
+    "{\"step\": 0, \"cells\": [[\"a\"]]}",
+    "{\"out\": [\"a\"]}\nnot json\n",
+    "[{\"step\": 0, \"cells\": [[\"a\"]]}]extra",
+    "{\"cells\": [[\"a\"]], \"params\": [\"a\"], "
+    "\"rule\": \"growth\", \"deps\": {\"a\": [\"a\"]}}",
+    "{\"cells\": [[\"a\"]], \"params\": [\"a\", \"a\"], "
+    "\"rule\": \"growth\", \"deps\": {}}",
+    "{\"cells\": [[\"a\"], [\"a\"]], \"params\": [\"a\"], "
+    "\"rule\": \"growth\", \"deps\": {}}",
+    "{\"cells\": [[\"a\"]], \"params\": [\"a\"], "
+    "\"rule\": \"growth\", \"deps\": {\"a\": []}}",
+    "[{\"step\": 0, \"cells\": [[\"a\"]], "
+    "\"metrics\": {}, \"digest\": \"x\"}]",
+    "{\"out\": [\"a\"]}\n",
+    "{\"cells\": [], \"params\": [], \"rule\": \"union\", "
+    "\"deps\": {}}",
+) + ("[" * 1200 + "]" * 1200,)
+FUZZ_RAW = (
+    b"\xff\xfe\x00",
+    b"{\"cells\": []}\x00",
+    b"\xef\xbb\xbf{}",
+)
+FUZZ_TOKENS = ("{", "}", "[", "]", "\"", "\\", ",", ":",
+               "\n", "\x00", "\ufeff", "NaN", "Infinity",
+               "1e999", "null", "true", "0", "-1", "a", "..")
+
+
+def _fuzz_num(seed, index, salt, n):
+    data = "life_zero.fuzz.v1|%s|%s|%s|%s" % (seed, index,
+                                               salt, n)
+    digest = hashlib.sha256(data.encode("ascii")).digest()
+    return int.from_bytes(digest[:8], "big") % n
+
+
+def fuzz_mutate(seed, index, max_len=FUZZ_MAX_LEN):
+    base = FUZZ_CORPUS[_fuzz_num(seed, index, "base",
+                                 len(FUZZ_CORPUS))]
+    op = _fuzz_num(seed, index, "op", 5)
+    text = base
+    if op == 0:
+        cut = _fuzz_num(seed, index, "cut", len(text) + 1)
+        text = text[:cut]
+    elif op == 1 and text:
+        a = _fuzz_num(seed, index, "a", len(text))
+        b = _fuzz_num(seed, index, "b", len(text))
+        lo, hi = min(a, b), max(a, b)
+        text = text[:lo] + text[hi:]
+    elif op == 2:
+        tok = FUZZ_TOKENS[_fuzz_num(seed, index, "tok",
+                                    len(FUZZ_TOKENS))]
+        at = _fuzz_num(seed, index, "at", len(text) + 1)
+        text = text[:at] + tok + text[at:]
+    elif op == 3 and text:
+        at = _fuzz_num(seed, index, "dup", len(text) + 1)
+        width = _fuzz_num(seed, index, "w", 8) + 1
+        text = text[:at] + text[at:at + width] + text[at:]
+    elif op == 4:
+        tok = FUZZ_TOKENS[_fuzz_num(seed, index, "add",
+                                    len(FUZZ_TOKENS))]
+        text = text + tok
+    return text[:max_len]
+
+
+def _fuzz_argv(seed, index, path):
+    cmds = ("dups", "provenance", "parents")
+    cmd = cmds[_fuzz_num(seed, index, "cmd", len(cmds))]
+    kind = _fuzz_num(seed, index, "kind", 4)
+    if kind == 0:
+        return [cmd, path]
+    if kind == 1:
+        return [cmd, path, "--params", "a,b"]
+    if kind == 2:
+        return [cmd, path, "--rule", "nope"]
+    return [cmd, path, "--nope"]
+
+
+def fuzz_cli_ok(code, out, err):
+    if code not in (0, 1, 2):
+        return False
+    if "Traceback" in out or "Traceback" in err:
+        return False
+    if code == 2 and "error:" not in err:
+        return False
+    if code == 1 and "error:" not in err:
+        try:
+            json.loads(out)
+        except ValueError:
+            return False
+    return True
+
+
+def _fuzz_fail(index, target, exc, text):
+    return {"index": index, "target": target,
+            "error": type(exc).__name__,
+            "input": str(text)[:80]}
+
+
+def fuzz_parser_report(seed=0, cases=64, max_len=FUZZ_MAX_LEN):
+    if cases < 1:
+        raise ValueError("fuzz cases must be >= 1")
+    if max_len < 1 or max_len > 65536:
+        raise ValueError("fuzz max_len out of range")
+    failures = []
+    checks = 0
+    targets = {"history": 0, "audit": 0, "state": 0,
+               "replay": 0, "cli": 0, "bytes": 0}
+    parsers = (("history", read_run_history),
+               ("audit", load_audit_input),
+               ("state", load_state),
+               ("replay", replay))
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "case.dat")
+        for i in range(cases):
+            text = fuzz_mutate(seed, i, max_len)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            for name, fn in parsers:
+                checks += 1
+                targets[name] += 1
+                try:
+                    fn(path)
+                except FUZZ_CLEAN_ERRORS:
+                    pass
+                except BaseException as e:
+                    failures.append(_fuzz_fail(i, name, e, text))
+            argv = _fuzz_argv(seed, i, path)
+            checks += 1
+            targets["cli"] += 1
+            shown = repr([x if x != path else "<path>"
+                          for x in argv])
+            try:
+                code, out, err = run_cli_capture(argv)
+            except BaseException as e:
+                failures.append(_fuzz_fail(i, "cli", e, shown))
+            else:
+                if not fuzz_cli_ok(code, out, err):
+                    failures.append({
+                        "index": i, "target": "cli",
+                        "error": "contract", "input": shown[:80],
+                    })
+        for j, raw in enumerate(FUZZ_RAW):
+            with open(path, "wb") as f:
+                f.write(raw)
+            for name, fn in parsers:
+                checks += 1
+                targets["bytes"] += 1
+                try:
+                    fn(path)
+                except FUZZ_CLEAN_ERRORS:
+                    pass
+                except BaseException as e:
+                    failures.append(_fuzz_fail(
+                        cases + j, name + ":bytes", e, repr(raw)))
+    return {"schema": FUZZ_SCHEMA, "seed": seed, "cases": cases,
+            "max_len": max_len, "checks": checks,
+            "targets": targets, "failures": failures,
+            "verdict": "pass" if not failures else "fail"}
+
+
 def _main(argv=None):
     parser = argparse.ArgumentParser(
         prog="life_zero", allow_abbrev=False,
@@ -1975,7 +2166,7 @@ def _main(argv=None):
                                  "phylogeny", "manifest", "cli",
                                  "harden", "golden", "badinput",
                                  "dups", "provenance", "parents",
-                                 "sweep"])
+                                 "sweep", "fuzz"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -2015,6 +2206,8 @@ def _main(argv=None):
                         type=int_list(0, 1000000), default=None)
     parser.add_argument("--cap-values",
                         type=int_list(0, 1000000), default=None)
+    parser.add_argument("--cases", type=bounded_int(1, 5000),
+                        default=64)
     args = parser.parse_args(argv)
     if args.command == "selftest":
         return selftest()
@@ -2179,6 +2372,10 @@ def _main(argv=None):
         return 0 if rep["verdict"] == "pass" else 1
     if args.command == "badinput":
         rep = bad_input_harness()
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "fuzz":
+        rep = fuzz_parser_report(args.seed, args.cases)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
     if args.command in ("cli", "harden"):
@@ -2690,6 +2887,25 @@ def selftest():
                      "1,2,3,4,5,6,7,8,9", "--cap-values",
                      "1,2,3,4,5,6,7,8"]) == 1
     assert "error:" in _swe.getvalue()
+    # parser fuzzing
+    _fz = fuzz_parser_report(0, 12)
+    assert _fz["verdict"] == "pass", _fz["failures"]
+    assert _fz["cases"] == 12 and _fz["checks"] > 12
+    assert _fz["failures"] == []
+    assert fuzz_parser_report(0, 12) == _fz
+    assert fuzz_mutate(0, 0) == fuzz_mutate(0, 0)
+    assert len(fuzz_mutate(1, 5, 16)) <= 16
+    assert fuzz_parser_report(3, 1)["verdict"] == "pass"
+    assert fuzz_cli_ok(0, "", "") and not fuzz_cli_ok(1, "", "")
+    assert not fuzz_cli_ok(0, "Traceback", "")
+    _fzerr = False
+    try:
+        fuzz_parser_report(0, 0)
+    except ValueError:
+        _fzerr = True
+    assert _fzerr
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["fuzz", "--seed", "0", "--cases", "4"]) == 0
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
@@ -2697,7 +2913,8 @@ def selftest():
     print("  determinism, lineage, journal, reversal, replay")
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
-    print("  provenance chain, parent selection, sweep")
+    print("  provenance chain, parent selection, sweep, "
+          "parser fuzzing")
     return 0
 
 
@@ -2713,7 +2930,8 @@ def main(argv=None):
     except (argparse.ArgumentError, argparse.ArgumentTypeError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+    except (OSError, ValueError, KeyError, IndexError, TypeError,
+            RecursionError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1
 
