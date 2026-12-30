@@ -1811,6 +1811,7 @@ GOLDEN_CASES = (
      "summary            Summarize a run history\n"
      "sweep              Sweep cap and step values\n"
      "tree               Export lineage tree\n"
+     "validate-journal   Validate a journal file\n"
      "verify             Verify a run against a datum"),
     ("tree",
      ["tree", "--steps", "2", "--cap", "5", "--params", "a,b",
@@ -1926,6 +1927,11 @@ BAD_INPUTS = (
     ("graph-bad-steps", ["graph", "--steps", "abc"], 2),
     ("graph-bad-cap", ["graph", "--cap", "-1"], 2),
     ("graph-bad-rule", ["graph", "--rule", "nope"], 2),
+    ("validate-journal-missing", ["validate-journal",
+     "{tmp}/missing.json"], 1),
+    ("validate-journal-traversal", ["validate-journal",
+     "../sentinel.txt"], 1),
+    ("validate-journal-bad-flag", ["validate-journal", "--nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2235,6 +2241,8 @@ COMMANDS = (
      "Assert core invariants and exit 0 on success."),
     ("datum", "Write a derived datum file",
      "Derive a datum from a run journal."),
+    ("validate-journal", "Validate a journal file",
+     "Validate journal event schema."),
     ("verify", "Verify a run against a datum",
      "Compare a run to a stored datum."),
     ("audit", "Audit run metrics",
@@ -2377,6 +2385,14 @@ def _main(argv=None):
         run_path = safe_path(args.paths[0], must_exist=True)
         datum_path = safe_path(args.paths[1], must_exist=False)
         return write_datum_from_run(run_path, datum_path)
+    if args.command == "validate-journal":
+        path = safe_path(args.paths[0], must_exist=True) \
+            if args.paths else None
+        if path is None:
+            raise ValueError("validate-journal requires a path")
+        rep = validate_journal(path)
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command == "verify":
         run_path = safe_path(args.paths[0], must_exist=True)
         datum_path = safe_path(args.paths[1], must_exist=True)
@@ -2754,6 +2770,42 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def validate_journal(path):
+    """Validate a journal file's events."""
+    errors = []
+    events = []
+    with open(path, encoding="utf-8") as f:
+        for i, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError as e:
+                errors.append({"line": i, "code": "json",
+                               "detail": str(e)})
+                continue
+            if not isinstance(obj, dict):
+                errors.append({"line": i, "code": "not_object"})
+                continue
+            outs = obj.get("out")
+            if not isinstance(outs, list) or not all(
+                    isinstance(x, str) for x in outs):
+                errors.append({"line": i, "code": "bad_out"})
+                continue
+            parents = obj.get("parents")
+            if parents is not None and (not isinstance(parents, list)
+                    or not all(isinstance(p, list)
+                               and all(isinstance(x, str) for x in p)
+                               for p in parents)):
+                errors.append({"line": i, "code": "bad_parents"})
+                continue
+            events.append(obj)
+    return {"schema": 1, "events": len(events),
+            "errors": errors,
+            "verdict": "pass" if not errors else "fail"}
 
 
 def lineage_dot(steps=4, cap=8, params=None, rule="growth",
