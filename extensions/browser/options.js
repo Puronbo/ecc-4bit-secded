@@ -1,5 +1,6 @@
 import { modeLabel, normalizeMode } from './codec-utils.js';
 
+const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
 
 function setStatus(message, ok) {
@@ -9,7 +10,7 @@ function setStatus(message, ok) {
 
 (async () => {
   try {
-    const { mode } = await chrome.storage.sync.get('mode');
+    const { mode } = await api.storage.sync.get('mode');
     $('mode').value = normalizeMode(mode);
   } catch (err) {
     setStatus(err.message, false);
@@ -19,7 +20,7 @@ function setStatus(message, ok) {
 $('save').addEventListener('click', async () => {
   const mode = normalizeMode($('mode').value);
   try {
-    await chrome.storage.sync.set({ mode });
+    await api.storage.sync.set({ mode });
     $('mode').value = mode;
     setStatus(`Saved default mode: ${modeLabel(mode)}.`, true);
   } catch (err) {

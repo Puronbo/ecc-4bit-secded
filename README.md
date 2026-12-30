@@ -1,6 +1,6 @@
 # ECC
 
-Try the live demo: https://ecc-web-demo-u98wjf-preview.freebuff.site
+Try the live demo: https://ecc-web-demo-u98wjf.freebuff.site
 
 A small C library and command-line tool with two SECDED codes.
 
@@ -16,7 +16,7 @@ code. The exact bit order and test vectors are in [SPEC.md](SPEC.md).
 
 ## Try it
 
-- **Web demo**: open https://ecc-web-demo-u98wjf-preview.freebuff.site. It
+- **Web demo**: open https://ecc-web-demo-u98wjf.freebuff.site. It
   works offline after the first load and can be installed as an app. All data
   stays in your browser; nothing is uploaded.
 - **npm package**: `npm install ecc-secded` gives the ES module, the CommonJS

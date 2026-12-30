@@ -3,6 +3,7 @@ import {
   modeLabel, normalizeMode, readHeader, repairMode, toHex,
 } from './codec-utils.js';
 
+const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
 
 function setStatus(message, ok) {
@@ -12,7 +13,7 @@ function setStatus(message, ok) {
 
 (async () => {
   try {
-    const { pending } = await chrome.storage.session.get('pending');
+    const { pending } = await api.storage.session.get('pending');
     if (!pending) {
       setStatus('No pending action.', false);
       return;

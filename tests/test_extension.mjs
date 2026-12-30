@@ -62,7 +62,7 @@ for (const [size, path] of Object.entries(manifest.icons)) {
 for (const page of ['popup.html', 'options.html', 'result.html']) {
   const html = readFileSync(join(ext, page), 'utf8');
   assert.ok(!/<script(?![^>]*\bsrc=)/i.test(html), `inline script in ${page}`);
-  assert.ok(html.includes('https://ecc-web-demo-u98wjf-preview.freebuff.site'), `demo link in ${page}`);
+  assert.ok(html.includes('https://ecc-web-demo-u98wjf.freebuff.site'), `demo link in ${page}`);
   assert.ok(html.includes('rel="noopener noreferrer"'), `noopener link in ${page}`);
   assert.ok(html.includes('Nothing is uploaded'), `privacy note in ${page}`);
 }
@@ -79,6 +79,12 @@ for (const script of ['background.js', 'popup.js', 'options.js', 'result.js', 'c
   assert.ok(!/\beval\s*\(/.test(source), `eval in ${script}`);
   assert.ok(!/new\s+Function\b/.test(source), `Function constructor in ${script}`);
   assert.ok(!/document\.write\b/.test(source), `document.write in ${script}`);
+}
+
+for (const script of ['background.js', 'popup.js', 'options.js', 'result.js']) {
+  const source = readFileSync(join(ext, script), 'utf8');
+  assert.ok(source.includes('globalThis.browser ?? globalThis.chrome'), `api shim in ${script}`);
+  assert.ok(!/\bchrome\./.test(source), `unshimmed chrome API in ${script}`);
 }
 
 const background = readFileSync(join(ext, 'background.js'), 'utf8');

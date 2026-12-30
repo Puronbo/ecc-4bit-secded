@@ -2,6 +2,7 @@ import {
   correctionSummary, fromHex, modeLabel, normalizeMode, toHex,
 } from './codec-utils.js';
 
+const api = globalThis.browser ?? globalThis.chrome;
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const $ = (id) => document.getElementById(id);
 
@@ -64,7 +65,7 @@ function summaryText(action, result) {
 
 (async () => {
   try {
-    const { mode } = await chrome.storage.sync.get('mode');
+    const { mode } = await api.storage.sync.get('mode');
     $('mode').value = normalizeMode(mode);
   } catch (err) {
     // Keep the default 4-bit mode if storage is unavailable.
