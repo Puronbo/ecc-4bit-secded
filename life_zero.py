@@ -1268,6 +1268,92 @@ def openness_report(steps=12, cap=20, params=None, rule="growth",
     }
 
 
+SWEEP_SCHEMA = 1
+SWEEP_MAX_CELLS = 64
+DEFAULT_STEP_VALUES = (2, 4, 6, 8)
+DEFAULT_CAP_VALUES = (5, 8, 12)
+
+
+def int_list(lo, hi):
+    def parse(text):
+        parts = [p.strip() for p in text.split(",") if p.strip()]
+        if not parts:
+            raise argparse.ArgumentTypeError(
+                "must be a non-empty list")
+        vals = []
+        for p in parts:
+            if not re.fullmatch(r"-?(?:0|[1-9][0-9]*)", p):
+                raise argparse.ArgumentTypeError(
+                    "must be plain integers, got %r" % p)
+            v = int(p)
+            if v < lo or v > hi:
+                raise argparse.ArgumentTypeError(
+                    "must be in [%d, %d], got %d" % (lo, hi, v))
+            vals.append(v)
+        return vals
+    return parse
+
+
+def sweep_report(step_values, cap_values, params=None, rule="growth",
+                 seed=0, baseline_steps=None, baseline_cap=None):
+    if params is None:
+        params = list(PARAMS)
+    try:
+        s_vals = sorted({int(x) for x in step_values})
+        c_vals = sorted({int(x) for x in cap_values})
+    except (TypeError, ValueError):
+        raise ValueError("sweep values must be integers")
+    if not s_vals or not c_vals:
+        raise ValueError("sweep values must not be empty")
+    if s_vals[0] < 0 or c_vals[0] < 0:
+        raise ValueError("sweep values must be >= 0")
+    if len(s_vals) * len(c_vals) > SWEEP_MAX_CELLS:
+        raise ValueError(
+            "sweep grid too large: %d cells (max %d)"
+            % (len(s_vals) * len(c_vals), SWEEP_MAX_CELLS))
+    if baseline_steps is None:
+        baseline_steps = s_vals[len(s_vals) // 2]
+    if baseline_cap is None:
+        baseline_cap = c_vals[len(c_vals) // 2]
+    b_rep = openness_report(baseline_steps, baseline_cap, params,
+                            rule, seed)
+    cells = []
+    counts = {}
+    for s in s_vals:
+        for c in c_vals:
+            rep = openness_report(s, c, params, rule, seed)
+            v = rep["verdict"]
+            counts[v] = counts.get(v, 0) + 1
+            cells.append({
+                "steps": s,
+                "cap": c,
+                "verdict": v,
+                "novelty_slope": rep["novelty_slope"],
+                "excess_slope": rep["excess_slope"],
+                "archive_coverage": rep["archive_coverage"],
+            })
+    if len(counts) == 1:
+        only = next(iter(counts))
+        sweep_verdict = ("underpowered" if only == "underpowered"
+                         else "stable")
+    else:
+        sweep_verdict = "sensitive"
+    return {
+        "schema": SWEEP_SCHEMA,
+        "steps_values": s_vals,
+        "cap_values": c_vals,
+        "seed": seed,
+        "rule": rule,
+        "baseline": {"steps": baseline_steps,
+                     "cap": baseline_cap,
+                     "verdict": b_rep["verdict"]},
+        "cells": cells,
+        "verdicts": counts,
+        "count": len(cells),
+        "verdict": sweep_verdict,
+    }
+
+
 def phylogenetic_diversity(lineage, extant=None):
     """Count distinct lineage edges kept by the extant cells."""
     alive = set(extant) if extant is not None else set(lineage.keys())
@@ -1656,6 +1742,19 @@ GOLDEN_CASES = (
      '"parents": [{"cell": ["a", "b"], "fitness": 2, "key": [2, 2]}, '
      '{"cell": ["a"], "fitness": 1, "key": [1, 2]}], "schema": 1, '
      '"seed": 0, "verdict": "pass"}'),
+    ("sweep",
+     ["sweep", "--step-values", "4,8", "--cap-values", "8",
+      "--params", "a,b", "--seed", "0", "--steps", "4",
+      "--cap", "8"],
+     '{"baseline": {"cap": 8, "steps": 4, "verdict": '
+     '"underpowered"}, "cap_values": [8], "cells": [{"archive_'
+     'coverage": 0.125, "cap": 8, "excess_slope": 0.0, "novelty_'
+     'slope": 0.0, "steps": 4, "verdict": "underpowered"}, '
+     '{"archive_coverage": 0.125, "cap": 8, "excess_slope": 0.0, '
+     '"novelty_slope": 0.0, "steps": 8, "verdict": "plateau"}], '
+     '"count": 2, "rule": "growth", "schema": 1, "seed": 0, '
+     '"steps_values": [4, 8], "verdict": "sensitive", '
+     '"verdicts": {"plateau": 1, "underpowered": 1}}'),
     ("shadow",
      ["shadow", "--steps", "2", "--cap", "5", "--params",
       "a,b,c", "--seed", "1"],
@@ -1737,6 +1836,15 @@ BAD_INPUTS = (
      ["parents", "{tmp}/emptyarchive.json"], 1),
     ("bad-count-parents", ["parents", "--count", "0"], 2),
     ("bad-k-parents", ["parents", "--k", "0"], 2),
+    ("bad-step-values-sweep",
+     ["sweep", "--step-values", "a,b"], 2),
+    ("empty-step-values-sweep",
+     ["sweep", "--step-values", ","], 2),
+    ("negative-cap-sweep",
+     ["sweep", "--cap-values", "5,-1"], 2),
+    ("large-grid-sweep",
+     ["sweep", "--step-values", "1,2,3,4,5,6,7,8,9",
+      "--cap-values", "1,2,3,4,5,6,7,8"], 1),
 )
 
 
@@ -1866,7 +1974,8 @@ def _main(argv=None):
                                  "novelty", "do", "openness",
                                  "phylogeny", "manifest", "cli",
                                  "harden", "golden", "badinput",
-                                 "dups", "provenance", "parents"])
+                                 "dups", "provenance", "parents",
+                                 "sweep"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1902,6 +2011,10 @@ def _main(argv=None):
                         default=2)
     parser.add_argument("--mode", default="rank",
                         choices=list(PARENT_MODES))
+    parser.add_argument("--step-values",
+                        type=int_list(0, 1000000), default=None)
+    parser.add_argument("--cap-values",
+                        type=int_list(0, 1000000), default=None)
     args = parser.parse_args(argv)
     if args.command == "selftest":
         return selftest()
@@ -2038,6 +2151,19 @@ def _main(argv=None):
             rep = parents_run(args.steps, args.cap, params, args.rule,
                               args.count, args.mode, args.seed, args.k,
                               deps)
+        print(json.dumps(rep, sort_keys=True))
+        return 0
+    if args.command == "sweep":
+        params = [p.strip() for p in args.params.split(",")
+                  if p.strip()]
+        sv = args.step_values
+        if sv is None:
+            sv = list(DEFAULT_STEP_VALUES)
+        cv = args.cap_values
+        if cv is None:
+            cv = list(DEFAULT_CAP_VALUES)
+        rep = sweep_report(sv, cv, params, args.rule, args.seed,
+                           args.steps, args.cap)
         print(json.dumps(rep, sort_keys=True))
         return 0
     if args.command == "golden":
@@ -2528,6 +2654,42 @@ def selftest():
         assert main(["parents", _pst + ".absent"]) == 1
     assert "error:" in _perr2.getvalue()
     os.remove(_pst)
+    # cap/step sensitivity sweep
+    _sw = sweep_report([2, 4], [5, 8], params, "growth", 0, 4, 8)
+    assert _sw["verdict"] in ("stable", "sensitive", "underpowered")
+    assert _sw["count"] == 4 and len(_sw["cells"]) == 4
+    assert sweep_report([2, 4], [5, 8], params, "growth", 0, 4,
+                        8) == _sw
+    assert _sw["cells"] == sorted(
+        _sw["cells"], key=lambda x: (x["steps"], x["cap"]))
+    assert sweep_report([4, 2, 2], [8, 5], params, "growth", 0, 4,
+                        8) == _sw
+    assert _sw["baseline"]["steps"] == 4
+    assert _sw["baseline"]["cap"] == 8
+    _swu = sweep_report([2], [5], params, "growth", 0, 2, 5)
+    assert _swu["verdict"] == "underpowered" and _swu["count"] == 1
+    _swerr = False
+    try:
+        sweep_report(list(range(9)), list(range(8)), params)
+    except ValueError:
+        _swerr = True
+    assert _swerr
+    _swerr2 = False
+    try:
+        sweep_report([], [5], params)
+    except ValueError:
+        _swerr2 = True
+    assert _swerr2
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["sweep", "--step-values", "2,4",
+                     "--cap-values", "5,8"]) == 0
+    _swe = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(_swe):
+        assert main(["sweep", "--step-values",
+                     "1,2,3,4,5,6,7,8,9", "--cap-values",
+                     "1,2,3,4,5,6,7,8"]) == 1
+    assert "error:" in _swe.getvalue()
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
@@ -2535,7 +2697,7 @@ def selftest():
     print("  determinism, lineage, journal, reversal, replay")
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
-    print("  provenance chain, parent selection")
+    print("  provenance chain, parent selection, sweep")
     return 0
 
 
