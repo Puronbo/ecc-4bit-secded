@@ -14,6 +14,8 @@ Commands:
   python3 life_zero.py do [options]
   python3 life_zero.py openness [options]
   python3 life_zero.py phylogeny [options]
+  python3 life_zero.py golden [--out PATH]
+  python3 life_zero.py badinput
 
 Options:
   --steps N        number of steps (default 6)
@@ -46,7 +48,9 @@ import json
 import os
 import random
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 PARAMS = ["being", "space", "time", "energy", "life", "mind"]
@@ -306,7 +310,13 @@ def replay(path):
                 events.append(json.loads(line))
     cells = [frozenset()]
     for e in events:
-        c = frozenset(e.get("out", []))
+        if not isinstance(e, dict):
+            raise ValueError("replay event must be a JSON object")
+        outs = e.get("out", [])
+        if not isinstance(outs, list) or not all(
+                isinstance(x, str) for x in outs):
+            raise ValueError("replay out must be a list of strings")
+        c = frozenset(outs)
         if c not in cells:
             cells.append(c)
     return cells, events
@@ -338,9 +348,33 @@ def save_state(path, cells, params, rule, deps):
 def load_state(path):
     with open(path) as f:
         data = json.load(f)
-    cells = [frozenset(c) for c in data["cells"]]
-    deps = {k: set(v) for k, v in data["deps"].items()}
-    return cells, data["params"], data["rule"], deps
+    if not isinstance(data, dict):
+        raise ValueError("state must be a JSON object")
+    for key in ("cells", "params", "rule", "deps"):
+        if key not in data:
+            raise ValueError("state missing field: %s" % key)
+    raw_cells = data["cells"]
+    if not isinstance(raw_cells, list) or not all(
+            isinstance(c, list)
+            and all(isinstance(x, str) for x in c)
+            for c in raw_cells):
+        raise ValueError("state cells must be a list of string lists")
+    params = data["params"]
+    if not isinstance(params, list) or not all(
+            isinstance(x, str) for x in params):
+        raise ValueError("state params must be a list of strings")
+    rule = data["rule"]
+    if not isinstance(rule, str) or rule not in RULES:
+        raise ValueError("state rule is not supported: %r" % (rule,))
+    raw_deps = data["deps"]
+    if not isinstance(raw_deps, dict) or not all(
+            isinstance(k, str) and isinstance(v, list)
+            and all(isinstance(x, str) for x in v)
+            for k, v in raw_deps.items()):
+        raise ValueError("state deps must map strings to string lists")
+    cells = [frozenset(c) for c in raw_cells]
+    deps = {k: set(v) for k, v in raw_deps.items()}
+    return cells, params, rule, deps
 
 
 def parse_deps(text, params):
@@ -1240,6 +1274,223 @@ def cli_hardening():
     return report
 
 
+GOLDEN_CASES = (
+    ("run-basic",
+     ["run", "--steps", "2", "--cap", "5", "--params", "a,b"],
+     "params: ['a', 'b']\n"
+     "rule: growth cap: 5\n"
+     "start: [[]] {'cells': 1, 'distinct': 1, 'coverage': 0.0, "
+     "'diversity': 1.0}\n"
+     "step 1 (2 cells): [[], ['a']] {'cells': 2, 'distinct': 2, "
+     "'coverage': 0.5, 'diversity': 1.0}\n"
+     "step 2 (3 cells): [[], ['a'], ['a', 'b']] {'cells': 3, "
+     "'distinct': 3, 'coverage': 1.0, 'diversity': 1.0}\n"
+     "digest: 1fd3655dd836993f58bc"
+     "c23ec828c247a65953e3"
+     "53a829de2ebed7be4477"
+     "22068843b3c7f568a52c"
+     "d50e5a31658d91866f28"
+     "c85fc983e7e24cc6e8d4"
+     "3ede047f"),
+    ("modes",
+     ["modes", "--steps", "3", "--cap", "5", "--params",
+      "a,b,c"],
+     "modes: {'change': 3, 'novelty': 3, 'complexity': 3, "
+     "'ecology': 4, 'steps': 3}"),
+    ("phylogeny",
+     ["phylogeny", "--steps", "4", "--cap", "6", "--params",
+      "a,b,c", "--seed", "0"],
+     '{"pd": 3, "pd_neutral": 3, "excess_pd": 0, '
+     '"pd_per_lineage": 0.75, "neutral_per_lineage": 0.75, '
+     '"extant": 4, "nodes": 4, "verdict": "same branching"}'),
+    ("openness",
+     ["openness", "--steps", "8", "--cap", "8", "--params",
+      "a,b,c", "--seed", "0"],
+     '{"steps": 8, "novelty_curve": [2, 1, 1, 0, 0, 0, 0, 0], '
+     '"neutral_curve": [2, 1, 1, 0, 0, 0, 0, 0], '
+     '"archive_curve": [0, 1, 1, 1, 0, 0, 0, 0, 0], '
+     '"novelty_slope": 0.0, "neutral_slope": 0.0, '
+     '"excess_slope": 0.0, "archive_coverage": 0.188, '
+     '"max_depth": 3, "verdict": "plateau"}'),
+    ("novelty", ["novelty", "--seed", "0"],
+     "novelty: 0.458 added=True archive=1"),
+    ("shadow",
+     ["shadow", "--steps", "2", "--cap", "5", "--params",
+      "a,b,c", "--seed", "1"],
+     "shadow comparison\n"
+     "steps: 2 cap: 5 rule: growth\n"
+     "adaptive (fitness prune): {'cells': 3, 'distinct': 3, "
+     "'coverage': 0.667, 'diversity': 1.0}\n"
+     "neutral (random prune):   {'cells': 3, 'distinct': 3, "
+     "'coverage': 0.667, 'diversity': 1.0}\n"
+     "adaptive activity: 3\n"
+     "neutral activity:   3\n"
+     "excess activity:    0\n"
+     "verdict: no difference"),
+)
+
+
+BAD_FIXTURES = {
+    "malformed.json": "{not json",
+    "empty.json": "",
+    "wrongroot.json": "[1, 2, 3]",
+    "badcells.json":
+        '{"cells": "bad", "params": ["a"], '
+        '"rule": "growth", "deps": {}}',
+    "baddeps.json":
+        '{"cells": [[]], "params": ["a"], '
+        '"rule": "growth", "deps": []}',
+    "badrule.json":
+        '{"cells": [[]], "params": ["a"], '
+        '"rule": "nope", "deps": {}}',
+    "badjournal.jsonl": '{"out": ["a"]}\nnot json\n',
+    "bad_event.jsonl": '{"out": ["a"]}\n[1, 2]\n',
+    "badmanifest.json": '{"schema_version": 99, "tool": {}}',
+    "listmanifest.json": '[1, 2, 3]',
+}
+
+BAD_INPUTS = (
+    ("unknown-command", ["frobnicate"], 2),
+    ("bad-int-steps", ["run", "--steps", "abc"], 2),
+    ("bad-range-cap", ["run", "--cap", "-1"], 2),
+    ("bad-rule", ["run", "--rule", "nope"], 2),
+    ("unknown-flag", ["run", "--nope"], 2),
+    ("missing-load", ["run", "--load", "{tmp}/missing.json"], 2),
+    ("directory-load", ["run", "--load", "{tmp}/adir"], 1),
+    ("malformed-load", ["run", "--load", "{tmp}/malformed.json"], 1),
+    ("empty-load", ["run", "--load", "{tmp}/empty.json"], 1),
+    ("wrong-root-load", ["run", "--load", "{tmp}/wrongroot.json"], 1),
+    ("bad-cells-load", ["run", "--load", "{tmp}/badcells.json"], 1),
+    ("bad-deps-load", ["run", "--load", "{tmp}/baddeps.json"], 1),
+    ("bad-rule-load", ["run", "--load", "{tmp}/badrule.json"], 1),
+    ("malformed-replay",
+     ["run", "--replay", "{tmp}/badjournal.jsonl"], 1),
+    ("bad-event-replay",
+     ["run", "--replay", "{tmp}/bad_event.jsonl"], 1),
+    ("bad-manifest",
+     ["verify", "{tmp}/run.jsonl", "{tmp}/datum.json",
+      "--manifest", "{tmp}/badmanifest.json"], 1),
+    ("list-manifest",
+     ["verify", "{tmp}/run.jsonl", "{tmp}/datum.json",
+      "--manifest", "{tmp}/listmanifest.json"], 1),
+    ("traversal-out", ["run", "--out", "../sentinel.txt"], 2),
+)
+
+
+def normalize_output(text):
+    lines = [ln.rstrip() for ln in
+             text.replace("\r\n", "\n").split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def run_cli_capture(argv):
+    out = io.StringIO()
+    err = io.StringIO()
+    with contextlib.redirect_stdout(out), \
+            contextlib.redirect_stderr(err):
+        code = main(list(argv))
+    return (code, normalize_output(out.getvalue()),
+            normalize_output(err.getvalue()))
+
+
+def golden_snapshot(cases=None):
+    rows = []
+    for name, argv, _ in cases or GOLDEN_CASES:
+        code, out, err = run_cli_capture(argv)
+        rows.append({"name": name, "argv": list(argv),
+                     "code": code, "stdout": out})
+    return rows
+
+
+def _first_diff(actual, expected):
+    a = actual.split("\n")
+    b = expected.split("\n")
+    for i in range(max(len(a), len(b))):
+        x = a[i] if i < len(a) else "<missing>"
+        y = b[i] if i < len(b) else "<missing>"
+        if x != y:
+            return {"line": i + 1, "expected": y, "actual": x}
+    return {"line": 0, "expected": "", "actual": ""}
+
+
+def golden_corpus(cases=None):
+    report = {"checks": {}, "mismatches": [], "verdict": "pass"}
+    for name, argv, expected in cases or GOLDEN_CASES:
+        code, out, err = run_cli_capture(argv)
+        want = normalize_output(expected)
+        ok = (code == 0 and out == want)
+        report["checks"][name] = ok
+        if not ok:
+            diff = _first_diff(out, want)
+            diff["name"] = name
+            diff["code"] = code
+            report["mismatches"].append(diff)
+            report["verdict"] = "fail"
+    return report
+
+
+def _subprocess_bad(box):
+    proc = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve()),
+         "run", "--load", "malformed.json"],
+        cwd=str(box), capture_output=True, text=True, timeout=20)
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def bad_input_harness(cases=None):
+    report = {"checks": {}, "failures": [], "verdict": "pass"}
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        box = root / "sandbox"
+        box.mkdir()
+        sentinel = root / "sentinel.txt"
+        sentinel.write_text("keep\n", encoding="utf-8")
+        for name, text in BAD_FIXTURES.items():
+            (box / name).write_text(text, encoding="utf-8")
+        (box / "adir").mkdir()
+        run_path = str(box / "run.jsonl")
+        datum_path = str(box / "datum.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_sim(1, 3, ["a"], "growth", out=run_path)
+            write_datum_from_run(run_path, datum_path)
+        for name, argv, want in cases or BAD_INPUTS:
+            real = [a.replace("{tmp}", str(box)) for a in argv]
+            old = None
+            if name == "traversal-out":
+                old = os.getcwd()
+                os.chdir(str(box))
+            try:
+                code, out, err = run_cli_capture(real)
+            finally:
+                if old is not None:
+                    os.chdir(old)
+            ok = (code == want and "error:" in err
+                  and "Traceback" not in err
+                  and "Traceback" not in out)
+            if name == "traversal-out":
+                ok = ok and sentinel.read_text(
+                    encoding="utf-8") == "keep\n"
+            report["checks"][name] = ok
+            if not ok:
+                report["failures"].append(
+                    {"name": name, "code": code, "want": want,
+                     "stderr": err[:200]})
+                report["verdict"] = "fail"
+        if cases is None:
+            code, out, err = _subprocess_bad(box)
+            ok = (code == 1 and "error:" in err
+                  and "Traceback" not in err and out == "")
+            report["checks"]["subprocess-clean"] = ok
+            if not ok:
+                report["failures"].append(
+                    {"name": "subprocess-clean", "code": code,
+                     "want": 1, "stderr": err[:200]})
+                report["verdict"] = "fail"
+    return report
+
+
 def _main(argv=None):
     parser = argparse.ArgumentParser(
         prog="life_zero", allow_abbrev=False,
@@ -1251,7 +1502,7 @@ def _main(argv=None):
                                  "property", "ladder", "mapelites",
                                  "novelty", "do", "openness",
                                  "phylogeny", "manifest", "cli",
-                                 "harden"])
+                                 "harden", "golden", "badinput"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1381,6 +1632,21 @@ def _main(argv=None):
                                args.rule, args.seed)
         print(json.dumps(rep))
         return 0
+    if args.command == "golden":
+        if args.out:
+            text = json.dumps(golden_snapshot(), sort_keys=True,
+                              indent=2) + "\n"
+            with open(args.out, "w", encoding="utf-8") as f:
+                f.write(text)
+            print("wrote", args.out)
+            return 0
+        rep = golden_corpus()
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "badinput":
+        rep = bad_input_harness()
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command in ("cli", "harden"):
         import json as _j
         print(_j.dumps(cli_hardening()))
@@ -1689,12 +1955,36 @@ def selftest():
     assert "error:" in _ebuf3.getvalue()
     with contextlib.redirect_stdout(io.StringIO()):
         assert main(["cli"]) == 0
+    greport = golden_corpus()
+    assert greport["verdict"] == "pass"
+    assert all(greport["checks"].values())
+    assert len(greport["checks"]) == len(GOLDEN_CASES)
+    _tamper = (("tamper", ["novelty", "--seed", "0"], "wrong"),)
+    assert golden_corpus(_tamper)["verdict"] == "fail"
+    breport = bad_input_harness()
+    assert breport["verdict"] == "pass"
+    assert all(breport["checks"].values())
+    assert len(breport["checks"]) == len(BAD_INPUTS) + 1
+    _tamper_bad = (("tamper", ["frobnicate"], 0),)
+    assert bad_input_harness(_tamper_bad)["verdict"] == "fail"
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["golden"]) == 0
+        assert main(["badinput"]) == 0
+    _gtmp = os.path.join(tempfile.gettempdir(),
+                         "life_zero_golden.json")
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["golden", "--out", _gtmp]) == 0
+    with open(_gtmp, encoding="utf-8") as _gf:
+        _snap = json.load(_gf)
+    assert any(e["name"] == "run-basic" for e in _snap)
+    os.remove(_gtmp)
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
     print("  rules, deps, fitness, prune, metrics, step")
     print("  determinism, lineage, journal, reversal, replay")
     print("  generations, caching, save/load, visual, train, grid")
+    print("  golden corpus, bad-input harness")
     return 0
 
 
