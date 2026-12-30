@@ -15,6 +15,7 @@ import hashlib
 import io
 import itertools
 import json
+import fnmatch
 import os
 import platform
 import random
@@ -2472,6 +2473,12 @@ def build_parser():
                         dest="lint_changed_files")
     parser.add_argument("--strict", action="store_true",
                         dest="lint_strict")
+    parser.add_argument("--fix", action="store_true",
+                        dest="lint_fix")
+    parser.add_argument("--ignore", nargs="*", default=None,
+                        dest="lint_ignore")
+    parser.add_argument("--workers", type=int, default=1,
+                        dest="lint_workers")
     parser.add_argument("--cases", type=bounded_int(1, 5000),
                         default=64)
     parser.add_argument("--json", action="store_true")
@@ -2787,9 +2794,32 @@ def _main(argv=None):
                              or [])
         if getattr(args, "lint_changed", False):
             changed_files.extend(_git_changed_python_files())
+        # config file support
+        config = None
+        for candidate in (".life_zero.json", "life_zero.json"):
+            cfg_path = Path(candidate)
+            if cfg_path.is_file():
+                try:
+                    config = json.loads(
+                        cfg_path.read_text(encoding="utf-8"))
+                except Exception:
+                    config = None
+                break
+        if config and isinstance(config, dict):
+            lint_cfg = config.get("lint", {})
+            if not args.root and lint_cfg.get("root"):
+                args.root = lint_cfg["root"]
+            if not lint_paths and lint_cfg.get("paths"):
+                lint_paths.extend(lint_cfg["paths"])
+            if not getattr(args, "lint_ignore", None) and \
+                    lint_cfg.get("ignore"):
+                args.lint_ignore = lint_cfg["ignore"]
         rep = lint_report(root=args.root, paths=lint_paths,
                           changed_files=changed_files or None,
-                          strict=getattr(args, "lint_strict", False))
+                          strict=getattr(args, "lint_strict", False),
+                          ignore=getattr(args, "lint_ignore", None),
+                          fix=getattr(args, "lint_fix", False),
+                          workers=getattr(args, "lint_workers", 1))
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
     if args.command == "bench":
@@ -3377,9 +3407,29 @@ def _directory_python_files(directory):
     return sorted(Path(directory).rglob("*.py"))
 
 
+def _lint_ignored(path, patterns, base=None):
+    """Return True if path matches one of the ignore patterns."""
+    if not patterns:
+        return False
+    name = path.name
+    text = str(path)
+    if base is not None:
+        try:
+            text = str(path.relative_to(base))
+        except ValueError:
+            pass
+    for pat in patterns:
+        if not pat:
+            continue
+        if fnmatch.fnmatch(name, pat) or fnmatch.fnmatch(text, pat):
+            return True
+    return False
+
+
 def lint_report(root=None, paths=None, path=None, files=None,
                 file=None, roots=None, changed_files=None,
-                strict=False):
+                strict=False, ignore=None, fix=False,
+                workers=1):
     items = []
     if isinstance(root, (list, tuple, set, frozenset)):
         items.extend(root)
@@ -3401,9 +3451,21 @@ def lint_report(root=None, paths=None, path=None, files=None,
         items.append(Path(__file__).resolve().parent)
     found = []
     seen = set()
+    collected_ignore = []
     for item in items:
         resolved = safe_path(str(item), must_exist=True)
         p = Path(resolved)
+        if p.is_dir():
+            ignore_file = p / ".life_zeroignore"
+            if ignore_file.is_file():
+                try:
+                    for line in ignore_file.read_text(
+                            encoding="utf-8").splitlines():
+                        line = line.strip()
+                        if line and not line.startswith("#"):
+                            collected_ignore.append(line)
+                except Exception:
+                    pass
         if p.is_file():
             key = str(p)
             if key not in seen:
@@ -3417,59 +3479,111 @@ def lint_report(root=None, paths=None, path=None, files=None,
                     found.append(q)
         else:
             raise ValueError("not a file or directory: %r" % (item,))
+    if ignore or collected_ignore:
+        base = Path.cwd()
+        combined = list(ignore or []) + collected_ignore
+        found = [p for p in found
+                 if not _lint_ignored(p, combined, base)]
     files = found
     rules = ("line_length", "trailing_space", "final_line", "syntax")
-    checks = {rule: True for rule in rules}
-    failures = []
-    summary = {rule: 0 for rule in rules}
-    for path in files:
+
+    def _lint_one(path):
+        failed = {rule: False for rule in rules}
+        failures_local = []
+        summary_local = {rule: 0 for rule in rules}
+        fixed_local = []
         try:
             source = path.read_text(encoding="utf-8")
-            lines = source.splitlines()
         except Exception as exc:
-            checks.update({rule: False for rule in rules})
-            failures.append({"path": str(path), "line": 1,
-                            "rule": "read", "message": str(exc)})
-            continue
-        failed = {rule: False for rule in rules}
+            return {"path": path, "read_error": True, "exc": exc,
+                    "failed": failed, "failures": [
+                        {"path": str(path), "line": 1,
+                         "rule": "read", "message": str(exc)}],
+                    "summary": summary_local, "fixed": fixed_local}
+        if fix:
+            new_source = "\n".join(
+                line.rstrip() for line in source.splitlines())
+            if new_source and not new_source.endswith("\n"):
+                new_source += "\n"
+            if new_source != source:
+                try:
+                    path.write_text(new_source, encoding="utf-8")
+                    fixed_local.append(str(path))
+                    source = new_source
+                except Exception:
+                    pass
+        lines = source.splitlines()
         for number, line in enumerate(lines, 1):
             if len(line) > 79:
                 failed["line_length"] = True
-                summary["line_length"] += 1
-                failures.append({"path": str(path), "line": number,
-                                "rule": "line_length"})
+                summary_local["line_length"] += 1
+                failures_local.append(
+                    {"path": str(path), "line": number,
+                     "rule": "line_length"})
         for number, line in enumerate(lines, 1):
             if line != line.rstrip():
                 failed["trailing_space"] = True
-                summary["trailing_space"] += 1
-                failures.append({"path": str(path), "line": number,
-                                "rule": "trailing_space"})
+                summary_local["trailing_space"] += 1
+                failures_local.append(
+                    {"path": str(path), "line": number,
+                     "rule": "trailing_space"})
         final_ok = bool(lines) and lines[-1].strip() == \
             "sys.exit(main())"
         if not final_ok:
             failed["final_line"] = True
-            summary["final_line"] += 1
-            failures.append({"path": str(path),
-                            "line": (len(lines) if lines else 1),
-                            "rule": "final_line"})
+            summary_local["final_line"] += 1
+            failures_local.append(
+                {"path": str(path),
+                 "line": (len(lines) if lines else 1),
+                 "rule": "final_line"})
         try:
             compile(source, str(path), "exec")
         except SyntaxError as exc:
             failed["syntax"] = True
-            summary["syntax"] += 1
-            failures.append({"path": str(path),
-                            "line": (exc.lineno or 1),
-                            "rule": "syntax",
-                            "message": str(exc)})
+            summary_local["syntax"] += 1
+            failures_local.append(
+                {"path": str(path),
+                 "line": (exc.lineno or 1), "rule": "syntax",
+                 "message": str(exc)})
+        return {"path": path, "read_error": False, "exc": None,
+                "failed": failed, "failures": failures_local,
+                "summary": summary_local, "fixed": fixed_local}
+
+    results = []
+    if workers and int(workers) > 1:
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(
+                max_workers=int(workers)) as executor:
+            for result in executor.map(_lint_one, files):
+                results.append(result)
+    else:
+        for item in files:
+            results.append(_lint_one(item))
+    checks = {rule: True for rule in rules}
+    failures = []
+    summary = {rule: 0 for rule in rules}
+    fixed_files = []
+    for result in results:
+        if result.get("read_error"):
+            checks.update({rule: False for rule in rules})
+            failures.extend(result["failures"])
+            continue
+        failed = result["failed"]
+        failures.extend(result["failures"])
         for rule in rules:
+            summary[rule] += result["summary"][rule]
             if failed[rule]:
                 checks[rule] = False
+        fixed_files.extend(result.get("fixed", []))
     verdict = "pass" if (files and all(checks.values())) else "fail"
     if not files:
         verdict = "pass" if not strict else "fail"
-    return {"schema": REPORT_SCHEMA, "checks": checks,
-            "failures": failures, "summary": summary,
-            "verdict": verdict}
+    report = {"schema": REPORT_SCHEMA, "checks": checks,
+              "failures": failures, "summary": summary,
+              "verdict": verdict}
+    if fix:
+        report["fixed"] = fixed_files
+    return report
 
 
 def bench_report(steps=2, cap=4, params=None):
