@@ -86,6 +86,18 @@ test. Build with `sh tools/build_wasm.sh` when Emscripten is installed, then
 run `node bindings/wasm/test_wasm.mjs`. The build script also packs the
 generated wasm binary into `site/wasm/chunks` for the web demo.
 
+## Error handling limits
+
+- Each code corrects one bit and detects two bits per codeword.
+- A three-bit error can be miscorrected to a wrong value. ECC alone cannot tell.
+- Files with a header carry a CRC-32 over the payload. After decode, the
+  decoder hashes the result and reports a bad content hash on mismatch. This
+  catches a miscorrection, but only when a header is present.
+- The header itself is not ECC-protected. A damaged header causes rejection,
+  not correction.
+- Raw format cannot tell real trailing zeros from padding. Use buffer or
+  rawlen format when the original size matters.
+
 ## Release automation
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`. The workflow builds
