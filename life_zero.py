@@ -1857,6 +1857,11 @@ BAD_FIXTURES = {
     "badjournal.jsonl": '{"out": ["a"]}\nnot json\n',
     "bad_event.jsonl": '{"out": ["a"]}\n[1, 2]\n',
     "badmanifest.json": '{"schema_version": 99, "tool": {}}',
+    "badschema.json":
+        '{"cells": [[]], "params": ["a"], '
+        '"rule": "growth", "deps": {}, "schema_version": 99}',
+    "badschema-journal.jsonl":
+        '{"schema_version": 99, "out": ["a"]}\n',
     "listmanifest.json": '[1, 2, 3]',
     "emptyarchive.json":
         '{"cells": [], "params": ["a"], '
@@ -1877,6 +1882,15 @@ BAD_INPUTS = (
     ("bad-cells-load", ["run", "--load", "{tmp}/badcells.json"], 1),
     ("bad-deps-load", ["run", "--load", "{tmp}/baddeps.json"], 1),
     ("bad-rule-load", ["run", "--load", "{tmp}/badrule.json"], 1),
+    ("bad-schema-load", ["run", "--load", "{tmp}/badschema.json"], 1),
+    ("bad-schema-normalize",
+     ["normalize", "{tmp}/badschema.json"], 1),
+    ("bad-schema-dups", ["dups", "{tmp}/badschema.json"], 1),
+    ("bad-schema-parents", ["parents", "{tmp}/badschema.json"], 1),
+    ("bad-schema-provenance",
+     ["provenance", "{tmp}/badschema.json"], 1),
+    ("bad-schema-journal",
+     ["validate-journal", "{tmp}/badschema-journal.jsonl"], 1),
     ("malformed-replay",
      ["run", "--replay", "{tmp}/badjournal.jsonl"], 1),
     ("bad-event-replay",
@@ -2051,9 +2065,14 @@ def bad_input_harness(cases=None):
             finally:
                 if old is not None:
                     os.chdir(old)
-            ok = (code == want and "error:" in err
-                  and "Traceback" not in err
-                  and "Traceback" not in out)
+            if name == "bad-schema-journal":
+                ok = (code == want and "bad_schema" in out
+                      and "Traceback" not in err
+                      and "Traceback" not in out)
+            else:
+                ok = (code == want and "error:" in err
+                      and "Traceback" not in err
+                      and "Traceback" not in out)
             if name == "traversal-out":
                 ok = ok and sentinel.read_text(
                     encoding="utf-8") == "keep\n"
