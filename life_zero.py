@@ -1782,6 +1782,7 @@ GOLDEN_CASES = (
      "cli                Report CLI hardening status\n"
      "commands           List registered commands\n"
      "datum              Write a derived datum file\n"
+     "diff               Compare two run histories\n"
      "do                 Run do-audit arms\n"
      "doctor             Run the health report\n"
      "dups               Audit duplicate cells\n"
@@ -1904,6 +1905,10 @@ BAD_INPUTS = (
     ("tree-bad-steps", ["tree", "--steps", "abc"], 2),
     ("tree-bad-cap", ["tree", "--cap", "-1"], 2),
     ("tree-bad-rule", ["tree", "--rule", "nope"], 2),
+    ("diff-missing", ["diff", "{tmp}/missing.json",
+     "{tmp}/run.jsonl"], 1),
+    ("diff-traversal", ["diff", "../sentinel.txt",
+     "{tmp}/run.jsonl"], 1),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2265,6 +2270,8 @@ COMMANDS = (
      "Aggregate health checks into one verdict."),
     ("commands", "List registered commands",
      "List all registered commands."),
+    ("diff", "Compare two run histories",
+     "Compare two runs and report first difference."),
     ("explain", "Explain one command",
      "Describe a registered command."),
 )
@@ -2520,6 +2527,14 @@ def _main(argv=None):
         rep = selftest_coverage_report()
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["status"] == "pass" else 1
+    if args.command == "diff":
+        if len(args.paths) < 2:
+            raise ValueError("diff requires two paths")
+        left = safe_path(args.paths[0], must_exist=True)
+        right = safe_path(args.paths[1], must_exist=True)
+        rep = diff_runs(left, right)
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command == "commands":
         if args.paths:
             entry = command_explain(args.paths[0])
@@ -2673,6 +2688,29 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def diff_runs(path_a, path_b):
+    """Compare two run histories and report first difference."""
+    ha = read_run_history(path_a)
+    hb = read_run_history(path_b)
+    first = None
+    maxn = max(len(ha), len(hb))
+    for i in range(maxn):
+        a = ha[i] if i < len(ha) else None
+        b = hb[i] if i < len(hb) else None
+        if a != b:
+            first = {"step": i,
+                     "left": a,
+                     "right": b}
+            break
+    identical = (first is None)
+    return {"schema": 1,
+            "steps_left": len(ha),
+            "steps_right": len(hb),
+            "identical": identical,
+            "first_difference": first,
+            "verdict": "pass" if identical else "fail"}
 
 
 def doctor_report():
