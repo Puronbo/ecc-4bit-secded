@@ -1822,7 +1822,7 @@ GOLDEN_CASES = (
      "help               Show command help\n"
      "ladder             Run the audit ladder\n"
      "lineage            Run with lineage tracking\n"
-     "lint               Lint all Python files\n"
+     "lint               Lint Python files\n"
      "manifest           Write or verify a manifest\n"
      "mapelites          Run MAP-Elites archive\n"
      "modes              Report mode counts\n"
@@ -2399,8 +2399,8 @@ COMMANDS = (
      "Describe a registered command."),
     ("help", "Show command help",
      "List commands or describe one command."),
-    ("lint", "Lint all Python files",
-     "Check line length and file ending recursively."),
+    ("lint", "Lint Python files",
+     "Check line length and file ending in a root or paths."),
     ("bench", "Benchmark a small run",
      "Time a small simulation run."),
     ("bundle", "Build a reproducibility bundle",
@@ -2457,6 +2457,15 @@ def build_parser():
                         type=int_list(0, 1000000), default=None)
     parser.add_argument("--cap-values",
                         type=int_list(0, 1000000), default=None)
+    parser.add_argument("--root", default=None)
+    parser.add_argument("--lint-paths", nargs="*", default=None,
+                        dest="lint_paths")
+    parser.add_argument("--path", nargs="*", default=None,
+                        dest="lint_path")
+    parser.add_argument("--file", nargs="*", default=None,
+                        dest="lint_file")
+    parser.add_argument("--files", nargs="*", default=None,
+                        dest="lint_files")
     parser.add_argument("--cases", type=bounded_int(1, 5000),
                         default=64)
     parser.add_argument("--json", action="store_true")
@@ -2762,7 +2771,13 @@ def _main(argv=None):
             print(command_list_text(entries))
         return 0
     if args.command == "lint":
-        rep = lint_report()
+        lint_paths = list(args.paths or [])
+        for attr in ("lint_paths", "lint_path", "lint_file",
+                     "lint_files"):
+            value = getattr(args, attr, None)
+            if value:
+                lint_paths.extend(value)
+        rep = lint_report(root=args.root, paths=lint_paths)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
     if args.command == "bench":
@@ -3311,14 +3326,54 @@ def doctor_report():
             "details": details, "verdict": verdict}
 
 
-def lint_report(root=None):
-    if root is None:
-        root = Path(__file__).resolve().parent
-    root = Path(root)
-    if root.is_file():
-        files = [root]
-    else:
-        files = sorted(root.rglob("*.py"))
+def lint_report(root=None, paths=None, path=None, files=None,
+                file=None, roots=None, changed_files=None):
+    # Collect one or more roots or individual Python files. A list passed
+    # as ``root`` is treated as a list of paths for convenience.
+    if isinstance(root, (list, tuple, set, frozenset)):
+        if paths is None:
+            paths = list(root)
+        else:
+            paths = list(root) + list(paths)
+        root = None
+    collected_roots = []
+    if roots is not None:
+        if isinstance(roots, (str, os.PathLike, Path)):
+            collected_roots.append(roots)
+        else:
+            collected_roots.extend(roots)
+    if root is not None:
+        collected_roots.append(root)
+    path_values = []
+    for value in (paths, path, files, file, changed_files):
+        if value is None:
+            continue
+        if isinstance(value, (str, os.PathLike, Path)):
+            path_values.append(value)
+        else:
+            path_values.extend(value)
+    if not collected_roots and not path_values:
+        collected_roots.append(Path(__file__).resolve().parent)
+    found = []
+    seen = set()
+    for item in collected_roots + path_values:
+        resolved = safe_path(str(item), must_exist=True)
+        p = Path(resolved)
+        if p.is_file():
+            if p.suffix == ".py":
+                key = str(p)
+                if key not in seen:
+                    seen.add(key)
+                    found.append(p)
+        elif p.is_dir():
+            for q in sorted(p.rglob("*.py")):
+                key = str(q)
+                if key not in seen:
+                    seen.add(key)
+                    found.append(q)
+        else:
+            raise ValueError("not a file or directory: %r" % (item,))
+    files = found
     checks = {"line_length": True, "trailing_space": True,
               "final_line": True}
     for path in files:
