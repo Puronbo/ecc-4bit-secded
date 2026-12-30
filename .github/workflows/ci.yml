@@ -40,6 +40,8 @@ jobs:
         run: node tests/test_vectors.mjs
       - name: Run extension checks
         run: node tests/test_extension.mjs
+      - name: Check extension packages
+        run: python3 tests/test_extension_package.py
       - name: Run web PWA checks
         run: node site/test_pwa.mjs
       - name: Check binding copies are in sync

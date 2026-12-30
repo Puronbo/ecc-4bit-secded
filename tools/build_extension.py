@@ -26,16 +26,24 @@ FILES = [
 ]
 
 
+def add(zf, path, arcname):
+    if not os.path.exists(path):
+        raise SystemExit(f"missing extension file: {arcname}")
+    with open(path, "rb") as f:
+        data = f.read()
+    info = zipfile.ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o644 << 16
+    zf.writestr(info, data)
+
+
 def build(name, manifest_path):
     os.makedirs(DIST, exist_ok=True)
     out = os.path.join(DIST, name)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for rel in FILES:
-            path = os.path.join(SRC, rel)
-            if not os.path.exists(path):
-                raise SystemExit(f"missing extension file: {rel}")
-            zf.write(path, rel)
-        zf.write(os.path.join(SRC, manifest_path), "manifest.json")
+            add(zf, os.path.join(SRC, rel), rel)
+        add(zf, os.path.join(SRC, manifest_path), "manifest.json")
     with zipfile.ZipFile(out) as zf:
         manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
     print(f"{name}: {len(FILES) + 1} files, {os.path.getsize(out)} bytes, manifest {manifest['name']} {manifest['version']}")
