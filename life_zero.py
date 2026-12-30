@@ -1774,6 +1774,35 @@ GOLDEN_CASES = (
      "neutral activity:   3\n"
      "excess activity:    0\n"
      "verdict: no difference"),
+    ("commands",
+     ["commands"],
+     "audit       Audit run metrics\n"
+     "badinput    Run the bad-input harness\n"
+     "cli         Report CLI hardening status\n"
+     "commands    List registered commands\n"
+     "datum       Write a derived datum file\n"
+     "do          Run do-audit arms\n"
+     "dups        Audit duplicate cells\n"
+     "explain     Explain one command\n"
+     "fuzz        Fuzz parser inputs\n"
+     "golden      Run the golden corpus\n"
+     "harden      Report CLI hardening status\n"
+     "ladder      Run the audit ladder\n"
+     "lineage     Run with lineage tracking\n"
+     "manifest    Write or verify a manifest\n"
+     "mapelites   Run MAP-Elites archive\n"
+     "modes       Report mode counts\n"
+     "novelty     Run novelty search\n"
+     "openness    Report openness metrics\n"
+     "parents     Select archive parents\n"
+     "phylogeny   Report phylogeny metrics\n"
+     "property    Run property tests\n"
+     "provenance  Audit provenance chain\n"
+     "run         Run the life-zero simulation\n"
+     "selftest    Run the built-in self-test suite\n"
+     "shadow      Compare adaptive and neutral pruning\n"
+     "sweep       Sweep cap and step values\n"
+     "verify      Verify a run against a datum"),
 )
 
 
@@ -1853,6 +1882,11 @@ BAD_INPUTS = (
       "--cap-values", "1,2,3,4,5,6,7,8"], 1),
     ("bad-cases-fuzz", ["fuzz", "--cases", "0"], 2),
     ("bad-cases-fuzz-str", ["fuzz", "--cases", "abc"], 2),
+    ("explain-unknown", ["explain", "frobnicate"], 1),
+    ("explain-missing", ["explain"], 1),
+    ("commands-unknown", ["commands", "frobnicate"], 1),
+    ("commands-bad-flag", ["commands", "--nope"], 2),
+    ("explain-bad-flag", ["explain", "run", "--nope"], 2),
 )
 
 
@@ -2153,20 +2187,72 @@ def fuzz_parser_report(seed=0, cases=64, max_len=FUZZ_MAX_LEN):
             "verdict": "pass" if not failures else "fail"}
 
 
-def _main(argv=None):
+COMMANDS = (
+    ("run", "Run the life-zero simulation",
+     "Simulate cells from zero under a growth rule."),
+    ("selftest", "Run the built-in self-test suite",
+     "Assert core invariants and exit 0 on success."),
+    ("datum", "Write a derived datum file",
+     "Derive a datum from a run journal."),
+    ("verify", "Verify a run against a datum",
+     "Compare a run to a stored datum."),
+    ("audit", "Audit run metrics",
+     "Summarize run metrics over seeds and trials."),
+    ("shadow", "Compare adaptive and neutral pruning",
+     "Shadow-run adaptive versus neutral pruning."),
+    ("lineage", "Run with lineage tracking",
+     "Track cell lineage across generations."),
+    ("modes", "Report mode counts",
+     "Count growth modes in a run."),
+    ("property", "Run property tests",
+     "Property-based checks for the simulator."),
+    ("ladder", "Run the audit ladder",
+     "Run the chained audit ladder."),
+    ("mapelites", "Run MAP-Elites archive",
+     "Fill an archive with elite cells."),
+    ("novelty", "Run novelty search",
+     "Score novelty against an archive."),
+    ("do", "Run do-audit arms",
+     "Compare intervention arms to baseline."),
+    ("openness", "Report openness metrics",
+     "Openness and archive coverage report."),
+    ("phylogeny", "Report phylogeny metrics",
+     "Phylogenetic diversity report."),
+    ("manifest", "Write or verify a manifest",
+     "Create or check a run manifest."),
+    ("cli", "Report CLI hardening status",
+     "CLI hardening checks."),
+    ("harden", "Report CLI hardening status",
+     "CLI hardening checks."),
+    ("golden", "Run the golden corpus",
+     "Compare golden command outputs."),
+    ("badinput", "Run the bad-input harness",
+     "Exercise invalid inputs."),
+    ("dups", "Audit duplicate cells",
+     "Find duplicate cells and deps."),
+    ("provenance", "Audit provenance chain",
+     "Verify provenance links."),
+    ("parents", "Select archive parents",
+     "Select parents from an archive."),
+    ("sweep", "Sweep cap and step values",
+     "Sensitivity sweep over caps and steps."),
+    ("fuzz", "Fuzz parser inputs",
+     "Deterministic parser fuzzing."),
+    ("commands", "List registered commands",
+     "List all registered commands."),
+    ("explain", "Explain one command",
+     "Describe a registered command."),
+)
+COMMAND_NAMES = tuple(c[0] for c in COMMANDS)
+
+
+def build_parser():
     parser = argparse.ArgumentParser(
         prog="life_zero", allow_abbrev=False,
         exit_on_error=False,
         description="Life from zero simulation.")
     parser.add_argument("command", nargs="?", default="run",
-                        choices=["run", "selftest", "datum", "verify",
-                                 "audit", "shadow", "lineage", "modes",
-                                 "property", "ladder", "mapelites",
-                                 "novelty", "do", "openness",
-                                 "phylogeny", "manifest", "cli",
-                                 "harden", "golden", "badinput",
-                                 "dups", "provenance", "parents",
-                                 "sweep", "fuzz"])
+                        choices=list(COMMAND_NAMES))
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -2208,6 +2294,12 @@ def _main(argv=None):
                         type=int_list(0, 1000000), default=None)
     parser.add_argument("--cases", type=bounded_int(1, 5000),
                         default=64)
+    parser.add_argument("--json", action="store_true")
+    return parser
+
+
+def _main(argv=None):
+    parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "selftest":
         return selftest()
@@ -2378,6 +2470,31 @@ def _main(argv=None):
         rep = fuzz_parser_report(args.seed, args.cases)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "commands":
+        if args.paths:
+            entry = command_explain(args.paths[0])
+            if args.json:
+                print(json.dumps(entry, sort_keys=True))
+            else:
+                print(command_explain_text(entry))
+            return 0
+        entries = command_entries()
+        if args.json:
+            print(json.dumps(
+                {"schema": 1, "tool": "life_zero",
+                 "commands": entries}, sort_keys=True))
+        else:
+            print(command_list_text(entries))
+        return 0
+    if args.command == "explain":
+        if not args.paths:
+            raise ValueError("explain requires a command name")
+        entry = command_explain(args.paths[0])
+        if args.json:
+            print(json.dumps(entry, sort_keys=True))
+        else:
+            print(command_explain_text(entry))
+        return 0
     if args.command in ("cli", "harden"):
         import json as _j
         print(_j.dumps(cli_hardening()))
@@ -2404,6 +2521,41 @@ def _main(argv=None):
     return run_sim(args.steps, args.cap, params, rule, args.out,
                    args.visual, deps, start, args.lineage, args.reverse,
                    args.save, args.journal, args.datum)
+
+
+def command_entries():
+    return sorted(
+        [{"name": n, "summary": s,
+          "description": d} for n, s, d in COMMANDS],
+        key=lambda x: x["name"])
+
+
+def command_explain(name):
+    for entry in command_entries():
+        if entry["name"] == name:
+            return entry
+    raise ValueError("unknown command %r" % name)
+
+
+def command_list_text(entries=None):
+    rows = entries if entries is not None else command_entries()
+    if not rows:
+        return ""
+    width = max(len(r["name"]) for r in rows)
+    return "\n".join(
+        "%s  %s" % (r["name"].ljust(width), r["summary"])
+        for r in rows)
+
+
+def command_explain_text(entry):
+    lines = [entry["name"], "  " + entry["summary"]]
+    if entry["description"]:
+        lines.append("")
+        lines.append(entry["description"])
+    lines.append("")
+    lines.append("Options: global flags; run 'life_zero %s --help'."
+                 % entry["name"])
+    return "\n".join(lines)
 
 
 def selftest():
@@ -2690,6 +2842,16 @@ def selftest():
     assert greport["verdict"] == "pass"
     assert all(greport["checks"].values())
     assert len(greport["checks"]) == len(GOLDEN_CASES)
+    assert command_entries()
+    assert command_explain("run")["name"] == "run"
+    _raised_cmd = False
+    try:
+        command_explain("nope")
+    except ValueError:
+        _raised_cmd = True
+    assert _raised_cmd
+    assert build_parser().parse_args(["commands"]).command == \
+        "commands"
     _tamper = (("tamper", ["novelty", "--seed", "0"], "wrong"),)
     assert golden_corpus(_tamper)["verdict"] == "fail"
     breport = bad_input_harness()
@@ -2914,7 +3076,7 @@ def selftest():
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
     print("  provenance chain, parent selection, sweep, "
-          "parser fuzzing")
+          "parser fuzzing, command registry")
     return 0
 
 
