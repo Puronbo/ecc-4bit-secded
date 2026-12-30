@@ -847,6 +847,73 @@ def archive_coverage(archive, grid=None):
     return filled / total
 
 
+PARENT_SCHEMA = 1
+PARENT_MODES = ("rank", "tournament", "uniform")
+
+
+def _parent_pick(seed, pick, slot, n):
+    data = "life_zero.parents.v1|%s|%s|%s|%s" % (seed, pick, slot, n)
+    digest = hashlib.sha256(data.encode("ascii")).digest()
+    return int.from_bytes(digest[:8], "big") % n
+
+
+def archive_entries(archive):
+    rows = []
+    for key in sorted(archive):
+        v = archive[key]
+        rows.append({"key": [key[0], key[1]],
+                     "fitness": v["fitness"],
+                     "cell": sorted(v["cell"])})
+    rows.sort(key=lambda e: (-e["fitness"], e["key"][0], e["key"][1]))
+    return rows
+
+
+def archive_parents(archive, count=2, mode="rank", seed=0, k=2):
+    if mode not in PARENT_MODES:
+        raise ValueError("unknown parent mode: %r" % (mode,))
+    if count < 1:
+        raise ValueError("parent count must be >= 1")
+    if k < 1:
+        raise ValueError("tournament size must be >= 1")
+    entries = archive_entries(archive)
+    n = len(entries)
+    if n == 0:
+        raise ValueError("archive is empty")
+    chosen = []
+    for i in range(count):
+        if mode == "rank":
+            chosen.append(entries[i % n])
+        elif mode == "uniform":
+            chosen.append(entries[_parent_pick(seed, i, 0, n)])
+        else:
+            best = min(_parent_pick(seed, i, s, n)
+                       for s in range(k))
+            chosen.append(entries[best])
+    return {"schema": PARENT_SCHEMA, "mode": mode, "seed": seed,
+            "k": k, "count": len(chosen), "archive_size": n,
+            "parents": chosen, "verdict": "pass"}
+
+
+def parents_run(steps, cap, params, rule="growth", count=2,
+                mode="rank", seed=0, k=2, deps=None):
+    if deps is None:
+        deps = default_deps(params)
+    cells, hist = simulate(steps, cap, params, rule, deps)
+    _, arch = archive_curve(hist, params)
+    return archive_parents(arch, count, mode, seed, k)
+
+
+def parents_file(path, count=2, mode="rank", seed=0, k=2):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    validate_state_data(data)
+    params = data["params"]
+    arch = {}
+    for c in data["cells"]:
+        update_archive(arch, frozenset(c), params)
+    return archive_parents(arch, count, mode, seed, k)
+
+
 def ladder_audit():
     params = ["a", "b", "c"]
     report = {"ladders": {}, "verdict": "pass"}
@@ -1582,6 +1649,13 @@ GOLDEN_CASES = (
      'd7338e3d2534c52aec900fdcf187d69bd17940f21f717521cb909", "par'
      'ams": ["a", "b"], "rule": "growth", "schema": 1, "steps": 3,'
      ' "verdict": "pass"}'),
+    ("parents",
+     ["parents", "--steps", "2", "--cap", "5", "--params", "a,b",
+      "--count", "2", "--seed", "0"],
+     '{"archive_size": 2, "count": 2, "k": 2, "mode": "rank", '
+     '"parents": [{"cell": ["a", "b"], "fitness": 2, "key": [2, 2]}, '
+     '{"cell": ["a"], "fitness": 1, "key": [1, 2]}], "schema": 1, '
+     '"seed": 0, "verdict": "pass"}'),
     ("shadow",
      ["shadow", "--steps", "2", "--cap", "5", "--params",
       "a,b,c", "--seed", "1"],
@@ -1615,6 +1689,9 @@ BAD_FIXTURES = {
     "bad_event.jsonl": '{"out": ["a"]}\n[1, 2]\n',
     "badmanifest.json": '{"schema_version": 99, "tool": {}}',
     "listmanifest.json": '[1, 2, 3]',
+    "emptyarchive.json":
+        '{"cells": [], "params": ["a"], '
+        '"rule": "growth", "deps": {"a": []}}',
 }
 
 BAD_INPUTS = (
@@ -1651,6 +1728,15 @@ BAD_INPUTS = (
     ("bad-cells-provenance", ["provenance", "{tmp}/badcells.json"], 1),
     ("wrong-root-provenance", ["provenance", "{tmp}/wrongroot.json"], 1),
     ("traversal-provenance", ["provenance", "../sentinel.txt"], 1),
+    ("malformed-parents", ["parents", "{tmp}/malformed.json"], 1),
+    ("empty-parents", ["parents", "{tmp}/empty.json"], 1),
+    ("bad-cells-parents", ["parents", "{tmp}/badcells.json"], 1),
+    ("wrong-root-parents", ["parents", "{tmp}/wrongroot.json"], 1),
+    ("traversal-parents", ["parents", "../sentinel.txt"], 1),
+    ("empty-archive-parents",
+     ["parents", "{tmp}/emptyarchive.json"], 1),
+    ("bad-count-parents", ["parents", "--count", "0"], 2),
+    ("bad-k-parents", ["parents", "--k", "0"], 2),
 )
 
 
@@ -1780,7 +1866,7 @@ def _main(argv=None):
                                  "novelty", "do", "openness",
                                  "phylogeny", "manifest", "cli",
                                  "harden", "golden", "badinput",
-                                 "dups", "provenance"])
+                                 "dups", "provenance", "parents"])
     parser.add_argument("paths", nargs="*")
     parser.add_argument("--steps", type=bounded_int(0, 1000000),
                         default=6)
@@ -1810,6 +1896,12 @@ def _main(argv=None):
                         default=9)
     parser.add_argument("--trials", type=bounded_int(0, 100000),
                         default=5)
+    parser.add_argument("--count", type=bounded_int(1, 1000),
+                        default=2)
+    parser.add_argument("--k", type=bounded_int(1, 1000),
+                        default=2)
+    parser.add_argument("--mode", default="rank",
+                        choices=list(PARENT_MODES))
     args = parser.parse_args(argv)
     if args.command == "selftest":
         return selftest()
@@ -1934,6 +2026,20 @@ def _main(argv=None):
                                  args.rule, deps)
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["verdict"] == "pass" else 1
+    if args.command == "parents":
+        params = [p.strip() for p in args.params.split(",")
+                  if p.strip()]
+        if args.paths:
+            path = safe_path(args.paths[0], must_exist=True)
+            rep = parents_file(path, args.count, args.mode,
+                               args.seed, args.k)
+        else:
+            deps = parse_deps(args.deps, params)
+            rep = parents_run(args.steps, args.cap, params, args.rule,
+                              args.count, args.mode, args.seed, args.k,
+                              deps)
+        print(json.dumps(rep, sort_keys=True))
+        return 0
     if args.command == "golden":
         if args.out:
             text = json.dumps(golden_snapshot(), sort_keys=True,
@@ -2385,6 +2491,43 @@ def selftest():
         assert main(["provenance", _ppath + ".absent"]) == 1
     assert "error:" in _perr.getvalue()
     os.remove(_ppath)
+    # archive parent selection
+    _pa = {}
+    for _pc in (frozenset(["a"]), frozenset(["a", "b"]),
+                frozenset()):
+        update_archive(_pa, _pc, ["a", "b"])
+    _pr = archive_parents(_pa, 2, "rank", 0, 2)
+    assert _pr["verdict"] == "pass" and _pr["count"] == 2
+    assert _pr["parents"][0]["fitness"] >= _pr["parents"][1]["fitness"]
+    assert archive_parents(_pa, 2, "rank", 0, 2) == _pr
+    assert archive_parents(_pa, 3, "tournament", 7, 2) == \
+        archive_parents(_pa, 3, "tournament", 7, 2)
+    assert archive_parents(_pa, 2, "uniform", 7, 2)["count"] == 2
+    assert archive_parents(_pa, 2, "tournament", 1, 50)["count"] == 2
+    _perr = False
+    try:
+        archive_parents({}, 1, "rank", 0, 2)
+    except ValueError:
+        _perr = True
+    assert _perr
+    assert parents_run(2, 5, ["a", "b"], count=2)["verdict"] == "pass"
+    _pst = os.path.join(tempfile.gettempdir(),
+                        "life_zero_parents.json")
+    with open(_pst, "w", encoding="utf-8") as _pf:
+        json.dump({"cells": [[], ["a"]], "params": ["a", "b"],
+                   "rule": "growth", "deps": {"a": [], "b": []}},
+                  _pf)
+    assert parents_file(_pst, 2)["verdict"] == "pass"
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["parents", "--steps", "2", "--cap", "5",
+                     "--params", "a,b", "--count", "2"]) == 0
+        assert main(["parents", _pst, "--params", "a,b"]) == 0
+    _perr2 = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(_perr2):
+        assert main(["parents", _pst + ".absent"]) == 1
+    assert "error:" in _perr2.getvalue()
+    os.remove(_pst)
     # selftest stays quiet on run
     assert run_sim(0, 5, ["a"]) == 0
     print("selftest PASS")
@@ -2392,7 +2535,7 @@ def selftest():
     print("  determinism, lineage, journal, reversal, replay")
     print("  generations, caching, save/load, visual, train, grid")
     print("  golden corpus, bad-input harness, duplicate-cell audit")
-    print("  provenance chain")
+    print("  provenance chain, parent selection")
     return 0
 
 
