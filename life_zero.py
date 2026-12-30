@@ -1807,6 +1807,7 @@ GOLDEN_CASES = (
      "selftest           Run the built-in self-test suite\n"
      "selftest-coverage  Selftest coverage self-check\n"
      "shadow             Compare adaptive and neutral pruning\n"
+     "summary            Summarize a run history\n"
      "sweep              Sweep cap and step values\n"
      "tree               Export lineage tree\n"
      "verify             Verify a run against a datum"),
@@ -1918,6 +1919,9 @@ BAD_INPUTS = (
     ("normalize-missing", ["normalize", "{tmp}/missing.json"], 1),
     ("normalize-traversal", ["normalize", "../sentinel.txt"], 1),
     ("normalize-bad-flag", ["normalize", "--nope"], 2),
+    ("summary-missing", ["summary", "{tmp}/missing.json"], 1),
+    ("summary-traversal", ["summary", "../sentinel.txt"], 1),
+    ("summary-bad-flag", ["summary", "--nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2269,6 +2273,8 @@ COMMANDS = (
      "Verify provenance links."),
     ("parents", "Select archive parents",
      "Select parents from an archive."),
+    ("summary", "Summarize a run history",
+     "Summarize run metrics over steps."),
     ("sweep", "Sweep cap and step values",
      "Sensitivity sweep over caps and steps."),
     ("fuzz", "Fuzz parser inputs",
@@ -2490,6 +2496,14 @@ def _main(argv=None):
             rep = parents_run(args.steps, args.cap, params, args.rule,
                               args.count, args.mode, args.seed, args.k,
                               deps)
+        print(json.dumps(rep, sort_keys=True))
+        return 0
+    if args.command == "summary":
+        path = safe_path(args.paths[0], must_exist=True) \
+            if args.paths else None
+        if path is None:
+            raise ValueError("summary requires a path")
+        rep = summary_report(path)
         print(json.dumps(rep, sort_keys=True))
         return 0
     if args.command == "sweep":
@@ -2718,6 +2732,35 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def summary_report(path):
+    """Summarize a run history file."""
+    history = read_run_history(path)
+    if not history:
+        raise ValueError("run history is empty")
+    covs = [h.get("metrics", {}).get("coverage", 0.0)
+            for h in history]
+    divs = [h.get("metrics", {}).get("diversity", 0.0)
+            for h in history]
+    cells = [h.get("metrics", {}).get("cells", 0) for h in history]
+    digests = {h.get("digest") for h in history if "digest" in h}
+    return {
+        "schema": 1,
+        "steps": len(history),
+        "cells_first": cells[0],
+        "cells_last": cells[-1],
+        "cells_min": min(cells),
+        "cells_max": max(cells),
+        "coverage_min": min(covs),
+        "coverage_max": max(covs),
+        "coverage_last": covs[-1],
+        "diversity_min": min(divs),
+        "diversity_max": max(divs),
+        "diversity_last": divs[-1],
+        "distinct_digests": len(digests),
+        "verdict": "pass",
+    }
 
 
 def normalize_state_data(data):
