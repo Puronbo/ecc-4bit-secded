@@ -1789,6 +1789,7 @@ GOLDEN_CASES = (
      "explain            Explain one command\n"
      "fuzz               Fuzz parser inputs\n"
      "golden             Run the golden corpus\n"
+     "graph              Export lineage graph\n"
      "harden             Report CLI hardening status\n"
      "ladder             Run the audit ladder\n"
      "lineage            Run with lineage tracking\n"
@@ -1922,6 +1923,9 @@ BAD_INPUTS = (
     ("summary-missing", ["summary", "{tmp}/missing.json"], 1),
     ("summary-traversal", ["summary", "../sentinel.txt"], 1),
     ("summary-bad-flag", ["summary", "--nope"], 2),
+    ("graph-bad-steps", ["graph", "--steps", "abc"], 2),
+    ("graph-bad-cap", ["graph", "--cap", "-1"], 2),
+    ("graph-bad-rule", ["graph", "--rule", "nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
 )
@@ -2263,6 +2267,8 @@ COMMANDS = (
      "CLI hardening checks."),
     ("harden", "Report CLI hardening status",
      "CLI hardening checks."),
+    ("graph", "Export lineage graph",
+     "Export the lineage tree as DOT."),
     ("golden", "Run the golden corpus",
      "Compare golden command outputs."),
     ("badinput", "Run the bad-input harness",
@@ -2519,6 +2525,22 @@ def _main(argv=None):
                            args.steps, args.cap)
         print(json.dumps(rep, sort_keys=True))
         return 0
+    if args.command == "graph":
+        params = [p.strip() for p in args.params.split(",")
+                  if p.strip()]
+        deps = parse_deps(args.deps, params)
+        text = lineage_dot(args.steps, args.cap, params,
+                           args.rule, deps, args.seed)
+        out_path = args.out
+        if args.paths:
+            out_path = safe_path(args.paths[0], must_exist=False)
+        if out_path:
+            with open(out_path, "w", encoding="utf-8") as f:
+                f.write(text)
+            print("wrote", out_path)
+            return 0
+        sys.stdout.write(text)
+        return 0
     if args.command == "golden":
         if args.out:
             text = json.dumps(golden_snapshot(), sort_keys=True,
@@ -2732,6 +2754,25 @@ def selftest_coverage_report():
 
 
 DOCTOR_FUZZ_CASES = 4
+
+
+def lineage_dot(steps=4, cap=8, params=None, rule="growth",
+               deps=None, seed=None):
+    """Render the lineage tree as a DOT digraph."""
+    if params is None:
+        params = ["a", "b"]
+    if deps is None:
+        deps = default_deps(params)
+    rep = lineage_tree_report(steps, cap, params, rule, deps, seed)
+    lines = ["digraph life_zero {", "  rankdir=TB;"]
+    for n in rep["nodes"]:
+        label = "{" + ",".join(n["cell"]) + "}"
+        lines.append("  n%d [label=\"%s\"];" % (n["id"], label))
+    for n in rep["nodes"]:
+        for ch in n["children"]:
+            lines.append("  n%d -> n%d;" % (n["id"], ch))
+    lines.append("}")
+    return "\n".join(lines) + "\n"
 
 
 def summary_report(path):
