@@ -1779,6 +1779,7 @@ GOLDEN_CASES = (
      "selftest           Run the built-in self-test suite\n"
      "selftest-coverage  Selftest coverage self-check\n"
      "shadow             Compare adaptive and neutral pruning\n"
+     "smoke              Run the command smoke test\n"
      "summary            Summarize a run history\n"
      "sweep              Sweep cap and step values\n"
      "trajectory         Track cell trajectories\n"
@@ -1803,6 +1804,20 @@ GOLDEN_CASES = (
      "Simulate cells from zero under a growth rule.\n"
      "\n"
      "Options: global flags; run 'life_zero run --help'."),
+    ("smoke",
+     ["smoke"],
+     '{"checks": {"ancestors": true, "audit": true, "cli": true, '
+     '"commands": true, "datum": true, "diff": true, "do": true, '
+     '"dups": true, "explain": true, "fuzz": true, "graph": true, '
+     '"harden": true, "ladder": true, "lineage": true, "manifest": '
+     'true, "mapelites": true, "modes": true, "normalize": true, '
+     '"novelty": true, "openness": true, "param-coverage": true, '
+     '"parents": true, "phylogeny": true, "property": true, '
+     '"provenance": true, "replay-verify": true, "run": true, '
+     '"shadow": true, "summary": true, "sweep": true, '
+     '"trajectory": true, "tree": true, "validate-journal": true, '
+     '"verify": true}, "failures": [], "schema": 1, "verdict": '
+     '"pass"}'),
 )
 
 
@@ -1923,6 +1938,7 @@ BAD_INPUTS = (
     ("ancestors-bad-rule", ["ancestors", "--rule", "nope"], 2),
     ("selftest-coverage-bad-flag", ["selftest-coverage", "--nope"], 2),
     ("doctor-bad-flag", ["doctor", "--nope"], 2),
+    ("smoke-bad-flag", ["smoke", "--nope"], 2),
 )
 
 
@@ -2302,6 +2318,8 @@ COMMANDS = (
      "Compare two runs and report first difference."),
     ("explain", "Explain one command",
      "Describe a registered command."),
+    ("smoke", "Run the command smoke test",
+     "Run every registered command once."),
 )
 COMMAND_NAMES = tuple(c[0] for c in COMMANDS)
 
@@ -2620,6 +2638,10 @@ def _main(argv=None):
         rep = selftest_coverage_report()
         print(json.dumps(rep, sort_keys=True))
         return 0 if rep["status"] == "pass" else 1
+    if args.command == "smoke":
+        rep = smoke_report()
+        print(json.dumps(rep, sort_keys=True))
+        return 0 if rep["verdict"] == "pass" else 1
     if args.command == "diff":
         if len(args.paths) < 2:
             raise ValueError("diff requires two paths")
@@ -2786,6 +2808,101 @@ def selftest_coverage_report():
         "bad_input_verdict": breport["verdict"],
         "status": status,
     }
+
+
+SMOKE_CASES = (
+    ("run", ["run", "--steps", "1", "--cap", "3", "--params",
+     "a,b"], 0),
+    ("datum", ["datum", "{tmp}/run.jsonl", "{tmp}/datum2.json"], 0),
+    ("validate-journal",
+     ["validate-journal", "{tmp}/journal.jsonl"], 0),
+    ("verify", ["verify", "{tmp}/run.jsonl", "{tmp}/datum.json"], 0),
+    ("ancestors",
+     ["ancestors", "--steps", "2", "--cap", "4", "--params", "a,b"],
+     0),
+    ("audit", ["audit", "--seeds", "2", "--trials", "1", "--steps",
+     "2", "--cap", "4", "--params", "a,b"], 0),
+    ("shadow", ["shadow", "--steps", "2", "--cap", "4", "--params",
+     "a,b", "--seed", "0"], 0),
+    ("lineage", ["lineage", "--steps", "2", "--cap", "4", "--params",
+     "a,b"], 0),
+    ("modes", ["modes", "--steps", "2", "--cap", "4", "--params",
+     "a,b"], 0),
+    ("property", ["property", "--trials", "4", "--seed", "0"], 0),
+    ("ladder", ["ladder"], 0),
+    ("mapelites", ["mapelites", "--trials", "5", "--seed", "0"], 0),
+    ("normalize", ["normalize", "{tmp}/state.json"], 0),
+    ("novelty", ["novelty", "--seed", "0"], 0),
+    ("do", ["do", "--steps", "2", "--cap", "4", "--params", "a,b",
+     "--seed", "0"], 0),
+    ("openness", ["openness", "--steps", "4", "--cap", "4", "--params",
+     "a,b", "--seed", "0"], 0),
+    ("param-coverage", ["param-coverage", "{tmp}/run.jsonl"], 0),
+    ("phylogeny", ["phylogeny", "--steps", "4", "--cap", "4",
+     "--params", "a,b", "--seed", "0"], 0),
+    ("manifest", ["manifest"], 0),
+    ("cli", ["cli"], 0),
+    ("harden", ["harden"], 0),
+    ("graph", ["graph", "--steps", "2", "--cap", "4", "--params",
+     "a,b", "--seed", "0"], 0),
+    ("dups", ["dups", "--steps", "2", "--cap", "4", "--params",
+     "a,b"], 0),
+    ("provenance", ["provenance", "--steps", "2", "--cap", "4",
+     "--params", "a,b"], 0),
+    ("parents", ["parents", "--steps", "2", "--cap", "4", "--params",
+     "a,b", "--count", "2", "--seed", "0"], 0),
+    ("summary", ["summary", "{tmp}/run.jsonl"], 0),
+    ("sweep", ["sweep", "--step-values", "2,4", "--cap-values", "4",
+     "--params", "a,b", "--seed", "0"], 0),
+    ("fuzz", ["fuzz", "--seed", "0", "--cases", "2"], 0),
+    ("trajectory", ["trajectory", "{tmp}/run.jsonl"], 0),
+    ("tree", ["tree", "--steps", "2", "--cap", "4", "--params", "a,b",
+     "--seed", "0"], 0),
+    ("commands", ["commands"], 0),
+    ("replay-verify",
+     ["replay-verify", "{tmp}/run.jsonl", "{tmp}/journal.jsonl"],
+     0),
+    ("diff", ["diff", "{tmp}/run.jsonl", "{tmp}/run.jsonl"], 0),
+    ("explain", ["explain", "run"], 0),
+)
+
+
+def smoke_report(cases=None):
+    report = {"checks": {}, "failures": [], "verdict": "pass"}
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        box = root / "sandbox"
+        box.mkdir()
+        run_path = str(box / "run.jsonl")
+        journal_path = str(box / "journal.jsonl")
+        datum_path = str(box / "datum.json")
+        state_path = str(box / "state.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_sim(2, 4, ["a", "b"], "growth", out=run_path,
+                    journal=journal_path)
+            write_datum_from_run(run_path, datum_path)
+        with open(state_path, "w", encoding="utf-8") as f:
+            json.dump({"cells": [[], ["a"]], "params": ["a", "b"],
+                       "rule": "growth", "deps": {"a": [], "b": []}},
+                      f)
+        case_list = cases if cases is not None else SMOKE_CASES
+        for name, argv, want in case_list:
+            real = [a.replace("{tmp}", str(box)) for a in argv]
+            try:
+                code, out, err = run_cli_capture(real)
+            except Exception as exc:
+                code, out, err = 1, "", str(exc)
+            ok = (code == want and "Traceback" not in err
+                  and "Traceback" not in out)
+            report["checks"][name] = ok
+            if not ok:
+                report["failures"].append(
+                    {"name": name, "code": code, "want": want,
+                     "stderr": err[:200]})
+                report["verdict"] = "fail"
+    return {"schema": 1, "checks": report["checks"],
+            "failures": report["failures"],
+            "verdict": report["verdict"]}
 
 
 DOCTOR_FUZZ_CASES = 4
@@ -3360,6 +3477,15 @@ def selftest():
     assert max((len(line) for line in __doc__.splitlines()),
                default=0) <= 79
     assert "commands" in __doc__
+    _smoke = smoke_report()
+    assert _smoke["verdict"] == "pass"
+    assert all(_smoke["checks"].values())
+    assert len(_smoke["checks"]) == len(SMOKE_CASES)
+    # a case with wrong expected exit code flips the verdict
+    _tamper_smoke = (("tamper", ["frobnicate"], 0),)
+    assert smoke_report(_tamper_smoke)["verdict"] == "fail"
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert main(["smoke"]) == 0
     _treerep = lineage_tree_report(2, 5, ["a", "b"], "growth", seed=0)
     assert _treerep["roots"] == [0]
     assert _treerep["nodes"][0]["cell"] == []
@@ -3591,7 +3717,7 @@ def selftest():
     print("  golden corpus, bad-input harness, duplicate-cell audit")
     print("  provenance chain, parent selection, sweep, "
           "parser fuzzing, command registry, lineage tree, "
-          "selftest coverage")
+          "selftest coverage, command smoke test")
     return 0
 
 
