@@ -302,6 +302,14 @@ def main() -> None:
     expected = (1 - p) ** n_bits + n_bits * p * (1 - p) ** (n_bits - 1)
     assert abs(measured - expected) < 0.02, (measured, expected)
 
+    # Zero codeword: one normal word, one state, not a bit. Its closest
+    # nonzero neighbours are 4 bits away in both modes.
+    weights = [bin(ecc.encode(d)).count("1") for d in range(1, 16)]
+    assert min(weights) == 4
+    assert weights.count(4) == 14
+    neighbor = ecc.encode64((1 << 0) | (1 << 1))
+    assert sum(bin(b).count("1") for b in neighbor) == 4
+
     print("PASS: python binding")
 
 
